@@ -33332,6 +33332,8 @@ var Result__1 = Variant({
 var DateOnly = Int;
 var Timestamp = Int;
 var AlertId = Nat;
+var SessionId = Nat;
+var PageVisitId = Nat;
 var RoadieId = Nat;
 var Shift$1 = Variant({
 	"am": Null,
@@ -33593,6 +33595,20 @@ var Result = Record({
 		}),
 		"name": Text
 	})))
+});
+var SessionFilter = Record({
+	"principal": Opt(Principal),
+	"toDay": Opt(DateOnly),
+	"role": Opt(Role$1),
+	"fromDay": Opt(DateOnly)
+});
+var CsvRow = Record({
+	"displayName": Text,
+	"role": Text,
+	"signedOutAt": Opt(Timestamp),
+	"totalDurationNs": Int,
+	"signedInAt": Timestamp,
+	"pageCount": Nat
 });
 var DuplicateMatch = Record({
 	"matchedOn": Text,
@@ -33879,24 +33895,44 @@ var AlertSummary = Record({
 	"decisionsDue": Nat,
 	"newSuggestionsOrReplies": Nat,
 	"readyForFinal": Nat,
+	"unreviewedSuggestions": Nat,
 	"needsMyApproval": Nat
 });
 var DailyEmailStatus = Record({
 	"lastSentAt": Opt(Timestamp),
 	"lastRecipientCount": Nat
 });
+var ReviewChoice$1 = Variant({
+	"support": Null,
+	"dontSupport": Null
+});
+var SuggestionReview = Record({
+	"reviewedAt": Timestamp,
+	"comment": Text,
+	"choice": ReviewChoice$1,
+	"reviewer": Principal
+});
+var SuggestionClosure$1 = Variant({
+	"incorporated": Null,
+	"notAdopted": Null
+});
+var SuggestionState$1 = Variant({
+	"open": Null,
+	"accepted": Null,
+	"declined": Null
+});
 var Suggestion = Record({
 	"id": SuggestionId,
 	"discussionEndsAt": Timestamp,
+	"reviews": Vec(SuggestionReview),
 	"note": Text,
 	"createdAt": Timestamp,
 	"author": Principal,
-	"state": Variant({
-		"open": Null,
-		"accepted": Null,
-		"declined": Null
-	}),
+	"closure": Opt(SuggestionClosure$1),
+	"state": SuggestionState$1,
 	"proposedAnswer": Text,
+	"workedInAt": Opt(Timestamp),
+	"workedInBy": Opt(Principal),
 	"decidedAt": Opt(Timestamp),
 	"decidedBy": Opt(Principal)
 });
@@ -33924,8 +33960,10 @@ var QuestionChangeKind = Variant({
 	"markedFinal": Null,
 	"approved": Null,
 	"approvalWithdrawn": Null,
+	"suggestionReviewed": Null,
 	"suggestionAccepted": Null,
-	"suggestionDeclined": Null
+	"suggestionDeclined": Null,
+	"suggestionWorkedIn": Null
 });
 var QuestionHistoryEntry = Record({
 	"at": Timestamp,
@@ -34269,6 +34307,33 @@ var ImportValidation = Variant({
 		"number": Opt(Nat)
 	})
 });
+var OnlineUserView = Record({
+	"principal": Principal,
+	"displayName": Text,
+	"role": Role$1,
+	"lastHeartbeatAt": Timestamp,
+	"signedInAt": Timestamp
+});
+var PageVisitView = Record({
+	"id": PageVisitId,
+	"startedAt": Timestamp,
+	"recordLabel": Opt(Text),
+	"pageName": Text,
+	"durationNs": Int
+});
+var SessionPage = Record({
+	"total": Nat,
+	"sessions": Vec(Record({
+		"id": SessionId,
+		"principal": Principal,
+		"displayName": Text,
+		"role": Role$1,
+		"signedOutAt": Opt(Timestamp),
+		"totalDurationNs": Int,
+		"signedInAt": Timestamp,
+		"pageCount": Nat
+	}))
+});
 var Alert = Record({
 	"id": AlertId,
 	"createdAt": Timestamp,
@@ -34410,6 +34475,20 @@ var OpeningQuestion = Record({
 	"comments": Vec(Comment),
 	"approvals": Vec(Approval)
 });
+var SuggestionReviewSummary = Record({
+	"pendingCount": Nat,
+	"suggestionId": SuggestionId,
+	"reviewers": Vec(Record({
+		"manager": Principal,
+		"pending": Bool,
+		"displayName": Text,
+		"reviewedAt": Opt(Timestamp),
+		"comment": Opt(Text),
+		"choice": Opt(ReviewChoice$1),
+		"reviewed": Bool
+	})),
+	"blocksFinal": Bool
+});
 var QuestionView = Record({
 	"myApproved": Bool,
 	"decisionDue": Bool,
@@ -34419,12 +34498,14 @@ var QuestionView = Record({
 	"question": OpeningQuestion,
 	"owners": Vec(OwnerView),
 	"inputApprovals": Vec(OwnerView),
+	"suggestionReviews": Vec(SuggestionReviewSummary),
 	"openSuggestionCount": Nat,
 	"readyForFinal": Bool,
 	"isFinal": Bool,
 	"replyCount": Nat,
 	"commentCount": Nat,
-	"finalizedByName": Opt(Text)
+	"finalizedByName": Opt(Text),
+	"blocksFinal": Bool
 });
 var OrientationSessionOption = Record({
 	"end": Opt(DateTime),
@@ -34520,6 +34601,7 @@ Service({
 	"_internet_identity_sign_in_start": Func([], [Vec(Nat8)], []),
 	"accessEndForDay": Func([DateOnly], [Timestamp], ["query"]),
 	"acknowledgeAlert": Func([AlertId], [], []),
+	"activityHeartbeat": Func([SessionId, PageVisitId], [], []),
 	"addTrainerNote": Func([TrainerNote], [Nat], []),
 	"adjustBuildTo": Func([
 		PositionId,
@@ -34581,9 +34663,12 @@ Service({
 	"deleteScheduleEvent": Func([EventId], [], []),
 	"dismissGroupChangeNotice": Func([Nat], [], []),
 	"downloadStoreTemplate": Func([], [StoreTemplateFile], ["query"]),
+	"endActivityPageView": Func([SessionId, PageVisitId], [], []),
+	"endActivitySession": Func([SessionId], [], []),
 	"ensureSeeded": Func([], [Bool], []),
 	"excuseAbsentAlert": Func([AlertId, Text], [], []),
 	"execute": Func([Text], [Result], ["query"]),
+	"exportActivitySessionsCsv": Func([SessionFilter], [Vec(CsvRow)], ["query"]),
 	"findDuplicates": Func([SignupId], [Vec(DuplicateMatch)], ["query"]),
 	"getApiDoc": Func([], [Text], ["query"]),
 	"getCallerUserRole": Func([], [UserRole], ["query"]),
@@ -34633,6 +34718,13 @@ Service({
 	"isMinor": Func([RoadieId], [Bool], ["query"]),
 	"listAbsentAlerts": Func([], [Vec(AbsentAlertView)], ["query"]),
 	"listAccessGrants": Func([], [Vec(AccessGrant)], ["query"]),
+	"listActivityOnlineNow": Func([], [Vec(OnlineUserView)], ["query"]),
+	"listActivitySessionPageVisits": Func([SessionId], [Vec(PageVisitView)], ["query"]),
+	"listActivitySessions": Func([
+		SessionFilter,
+		Nat,
+		Nat
+	], [SessionPage], ["query"]),
 	"listAlerts": Func([], [Vec(Alert)], ["query"]),
 	"listAtRiskRoadies": Func([], [Vec(AtRiskRoadie)], ["query"]),
 	"listAttendanceForEvent": Func([EventId], [Vec(AttendanceRecord)], ["query"]),
@@ -34663,6 +34755,7 @@ Service({
 		EventAttendance$1
 	], [], []),
 	"markOpeningQuestionFinal": Func([QuestionId], [], []),
+	"markOpeningQuestionSuggestionWorkedIn": Func([QuestionId, SuggestionId], [], []),
 	"markOpeningQuestionsFinal": Func([Vec(QuestionId)], [BatchFinalResult], []),
 	"markPresent": Func([
 		RoadieId,
@@ -34699,6 +34792,12 @@ Service({
 	], [], []),
 	"requestAccess": Func([], [Bool], []),
 	"resignAvailability": Func([RoadieId, SignatureRef], [], []),
+	"reviewOpeningQuestionSuggestion": Func([
+		QuestionId,
+		SuggestionId,
+		ReviewChoice$1,
+		Text
+	], [], []),
 	"saveEventAnswer": Func([
 		CrewEventId,
 		RoadieId,
@@ -34742,6 +34841,12 @@ Service({
 	], [], []),
 	"setPaySetup": Func([RoadieId, PaySetup$1], [], []),
 	"setPretendDate": Func([Opt(PretendDate)], [DemoActionResult], []),
+	"startActivityPageView": Func([
+		SessionId,
+		Text,
+		Opt(Text)
+	], [PageVisitId], []),
+	"startActivitySession": Func([], [SessionId], []),
 	"submitSignup": Func([
 		RoadieProfile,
 		Opt(PhotoRef),
@@ -34816,6 +34921,8 @@ var idlFactory = ({ IDL }) => {
 	const DateOnly = IDL.Int;
 	const Timestamp = IDL.Int;
 	const AlertId = IDL.Nat;
+	const SessionId = IDL.Nat;
+	const PageVisitId = IDL.Nat;
 	const RoadieId = IDL.Nat;
 	const Shift = IDL.Variant({
 		"am": IDL.Null,
@@ -35079,6 +35186,20 @@ var idlFactory = ({ IDL }) => {
 	const Result = IDL.Record({
 		"hasMore": IDL.Bool,
 		"rows": IDL.Vec(IDL.Vec(Cell))
+	});
+	const SessionFilter = IDL.Record({
+		"principal": IDL.Opt(IDL.Principal),
+		"toDay": IDL.Opt(DateOnly),
+		"role": IDL.Opt(Role),
+		"fromDay": IDL.Opt(DateOnly)
+	});
+	const CsvRow = IDL.Record({
+		"displayName": IDL.Text,
+		"role": IDL.Text,
+		"signedOutAt": IDL.Opt(Timestamp),
+		"totalDurationNs": IDL.Int,
+		"signedInAt": Timestamp,
+		"pageCount": IDL.Nat
 	});
 	const DuplicateMatch = IDL.Record({
 		"matchedOn": IDL.Text,
@@ -35370,11 +35491,26 @@ var idlFactory = ({ IDL }) => {
 		"decisionsDue": IDL.Nat,
 		"newSuggestionsOrReplies": IDL.Nat,
 		"readyForFinal": IDL.Nat,
+		"unreviewedSuggestions": IDL.Nat,
 		"needsMyApproval": IDL.Nat
 	});
 	const DailyEmailStatus = IDL.Record({
 		"lastSentAt": IDL.Opt(Timestamp),
 		"lastRecipientCount": IDL.Nat
+	});
+	const ReviewChoice = IDL.Variant({
+		"support": IDL.Null,
+		"dontSupport": IDL.Null
+	});
+	const SuggestionReview = IDL.Record({
+		"reviewedAt": Timestamp,
+		"comment": IDL.Text,
+		"choice": ReviewChoice,
+		"reviewer": IDL.Principal
+	});
+	const SuggestionClosure = IDL.Variant({
+		"incorporated": IDL.Null,
+		"notAdopted": IDL.Null
 	});
 	const SuggestionState = IDL.Variant({
 		"open": IDL.Null,
@@ -35384,11 +35520,15 @@ var idlFactory = ({ IDL }) => {
 	const Suggestion = IDL.Record({
 		"id": SuggestionId,
 		"discussionEndsAt": Timestamp,
+		"reviews": IDL.Vec(SuggestionReview),
 		"note": IDL.Text,
 		"createdAt": Timestamp,
 		"author": IDL.Principal,
+		"closure": IDL.Opt(SuggestionClosure),
 		"state": SuggestionState,
 		"proposedAnswer": IDL.Text,
+		"workedInAt": IDL.Opt(Timestamp),
+		"workedInBy": IDL.Opt(IDL.Principal),
 		"decidedAt": IDL.Opt(Timestamp),
 		"decidedBy": IDL.Opt(IDL.Principal)
 	});
@@ -35417,8 +35557,10 @@ var idlFactory = ({ IDL }) => {
 		"markedFinal": IDL.Null,
 		"approved": IDL.Null,
 		"approvalWithdrawn": IDL.Null,
+		"suggestionReviewed": IDL.Null,
 		"suggestionAccepted": IDL.Null,
-		"suggestionDeclined": IDL.Null
+		"suggestionDeclined": IDL.Null,
+		"suggestionWorkedIn": IDL.Null
 	});
 	const QuestionHistoryEntry = IDL.Record({
 		"at": Timestamp,
@@ -35769,6 +35911,34 @@ var idlFactory = ({ IDL }) => {
 		"ok": ImportPreview,
 		"err": ImportError
 	});
+	const OnlineUserView = IDL.Record({
+		"principal": IDL.Principal,
+		"displayName": IDL.Text,
+		"role": Role,
+		"lastHeartbeatAt": Timestamp,
+		"signedInAt": Timestamp
+	});
+	const PageVisitView = IDL.Record({
+		"id": PageVisitId,
+		"startedAt": Timestamp,
+		"recordLabel": IDL.Opt(IDL.Text),
+		"pageName": IDL.Text,
+		"durationNs": IDL.Int
+	});
+	const SessionView = IDL.Record({
+		"id": SessionId,
+		"principal": IDL.Principal,
+		"displayName": IDL.Text,
+		"role": Role,
+		"signedOutAt": IDL.Opt(Timestamp),
+		"totalDurationNs": IDL.Int,
+		"signedInAt": Timestamp,
+		"pageCount": IDL.Nat
+	});
+	const SessionPage = IDL.Record({
+		"total": IDL.Nat,
+		"sessions": IDL.Vec(SessionView)
+	});
 	const Alert = IDL.Record({
 		"id": AlertId,
 		"createdAt": Timestamp,
@@ -35912,6 +36082,21 @@ var idlFactory = ({ IDL }) => {
 		"comments": IDL.Vec(Comment),
 		"approvals": IDL.Vec(Approval)
 	});
+	const SuggestionReviewStatus = IDL.Record({
+		"manager": IDL.Principal,
+		"pending": IDL.Bool,
+		"displayName": IDL.Text,
+		"reviewedAt": IDL.Opt(Timestamp),
+		"comment": IDL.Opt(IDL.Text),
+		"choice": IDL.Opt(ReviewChoice),
+		"reviewed": IDL.Bool
+	});
+	const SuggestionReviewSummary = IDL.Record({
+		"pendingCount": IDL.Nat,
+		"suggestionId": SuggestionId,
+		"reviewers": IDL.Vec(SuggestionReviewStatus),
+		"blocksFinal": IDL.Bool
+	});
 	const QuestionView = IDL.Record({
 		"myApproved": IDL.Bool,
 		"decisionDue": IDL.Bool,
@@ -35921,12 +36106,14 @@ var idlFactory = ({ IDL }) => {
 		"question": OpeningQuestion,
 		"owners": IDL.Vec(OwnerView),
 		"inputApprovals": IDL.Vec(OwnerView),
+		"suggestionReviews": IDL.Vec(SuggestionReviewSummary),
 		"openSuggestionCount": IDL.Nat,
 		"readyForFinal": IDL.Bool,
 		"isFinal": IDL.Bool,
 		"replyCount": IDL.Nat,
 		"commentCount": IDL.Nat,
-		"finalizedByName": IDL.Opt(IDL.Text)
+		"finalizedByName": IDL.Opt(IDL.Text),
+		"blocksFinal": IDL.Bool
 	});
 	const OrientationSessionOption = IDL.Record({
 		"end": IDL.Opt(DateTime),
@@ -36024,6 +36211,7 @@ var idlFactory = ({ IDL }) => {
 		"_internet_identity_sign_in_start": IDL.Func([], [IDL.Vec(IDL.Nat8)], []),
 		"accessEndForDay": IDL.Func([DateOnly], [Timestamp], ["query"]),
 		"acknowledgeAlert": IDL.Func([AlertId], [], []),
+		"activityHeartbeat": IDL.Func([SessionId, PageVisitId], [], []),
 		"addTrainerNote": IDL.Func([TrainerNote], [IDL.Nat], []),
 		"adjustBuildTo": IDL.Func([
 			PositionId,
@@ -36085,9 +36273,12 @@ var idlFactory = ({ IDL }) => {
 		"deleteScheduleEvent": IDL.Func([EventId], [], []),
 		"dismissGroupChangeNotice": IDL.Func([IDL.Nat], [], []),
 		"downloadStoreTemplate": IDL.Func([], [StoreTemplateFile], ["query"]),
+		"endActivityPageView": IDL.Func([SessionId, PageVisitId], [], []),
+		"endActivitySession": IDL.Func([SessionId], [], []),
 		"ensureSeeded": IDL.Func([], [IDL.Bool], []),
 		"excuseAbsentAlert": IDL.Func([AlertId, IDL.Text], [], []),
 		"execute": IDL.Func([IDL.Text], [Result], ["query"]),
+		"exportActivitySessionsCsv": IDL.Func([SessionFilter], [IDL.Vec(CsvRow)], ["query"]),
 		"findDuplicates": IDL.Func([SignupId], [IDL.Vec(DuplicateMatch)], ["query"]),
 		"getApiDoc": IDL.Func([], [IDL.Text], ["query"]),
 		"getCallerUserRole": IDL.Func([], [UserRole], ["query"]),
@@ -36137,6 +36328,13 @@ var idlFactory = ({ IDL }) => {
 		"isMinor": IDL.Func([RoadieId], [IDL.Bool], ["query"]),
 		"listAbsentAlerts": IDL.Func([], [IDL.Vec(AbsentAlertView)], ["query"]),
 		"listAccessGrants": IDL.Func([], [IDL.Vec(AccessGrant)], ["query"]),
+		"listActivityOnlineNow": IDL.Func([], [IDL.Vec(OnlineUserView)], ["query"]),
+		"listActivitySessionPageVisits": IDL.Func([SessionId], [IDL.Vec(PageVisitView)], ["query"]),
+		"listActivitySessions": IDL.Func([
+			SessionFilter,
+			IDL.Nat,
+			IDL.Nat
+		], [SessionPage], ["query"]),
 		"listAlerts": IDL.Func([], [IDL.Vec(Alert)], ["query"]),
 		"listAtRiskRoadies": IDL.Func([], [IDL.Vec(AtRiskRoadie)], ["query"]),
 		"listAttendanceForEvent": IDL.Func([EventId], [IDL.Vec(AttendanceRecord)], ["query"]),
@@ -36167,6 +36365,7 @@ var idlFactory = ({ IDL }) => {
 			EventAttendance
 		], [], []),
 		"markOpeningQuestionFinal": IDL.Func([QuestionId], [], []),
+		"markOpeningQuestionSuggestionWorkedIn": IDL.Func([QuestionId, SuggestionId], [], []),
 		"markOpeningQuestionsFinal": IDL.Func([IDL.Vec(QuestionId)], [BatchFinalResult], []),
 		"markPresent": IDL.Func([
 			RoadieId,
@@ -36203,6 +36402,12 @@ var idlFactory = ({ IDL }) => {
 		], [], []),
 		"requestAccess": IDL.Func([], [IDL.Bool], []),
 		"resignAvailability": IDL.Func([RoadieId, SignatureRef], [], []),
+		"reviewOpeningQuestionSuggestion": IDL.Func([
+			QuestionId,
+			SuggestionId,
+			ReviewChoice,
+			IDL.Text
+		], [], []),
 		"saveEventAnswer": IDL.Func([
 			CrewEventId,
 			RoadieId,
@@ -36246,6 +36451,12 @@ var idlFactory = ({ IDL }) => {
 		], [], []),
 		"setPaySetup": IDL.Func([RoadieId, PaySetup], [], []),
 		"setPretendDate": IDL.Func([IDL.Opt(PretendDate)], [DemoActionResult], []),
+		"startActivityPageView": IDL.Func([
+			SessionId,
+			IDL.Text,
+			IDL.Opt(IDL.Text)
+		], [PageVisitId], []),
+		"startActivitySession": IDL.Func([], [SessionId], []),
 		"submitSignup": IDL.Func([
 			RoadieProfile,
 			IDL.Opt(PhotoRef),
@@ -36378,6 +36589,11 @@ var QuestionTab = /* @__PURE__ */ function(QuestionTab) {
 	QuestionTab["needsMyApproval"] = "needsMyApproval";
 	return QuestionTab;
 }({});
+var ReviewChoice = /* @__PURE__ */ function(ReviewChoice) {
+	ReviewChoice["support"] = "support";
+	ReviewChoice["dontSupport"] = "dontSupport";
+	return ReviewChoice;
+}({});
 var RoadieStage = /* @__PURE__ */ function(RoadieStage) {
 	RoadieStage["hired"] = "hired";
 	RoadieStage["inTraining"] = "inTraining";
@@ -36420,6 +36636,11 @@ var Shift = /* @__PURE__ */ function(Shift) {
 	Shift["am"] = "am";
 	Shift["pm"] = "pm";
 	return Shift;
+}({});
+var SuggestionClosure = /* @__PURE__ */ function(SuggestionClosure) {
+	SuggestionClosure["incorporated"] = "incorporated";
+	SuggestionClosure["notAdopted"] = "notAdopted";
+	return SuggestionClosure;
 }({});
 var SuggestionState = /* @__PURE__ */ function(SuggestionState) {
 	SuggestionState["open"] = "open";
@@ -36565,6 +36786,15 @@ var Backend = class {
 			throw new Error("unreachable");
 		}
 		else return await this.actor.acknowledgeAlert(arg0);
+	}
+	async activityHeartbeat(arg0, arg1) {
+		if (this.processError) try {
+			return await this.actor.activityHeartbeat(arg0, arg1);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.activityHeartbeat(arg0, arg1);
 	}
 	async addTrainerNote(arg0) {
 		if (this.processError) try {
@@ -36884,6 +37114,24 @@ var Backend = class {
 			return from_candid_StoreTemplateFile_n50(this._uploadFile, this._downloadFile, result);
 		}
 	}
+	async endActivityPageView(arg0, arg1) {
+		if (this.processError) try {
+			return await this.actor.endActivityPageView(arg0, arg1);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.endActivityPageView(arg0, arg1);
+	}
+	async endActivitySession(arg0) {
+		if (this.processError) try {
+			return await this.actor.endActivitySession(arg0);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.endActivitySession(arg0);
+	}
 	async ensureSeeded() {
 		if (this.processError) try {
 			return await this.actor.ensureSeeded();
@@ -36915,17 +37163,30 @@ var Backend = class {
 			return from_candid_Result_n67(this._uploadFile, this._downloadFile, result);
 		}
 	}
+	async exportActivitySessionsCsv(arg0) {
+		if (this.processError) try {
+			const result = await this.actor.exportActivitySessionsCsv(to_candid_SessionFilter_n75(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_vec_n77(this._uploadFile, this._downloadFile, result);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else {
+			const result = await this.actor.exportActivitySessionsCsv(to_candid_SessionFilter_n75(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_vec_n77(this._uploadFile, this._downloadFile, result);
+		}
+	}
 	async findDuplicates(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.findDuplicates(arg0);
-			return from_candid_vec_n75(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n81(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.findDuplicates(arg0);
-			return from_candid_vec_n75(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n81(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getApiDoc() {
@@ -36940,27 +37201,27 @@ var Backend = class {
 	async getCallerUserRole() {
 		if (this.processError) try {
 			const result = await this.actor.getCallerUserRole();
-			return from_candid_UserRole_n78(this._uploadFile, this._downloadFile, result);
+			return from_candid_UserRole_n84(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getCallerUserRole();
-			return from_candid_UserRole_n78(this._uploadFile, this._downloadFile, result);
+			return from_candid_UserRole_n84(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getCheckInBoard(arg0, arg1) {
 		if (this.processError) try {
 			const result = await this.actor.getCheckInBoard(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n79(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n85(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getCheckInBoard(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n79(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n85(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getChecklists() {
@@ -36979,40 +37240,40 @@ var Backend = class {
 	async getContactSet(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getContactSet(arg0);
-			return from_candid_vec_n89(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n94(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getContactSet(arg0);
-			return from_candid_vec_n89(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n94(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getCoverage() {
 		if (this.processError) try {
 			const result = await this.actor.getCoverage();
-			return from_candid_CoverageView_n97(this._uploadFile, this._downloadFile, result);
+			return from_candid_CoverageView_n102(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getCoverage();
-			return from_candid_CoverageView_n97(this._uploadFile, this._downloadFile, result);
+			return from_candid_CoverageView_n102(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getDashboard() {
 		if (this.processError) try {
 			const result = await this.actor.getDashboard();
-			return from_candid_DashboardView_n108(this._uploadFile, this._downloadFile, result);
+			return from_candid_DashboardView_n113(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getDashboard();
-			return from_candid_DashboardView_n108(this._uploadFile, this._downloadFile, result);
+			return from_candid_DashboardView_n113(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getDemoDataSummary() {
@@ -37027,92 +37288,92 @@ var Backend = class {
 	async getDemoState() {
 		if (this.processError) try {
 			const result = await this.actor.getDemoState();
-			return from_candid_DemoStateView_n113(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoStateView_n118(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getDemoState();
-			return from_candid_DemoStateView_n113(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoStateView_n118(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getEventCrew(arg0, arg1) {
 		if (this.processError) try {
 			const result = await this.actor.getEventCrew(arg0, to_candid_opt_n42(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n121(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n126(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getEventCrew(arg0, to_candid_opt_n42(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n121(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n126(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getFinalSignOff(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getFinalSignOff(arg0);
-			return from_candid_opt_n129(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n134(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getFinalSignOff(arg0);
-			return from_candid_opt_n129(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n134(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getGiftBags(arg0) {
 		if (this.processError) try {
-			const result = await this.actor.getGiftBags(to_candid_GiftBagFilter_n134(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_GiftBagsData_n136(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.getGiftBags(to_candid_GiftBagFilter_n139(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_GiftBagsData_n141(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.getGiftBags(to_candid_GiftBagFilter_n134(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_GiftBagsData_n136(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.getGiftBags(to_candid_GiftBagFilter_n139(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_GiftBagsData_n141(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getMyAccess() {
 		if (this.processError) try {
 			const result = await this.actor.getMyAccess();
-			return from_candid_MyAccessView_n145(this._uploadFile, this._downloadFile, result);
+			return from_candid_MyAccessView_n150(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getMyAccess();
-			return from_candid_MyAccessView_n145(this._uploadFile, this._downloadFile, result);
+			return from_candid_MyAccessView_n150(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getMyCrew() {
 		if (this.processError) try {
 			const result = await this.actor.getMyCrew();
-			return from_candid_opt_n157(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n162(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getMyCrew();
-			return from_candid_opt_n157(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n162(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getMyGroup() {
 		if (this.processError) try {
 			const result = await this.actor.getMyGroup();
-			return from_candid_opt_n166(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n171(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getMyGroup();
-			return from_candid_opt_n166(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n171(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getMyOpeningQuestionNudges() {
@@ -37136,14 +37397,14 @@ var Backend = class {
 	async getMyPendingRequest() {
 		if (this.processError) try {
 			const result = await this.actor.getMyPendingRequest();
-			return from_candid_opt_n172(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n177(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getMyPendingRequest();
-			return from_candid_opt_n172(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n177(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionAlerts() {
@@ -37158,27 +37419,27 @@ var Backend = class {
 	async getOpeningQuestionDailyEmailStatus() {
 		if (this.processError) try {
 			const result = await this.actor.getOpeningQuestionDailyEmailStatus();
-			return from_candid_DailyEmailStatus_n173(this._uploadFile, this._downloadFile, result);
+			return from_candid_DailyEmailStatus_n178(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOpeningQuestionDailyEmailStatus();
-			return from_candid_DailyEmailStatus_n173(this._uploadFile, this._downloadFile, result);
+			return from_candid_DailyEmailStatus_n178(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionDiscussion(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getOpeningQuestionDiscussion(arg0);
-			return from_candid_QuestionDiscussion_n175(this._uploadFile, this._downloadFile, result);
+			return from_candid_QuestionDiscussion_n180(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOpeningQuestionDiscussion(arg0);
-			return from_candid_QuestionDiscussion_n175(this._uploadFile, this._downloadFile, result);
+			return from_candid_QuestionDiscussion_n180(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionEmailSettings() {
@@ -37193,40 +37454,40 @@ var Backend = class {
 	async getOpeningQuestionFinishBy() {
 		if (this.processError) try {
 			const result = await this.actor.getOpeningQuestionFinishBy();
-			return from_candid_FinishByView_n185(this._uploadFile, this._downloadFile, result);
+			return from_candid_FinishByView_n196(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOpeningQuestionFinishBy();
-			return from_candid_FinishByView_n185(this._uploadFile, this._downloadFile, result);
+			return from_candid_FinishByView_n196(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionHistory(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getOpeningQuestionHistory(arg0);
-			return from_candid_vec_n187(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n198(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOpeningQuestionHistory(arg0);
-			return from_candid_vec_n187(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n198(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionManagerScoreboard() {
 		if (this.processError) try {
 			const result = await this.actor.getOpeningQuestionManagerScoreboard();
-			return from_candid_vec_n191(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n202(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOpeningQuestionManagerScoreboard();
-			return from_candid_vec_n191(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n202(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionsProgress() {
@@ -37241,40 +37502,40 @@ var Backend = class {
 	async getOrientationCheckoff(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getOrientationCheckoff(arg0);
-			return from_candid_opt_n194(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n205(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOrientationCheckoff(arg0);
-			return from_candid_opt_n194(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n205(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOrientationSessionView(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getOrientationSessionView(arg0);
-			return from_candid_opt_n200(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n211(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOrientationSessionView(arg0);
-			return from_candid_opt_n200(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n211(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getPhoto(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getPhoto(arg0);
-			return from_candid_opt_n88(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n93(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getPhoto(arg0);
-			return from_candid_opt_n88(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n93(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getRetentionSettings() {
@@ -37289,14 +37550,14 @@ var Backend = class {
 	async getRoadie(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getRoadie(arg0);
-			return from_candid_opt_n209(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n220(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getRoadie(arg0);
-			return from_candid_opt_n209(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n220(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getRosterSummary() {
@@ -37311,118 +37572,118 @@ var Backend = class {
 	async getShiftBoard(arg0, arg1) {
 		if (this.processError) try {
 			const result = await this.actor.getShiftBoard(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n221(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n232(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getShiftBoard(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n221(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n232(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getSignup(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getSignup(arg0);
-			return from_candid_opt_n227(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n238(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getSignup(arg0);
-			return from_candid_opt_n227(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n238(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getSignupPhoto(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getSignupPhoto(arg0);
-			return from_candid_opt_n88(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n93(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getSignupPhoto(arg0);
-			return from_candid_opt_n88(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n93(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getStoreDemoView() {
 		if (this.processError) try {
 			const result = await this.actor.getStoreDemoView();
-			return from_candid_StoreDemoView_n232(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreDemoView_n243(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getStoreDemoView();
-			return from_candid_StoreDemoView_n232(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreDemoView_n243(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getStoreInfo() {
 		if (this.processError) try {
 			const result = await this.actor.getStoreInfo();
-			return from_candid_StoreInfo_n234(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreInfo_n245(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getStoreInfo();
-			return from_candid_StoreInfo_n234(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreInfo_n245(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getStoreLogo() {
 		if (this.processError) try {
 			const result = await this.actor.getStoreLogo();
-			return from_candid_StoreLogos_n236(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreLogos_n247(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getStoreLogo();
-			return from_candid_StoreLogos_n236(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreLogos_n247(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getToday() {
 		if (this.processError) try {
 			const result = await this.actor.getToday();
-			return from_candid_TodayView_n238(this._uploadFile, this._downloadFile, result);
+			return from_candid_TodayView_n249(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getToday();
-			return from_candid_TodayView_n238(this._uploadFile, this._downloadFile, result);
+			return from_candid_TodayView_n249(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getUniformCheckoff(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getUniformCheckoff(arg0);
-			return from_candid_opt_n247(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n258(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getUniformCheckoff(arg0);
-			return from_candid_opt_n247(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n258(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getUniformOrder(arg0) {
 		if (this.processError) try {
-			const result = await this.actor.getUniformOrder(to_candid_UniformHouseFilter_n253(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_UniformOrderView_n254(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.getUniformOrder(to_candid_UniformHouseFilter_n264(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_UniformOrderView_n265(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.getUniformOrder(to_candid_UniformHouseFilter_n253(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_UniformOrderView_n254(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.getUniformOrder(to_candid_UniformHouseFilter_n264(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_UniformOrderView_n265(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getUniformSettings() {
@@ -37445,15 +37706,15 @@ var Backend = class {
 	}
 	async importOpeningQuestions(arg0) {
 		if (this.processError) try {
-			const result = await this.actor.importOpeningQuestions(to_candid_ImportFile_n257(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_ImportValidation_n265(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.importOpeningQuestions(to_candid_ImportFile_n268(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_ImportValidation_n276(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.importOpeningQuestions(to_candid_ImportFile_n257(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_ImportValidation_n265(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.importOpeningQuestions(to_candid_ImportFile_n268(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_ImportValidation_n276(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async isCallerAdmin() {
@@ -37477,27 +37738,66 @@ var Backend = class {
 	async listAbsentAlerts() {
 		if (this.processError) try {
 			const result = await this.actor.listAbsentAlerts();
-			return from_candid_vec_n244(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n255(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listAbsentAlerts();
-			return from_candid_vec_n244(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n255(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listAccessGrants() {
 		if (this.processError) try {
 			const result = await this.actor.listAccessGrants();
-			return from_candid_vec_n269(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n280(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listAccessGrants();
-			return from_candid_vec_n269(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n280(this._uploadFile, this._downloadFile, result);
+		}
+	}
+	async listActivityOnlineNow() {
+		if (this.processError) try {
+			const result = await this.actor.listActivityOnlineNow();
+			return from_candid_vec_n281(this._uploadFile, this._downloadFile, result);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else {
+			const result = await this.actor.listActivityOnlineNow();
+			return from_candid_vec_n281(this._uploadFile, this._downloadFile, result);
+		}
+	}
+	async listActivitySessionPageVisits(arg0) {
+		if (this.processError) try {
+			const result = await this.actor.listActivitySessionPageVisits(arg0);
+			return from_candid_vec_n284(this._uploadFile, this._downloadFile, result);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else {
+			const result = await this.actor.listActivitySessionPageVisits(arg0);
+			return from_candid_vec_n284(this._uploadFile, this._downloadFile, result);
+		}
+	}
+	async listActivitySessions(arg0, arg1, arg2) {
+		if (this.processError) try {
+			const result = await this.actor.listActivitySessions(to_candid_SessionFilter_n75(this._uploadFile, this._downloadFile, arg0), arg1, arg2);
+			return from_candid_SessionPage_n287(this._uploadFile, this._downloadFile, result);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else {
+			const result = await this.actor.listActivitySessions(to_candid_SessionFilter_n75(this._uploadFile, this._downloadFile, arg0), arg1, arg2);
+			return from_candid_SessionPage_n287(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listAlerts() {
@@ -37512,92 +37812,92 @@ var Backend = class {
 	async listAtRiskRoadies() {
 		if (this.processError) try {
 			const result = await this.actor.listAtRiskRoadies();
-			return from_candid_vec_n270(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n292(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listAtRiskRoadies();
-			return from_candid_vec_n270(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n292(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listAttendanceForEvent(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.listAttendanceForEvent(arg0);
-			return from_candid_vec_n273(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n295(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listAttendanceForEvent(arg0);
-			return from_candid_vec_n273(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n295(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listChangeLog() {
 		if (this.processError) try {
 			const result = await this.actor.listChangeLog();
-			return from_candid_vec_n278(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n300(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listChangeLog();
-			return from_candid_vec_n278(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n300(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listCrewEvents() {
 		if (this.processError) try {
 			const result = await this.actor.listCrewEvents();
-			return from_candid_vec_n281(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n303(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listCrewEvents();
-			return from_candid_vec_n281(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n303(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listCrewSummaries() {
 		if (this.processError) try {
 			const result = await this.actor.listCrewSummaries();
-			return from_candid_vec_n284(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n306(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listCrewSummaries();
-			return from_candid_vec_n284(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n306(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listCrews() {
 		if (this.processError) try {
 			const result = await this.actor.listCrews();
-			return from_candid_vec_n287(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n309(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listCrews();
-			return from_candid_vec_n287(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n309(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listGroupChangeNotices() {
 		if (this.processError) try {
 			const result = await this.actor.listGroupChangeNotices();
-			return from_candid_vec_n290(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n312(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listGroupChangeNotices();
-			return from_candid_vec_n290(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n312(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listLeaderTalks() {
@@ -37612,157 +37912,157 @@ var Backend = class {
 	async listLeaders() {
 		if (this.processError) try {
 			const result = await this.actor.listLeaders();
-			return from_candid_vec_n293(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n315(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listLeaders();
-			return from_candid_vec_n293(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n315(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listOpeningQuestions(arg0, arg1) {
 		if (this.processError) try {
-			const result = await this.actor.listOpeningQuestions(to_candid_QuestionTab_n296(this._uploadFile, this._downloadFile, arg0), to_candid_QuestionFilter_n297(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_vec_n300(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.listOpeningQuestions(to_candid_QuestionTab_n318(this._uploadFile, this._downloadFile, arg0), to_candid_QuestionFilter_n319(this._uploadFile, this._downloadFile, arg1));
+			return from_candid_vec_n322(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.listOpeningQuestions(to_candid_QuestionTab_n296(this._uploadFile, this._downloadFile, arg0), to_candid_QuestionFilter_n297(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_vec_n300(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.listOpeningQuestions(to_candid_QuestionTab_n318(this._uploadFile, this._downloadFile, arg0), to_candid_QuestionFilter_n319(this._uploadFile, this._downloadFile, arg1));
+			return from_candid_vec_n322(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listOrientationSessions() {
 		if (this.processError) try {
 			const result = await this.actor.listOrientationSessions();
-			return from_candid_vec_n306(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n335(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listOrientationSessions();
-			return from_candid_vec_n306(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n335(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listPendingSignups() {
 		if (this.processError) try {
 			const result = await this.actor.listPendingSignups();
-			return from_candid_vec_n309(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n338(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listPendingSignups();
-			return from_candid_vec_n309(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n338(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listPendingUsers() {
 		if (this.processError) try {
 			const result = await this.actor.listPendingUsers();
-			return from_candid_vec_n310(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n339(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listPendingUsers();
-			return from_candid_vec_n310(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n339(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listPositions() {
 		if (this.processError) try {
 			const result = await this.actor.listPositions();
-			return from_candid_vec_n110(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n115(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listPositions();
-			return from_candid_vec_n110(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n115(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listRoadies() {
 		if (this.processError) try {
 			const result = await this.actor.listRoadies();
-			return from_candid_vec_n313(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n342(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listRoadies();
-			return from_candid_vec_n313(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n342(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listRosterForPosition(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.listRosterForPosition(arg0);
-			return from_candid_vec_n313(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n342(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listRosterForPosition(arg0);
-			return from_candid_vec_n313(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n342(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listSchedule() {
 		if (this.processError) try {
 			const result = await this.actor.listSchedule();
-			return from_candid_vec_n314(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n343(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listSchedule();
-			return from_candid_vec_n314(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n343(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listShiftBoards() {
 		if (this.processError) try {
 			const result = await this.actor.listShiftBoards();
-			return from_candid_vec_n317(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n346(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listShiftBoards();
-			return from_candid_vec_n317(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n346(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listTrainerNotes(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.listTrainerNotes(arg0);
-			return from_candid_vec_n318(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n347(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listTrainerNotes(arg0);
-			return from_candid_vec_n318(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n347(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listUnassignedPendingRoadies() {
 		if (this.processError) try {
 			const result = await this.actor.listUnassignedPendingRoadies();
-			return from_candid_vec_n321(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n350(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listUnassignedPendingRoadies();
-			return from_candid_vec_n321(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n350(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listUpcomingEvents() {
@@ -37785,25 +38085,25 @@ var Backend = class {
 	}
 	async loadStoreTemplate(arg0) {
 		if (this.processError) try {
-			const result = await this.actor.loadStoreTemplate(to_candid_StoreTemplateFile_n324(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_TemplateLoadResult_n338(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.loadStoreTemplate(to_candid_StoreTemplateFile_n353(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_TemplateLoadResult_n367(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.loadStoreTemplate(to_candid_StoreTemplateFile_n324(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_TemplateLoadResult_n338(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.loadStoreTemplate(to_candid_StoreTemplateFile_n353(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_TemplateLoadResult_n367(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async markEventAttendance(arg0, arg1, arg2) {
 		if (this.processError) try {
-			return await this.actor.markEventAttendance(arg0, arg1, to_candid_EventAttendance_n340(this._uploadFile, this._downloadFile, arg2));
+			return await this.actor.markEventAttendance(arg0, arg1, to_candid_EventAttendance_n369(this._uploadFile, this._downloadFile, arg2));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.markEventAttendance(arg0, arg1, to_candid_EventAttendance_n340(this._uploadFile, this._downloadFile, arg2));
+		else return await this.actor.markEventAttendance(arg0, arg1, to_candid_EventAttendance_n369(this._uploadFile, this._downloadFile, arg2));
 	}
 	async markOpeningQuestionFinal(arg0) {
 		if (this.processError) try {
@@ -37813,6 +38113,15 @@ var Backend = class {
 			throw new Error("unreachable");
 		}
 		else return await this.actor.markOpeningQuestionFinal(arg0);
+	}
+	async markOpeningQuestionSuggestionWorkedIn(arg0, arg1) {
+		if (this.processError) try {
+			return await this.actor.markOpeningQuestionSuggestionWorkedIn(arg0, arg1);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.markOpeningQuestionSuggestionWorkedIn(arg0, arg1);
 	}
 	async markOpeningQuestionsFinal(arg0) {
 		if (this.processError) try {
@@ -37879,30 +38188,30 @@ var Backend = class {
 	}
 	async recordAttendance(arg0) {
 		if (this.processError) try {
-			return await this.actor.recordAttendance(to_candid_AttendanceRecord_n341(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.recordAttendance(to_candid_AttendanceRecord_n370(this._uploadFile, this._downloadFile, arg0));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.recordAttendance(to_candid_AttendanceRecord_n341(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.recordAttendance(to_candid_AttendanceRecord_n370(this._uploadFile, this._downloadFile, arg0));
 	}
 	async recordCheckIn(arg0, arg1, arg2, arg3, arg4, arg5) {
 		if (this.processError) try {
-			return await this.actor.recordCheckIn(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1), arg2, to_candid_CheckInState_n344(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n345(this._uploadFile, this._downloadFile, arg4), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg5));
+			return await this.actor.recordCheckIn(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1), arg2, to_candid_CheckInState_n373(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n374(this._uploadFile, this._downloadFile, arg4), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg5));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.recordCheckIn(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1), arg2, to_candid_CheckInState_n344(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n345(this._uploadFile, this._downloadFile, arg4), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg5));
+		else return await this.actor.recordCheckIn(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1), arg2, to_candid_CheckInState_n373(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n374(this._uploadFile, this._downloadFile, arg4), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg5));
 	}
 	async recordFinalSignOff(arg0) {
 		if (this.processError) try {
-			return await this.actor.recordFinalSignOff(to_candid_FinalSignOff_n346(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.recordFinalSignOff(to_candid_FinalSignOff_n375(this._uploadFile, this._downloadFile, arg0));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.recordFinalSignOff(to_candid_FinalSignOff_n346(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.recordFinalSignOff(to_candid_FinalSignOff_n375(this._uploadFile, this._downloadFile, arg0));
 	}
 	async rehireRoadie(arg0, arg1) {
 		if (this.processError) try {
@@ -37967,14 +38276,23 @@ var Backend = class {
 		}
 		else return await this.actor.resignAvailability(arg0, arg1);
 	}
-	async saveEventAnswer(arg0, arg1, arg2, arg3, arg4) {
+	async reviewOpeningQuestionSuggestion(arg0, arg1, arg2, arg3) {
 		if (this.processError) try {
-			return await this.actor.saveEventAnswer(arg0, arg1, to_candid_EventAnswer_n350(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg4));
+			return await this.actor.reviewOpeningQuestionSuggestion(arg0, arg1, to_candid_ReviewChoice_n379(this._uploadFile, this._downloadFile, arg2), arg3);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.saveEventAnswer(arg0, arg1, to_candid_EventAnswer_n350(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg4));
+		else return await this.actor.reviewOpeningQuestionSuggestion(arg0, arg1, to_candid_ReviewChoice_n379(this._uploadFile, this._downloadFile, arg2), arg3);
+	}
+	async saveEventAnswer(arg0, arg1, arg2, arg3, arg4) {
+		if (this.processError) try {
+			return await this.actor.saveEventAnswer(arg0, arg1, to_candid_EventAnswer_n380(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg4));
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.saveEventAnswer(arg0, arg1, to_candid_EventAnswer_n380(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg4));
 	}
 	async saveOpeningQuestionAnswer(arg0, arg1) {
 		if (this.processError) try {
@@ -37987,12 +38305,12 @@ var Backend = class {
 	}
 	async saveShiftBoard(arg0) {
 		if (this.processError) try {
-			return await this.actor.saveShiftBoard(to_candid_ShiftBoard_n351(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.saveShiftBoard(to_candid_ShiftBoard_n381(this._uploadFile, this._downloadFile, arg0));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.saveShiftBoard(to_candid_ShiftBoard_n351(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.saveShiftBoard(to_candid_ShiftBoard_n381(this._uploadFile, this._downloadFile, arg0));
 	}
 	async saveStoreTemplate(arg0) {
 		if (this.processError) try {
@@ -38051,53 +38369,53 @@ var Backend = class {
 	async setDemoManagerAs(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.setDemoManagerAs(arg0);
-			return from_candid_DemoActionResult_n353(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.setDemoManagerAs(arg0);
-			return from_candid_DemoActionResult_n353(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async setDemoMode(arg0, arg1) {
 		if (this.processError) try {
 			const result = await this.actor.setDemoMode(arg0, arg1);
-			return from_candid_DemoActionResult_n353(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.setDemoMode(arg0, arg1);
-			return from_candid_DemoActionResult_n353(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async setDemoRole(arg0, arg1) {
 		if (this.processError) try {
-			const result = await this.actor.setDemoRole(to_candid_DemoRole_n355(this._uploadFile, this._downloadFile, arg0), arg1);
-			return from_candid_DemoActionResult_n353(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.setDemoRole(to_candid_DemoRole_n385(this._uploadFile, this._downloadFile, arg0), arg1);
+			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.setDemoRole(to_candid_DemoRole_n355(this._uploadFile, this._downloadFile, arg0), arg1);
-			return from_candid_DemoActionResult_n353(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.setDemoRole(to_candid_DemoRole_n385(this._uploadFile, this._downloadFile, arg0), arg1);
+			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async setDemoTrainerAs(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.setDemoTrainerAs(arg0);
-			return from_candid_DemoActionResult_n353(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.setDemoTrainerAs(arg0);
-			return from_candid_DemoActionResult_n353(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async setKioskPin(arg0) {
@@ -38120,21 +38438,21 @@ var Backend = class {
 	}
 	async setOpeningQuestionFinishBy(arg0) {
 		if (this.processError) try {
-			return await this.actor.setOpeningQuestionFinishBy(to_candid_opt_n356(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.setOpeningQuestionFinishBy(to_candid_opt_n386(this._uploadFile, this._downloadFile, arg0));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.setOpeningQuestionFinishBy(to_candid_opt_n356(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.setOpeningQuestionFinishBy(to_candid_opt_n386(this._uploadFile, this._downloadFile, arg0));
 	}
 	async setPaperworkItemDate(arg0, arg1, arg2) {
 		if (this.processError) try {
-			return await this.actor.setPaperworkItemDate(arg0, arg1, to_candid_opt_n356(this._uploadFile, this._downloadFile, arg2));
+			return await this.actor.setPaperworkItemDate(arg0, arg1, to_candid_opt_n386(this._uploadFile, this._downloadFile, arg2));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.setPaperworkItemDate(arg0, arg1, to_candid_opt_n356(this._uploadFile, this._downloadFile, arg2));
+		else return await this.actor.setPaperworkItemDate(arg0, arg1, to_candid_opt_n386(this._uploadFile, this._downloadFile, arg2));
 	}
 	async setPaperworkItems(arg0, arg1) {
 		if (this.processError) try {
@@ -38147,43 +38465,61 @@ var Backend = class {
 	}
 	async setPaperworkPaidDate(arg0, arg1, arg2) {
 		if (this.processError) try {
-			return await this.actor.setPaperworkPaidDate(arg0, arg1, to_candid_opt_n356(this._uploadFile, this._downloadFile, arg2));
+			return await this.actor.setPaperworkPaidDate(arg0, arg1, to_candid_opt_n386(this._uploadFile, this._downloadFile, arg2));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.setPaperworkPaidDate(arg0, arg1, to_candid_opt_n356(this._uploadFile, this._downloadFile, arg2));
+		else return await this.actor.setPaperworkPaidDate(arg0, arg1, to_candid_opt_n386(this._uploadFile, this._downloadFile, arg2));
 	}
 	async setPaySetup(arg0, arg1) {
 		if (this.processError) try {
-			return await this.actor.setPaySetup(arg0, to_candid_PaySetup_n357(this._uploadFile, this._downloadFile, arg1));
+			return await this.actor.setPaySetup(arg0, to_candid_PaySetup_n387(this._uploadFile, this._downloadFile, arg1));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.setPaySetup(arg0, to_candid_PaySetup_n357(this._uploadFile, this._downloadFile, arg1));
+		else return await this.actor.setPaySetup(arg0, to_candid_PaySetup_n387(this._uploadFile, this._downloadFile, arg1));
 	}
 	async setPretendDate(arg0) {
 		if (this.processError) try {
-			const result = await this.actor.setPretendDate(to_candid_opt_n358(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_DemoActionResult_n353(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.setPretendDate(to_candid_opt_n388(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.setPretendDate(to_candid_opt_n358(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_DemoActionResult_n353(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.setPretendDate(to_candid_opt_n388(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
 		}
 	}
-	async submitSignup(arg0, arg1, arg2, arg3) {
+	async startActivityPageView(arg0, arg1, arg2) {
 		if (this.processError) try {
-			return await this.actor.submitSignup(to_candid_RoadieProfile_n362(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n364(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n365(this._uploadFile, this._downloadFile, arg2), to_candid_ContactSet_n366(this._uploadFile, this._downloadFile, arg3));
+			return await this.actor.startActivityPageView(arg0, arg1, to_candid_opt_n43(this._uploadFile, this._downloadFile, arg2));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.submitSignup(to_candid_RoadieProfile_n362(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n364(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n365(this._uploadFile, this._downloadFile, arg2), to_candid_ContactSet_n366(this._uploadFile, this._downloadFile, arg3));
+		else return await this.actor.startActivityPageView(arg0, arg1, to_candid_opt_n43(this._uploadFile, this._downloadFile, arg2));
+	}
+	async startActivitySession() {
+		if (this.processError) try {
+			return await this.actor.startActivitySession();
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.startActivitySession();
+	}
+	async submitSignup(arg0, arg1, arg2, arg3) {
+		if (this.processError) try {
+			return await this.actor.submitSignup(to_candid_RoadieProfile_n392(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n394(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n395(this._uploadFile, this._downloadFile, arg2), to_candid_ContactSet_n396(this._uploadFile, this._downloadFile, arg3));
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.submitSignup(to_candid_RoadieProfile_n392(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n394(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n395(this._uploadFile, this._downloadFile, arg2), to_candid_ContactSet_n396(this._uploadFile, this._downloadFile, arg3));
 	}
 	async submitStaffProfile(arg0) {
 		if (this.processError) try {
@@ -38205,39 +38541,39 @@ var Backend = class {
 	}
 	async updateAccessEnd(arg0, arg1) {
 		if (this.processError) try {
-			return await this.actor.updateAccessEnd(arg0, to_candid_opt_n345(this._uploadFile, this._downloadFile, arg1));
+			return await this.actor.updateAccessEnd(arg0, to_candid_opt_n374(this._uploadFile, this._downloadFile, arg1));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateAccessEnd(arg0, to_candid_opt_n345(this._uploadFile, this._downloadFile, arg1));
+		else return await this.actor.updateAccessEnd(arg0, to_candid_opt_n374(this._uploadFile, this._downloadFile, arg1));
 	}
 	async updateChecklists(arg0) {
 		if (this.processError) try {
-			return await this.actor.updateChecklists(to_candid_Checklists_n332(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.updateChecklists(to_candid_Checklists_n361(this._uploadFile, this._downloadFile, arg0));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateChecklists(to_candid_Checklists_n332(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.updateChecklists(to_candid_Checklists_n361(this._uploadFile, this._downloadFile, arg0));
 	}
 	async updateContactSet(arg0, arg1) {
 		if (this.processError) try {
-			return await this.actor.updateContactSet(arg0, to_candid_ContactSet_n366(this._uploadFile, this._downloadFile, arg1));
+			return await this.actor.updateContactSet(arg0, to_candid_ContactSet_n396(this._uploadFile, this._downloadFile, arg1));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateContactSet(arg0, to_candid_ContactSet_n366(this._uploadFile, this._downloadFile, arg1));
+		else return await this.actor.updateContactSet(arg0, to_candid_ContactSet_n396(this._uploadFile, this._downloadFile, arg1));
 	}
 	async updateCrew(arg0, arg1, arg2) {
 		if (this.processError) try {
-			return await this.actor.updateCrew(arg0, arg1, to_candid_opt_n372(this._uploadFile, this._downloadFile, arg2));
+			return await this.actor.updateCrew(arg0, arg1, to_candid_opt_n402(this._uploadFile, this._downloadFile, arg2));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateCrew(arg0, arg1, to_candid_opt_n372(this._uploadFile, this._downloadFile, arg2));
+		else return await this.actor.updateCrew(arg0, arg1, to_candid_opt_n402(this._uploadFile, this._downloadFile, arg2));
 	}
 	async updateCrewEvent(arg0, arg1, arg2, arg3, arg4) {
 		if (this.processError) try {
@@ -38286,12 +38622,12 @@ var Backend = class {
 	}
 	async updateRoadieDetails(arg0, arg1) {
 		if (this.processError) try {
-			return await this.actor.updateRoadieDetails(arg0, to_candid_RoadieProfile_n362(this._uploadFile, this._downloadFile, arg1));
+			return await this.actor.updateRoadieDetails(arg0, to_candid_RoadieProfile_n392(this._uploadFile, this._downloadFile, arg1));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateRoadieDetails(arg0, to_candid_RoadieProfile_n362(this._uploadFile, this._downloadFile, arg1));
+		else return await this.actor.updateRoadieDetails(arg0, to_candid_RoadieProfile_n392(this._uploadFile, this._downloadFile, arg1));
 	}
 	async updateScheduleEvent(arg0) {
 		if (this.processError) try {
@@ -38304,12 +38640,12 @@ var Backend = class {
 	}
 	async updateStoreInfo(arg0) {
 		if (this.processError) try {
-			return await this.actor.updateStoreInfo(to_candid_StoreInfo_n373(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.updateStoreInfo(to_candid_StoreInfo_n403(this._uploadFile, this._downloadFile, arg0));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateStoreInfo(to_candid_StoreInfo_n373(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.updateStoreInfo(to_candid_StoreInfo_n403(this._uploadFile, this._downloadFile, arg0));
 	}
 	async updateTrainerNote(arg0) {
 		if (this.processError) try {
@@ -38357,40 +38693,40 @@ var Backend = class {
 		else return await this.actor.withdrawOpeningQuestionApproval(arg0);
 	}
 };
-function from_candid_AbsentAlertView_n245(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n246(_uploadFile, _downloadFile, value);
+function from_candid_AbsentAlertView_n256(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n257(_uploadFile, _downloadFile, value);
 }
-function from_candid_AccessGrant_n148(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n149(_uploadFile, _downloadFile, value);
+function from_candid_AccessGrant_n153(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n154(_uploadFile, _downloadFile, value);
 }
-function from_candid_ArchiveReason_n217(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n218(_uploadFile, _downloadFile, value);
+function from_candid_ArchiveReason_n228(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n229(_uploadFile, _downloadFile, value);
 }
-function from_candid_AtRiskRoadie_n271(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n272(_uploadFile, _downloadFile, value);
+function from_candid_AtRiskRoadie_n293(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n294(_uploadFile, _downloadFile, value);
 }
-function from_candid_AttendanceRecord_n274(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n275(_uploadFile, _downloadFile, value);
+function from_candid_AttendanceRecord_n296(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n297(_uploadFile, _downloadFile, value);
 }
-function from_candid_AttendanceState_n277(_uploadFile, _downloadFile, value) {
+function from_candid_AttendanceState_n299(_uploadFile, _downloadFile, value) {
 	return "present" in value ? "present" : "late" in value ? "late" : "absent" in value ? "absent" : value;
 }
-function from_candid_AvailabilitySlot_n95(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n96(_uploadFile, _downloadFile, value);
+function from_candid_AvailabilitySlot_n100(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n101(_uploadFile, _downloadFile, value);
 }
 function from_candid_Cell_n71(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n72(_uploadFile, _downloadFile, value);
 }
-function from_candid_ChangeLogEntry_n279(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n280(_uploadFile, _downloadFile, value);
+function from_candid_ChangeLogEntry_n301(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n302(_uploadFile, _downloadFile, value);
 }
-function from_candid_CheckInBoardView_n80(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n81(_uploadFile, _downloadFile, value);
+function from_candid_CheckInBoardView_n86(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n87(_uploadFile, _downloadFile, value);
 }
-function from_candid_CheckInRow_n83(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n84(_uploadFile, _downloadFile, value);
+function from_candid_CheckInRow_n89(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n90(_uploadFile, _downloadFile, value);
 }
-function from_candid_CheckInState_n87(_uploadFile, _downloadFile, value) {
+function from_candid_CheckInState_n92(_uploadFile, _downloadFile, value) {
 	return "present" in value ? "present" : "late" in value ? "late" : "absent" in value ? "absent" : value;
 }
 function from_candid_ChecklistItem_n64(_uploadFile, _downloadFile, value) {
@@ -38399,62 +38735,65 @@ function from_candid_ChecklistItem_n64(_uploadFile, _downloadFile, value) {
 function from_candid_Checklists_n61(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n62(_uploadFile, _downloadFile, value);
 }
-function from_candid_Comment_n182(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n183(_uploadFile, _downloadFile, value);
+function from_candid_Comment_n193(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n194(_uploadFile, _downloadFile, value);
 }
-function from_candid_ContactSet_n90(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n91(_uploadFile, _downloadFile, value);
+function from_candid_ContactSet_n95(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n96(_uploadFile, _downloadFile, value);
 }
-function from_candid_CoverageCell_n103(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n104(_uploadFile, _downloadFile, value);
-}
-function from_candid_CoverageView_n97(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n98(_uploadFile, _downloadFile, value);
-}
-function from_candid_CrewEventSummary_n282(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n283(_uploadFile, _downloadFile, value);
-}
-function from_candid_CrewSummary_n285(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n286(_uploadFile, _downloadFile, value);
-}
-function from_candid_Crew_n288(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n289(_uploadFile, _downloadFile, value);
-}
-function from_candid_DailyEmailStatus_n173(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n174(_uploadFile, _downloadFile, value);
-}
-function from_candid_DashboardView_n108(_uploadFile, _downloadFile, value) {
+function from_candid_CoverageCell_n108(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n109(_uploadFile, _downloadFile, value);
 }
-function from_candid_DemoActionResult_n353(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n354(_uploadFile, _downloadFile, value);
+function from_candid_CoverageView_n102(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n103(_uploadFile, _downloadFile, value);
 }
-function from_candid_DemoRole_n120(_uploadFile, _downloadFile, value) {
-	return "admin" in value ? "admin" : "trainingManager" in value ? "trainingManager" : "trainer" in value ? "trainer" : "leadership" in value ? "leadership" : "visitingManager" in value ? "visitingManager" : "storeManager" in value ? "storeManager" : "kiosk" in value ? "kiosk" : value;
+function from_candid_CrewEventSummary_n304(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n305(_uploadFile, _downloadFile, value);
 }
-function from_candid_DemoShift_n118(_uploadFile, _downloadFile, value) {
-	return "am" in value ? "am" : "pm" in value ? "pm" : value;
+function from_candid_CrewSummary_n307(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n308(_uploadFile, _downloadFile, value);
 }
-function from_candid_DemoStateView_n113(_uploadFile, _downloadFile, value) {
+function from_candid_Crew_n310(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n311(_uploadFile, _downloadFile, value);
+}
+function from_candid_CsvRow_n78(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n79(_uploadFile, _downloadFile, value);
+}
+function from_candid_DailyEmailStatus_n178(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n179(_uploadFile, _downloadFile, value);
+}
+function from_candid_DashboardView_n113(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n114(_uploadFile, _downloadFile, value);
 }
-function from_candid_DuplicateMatch_n76(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n77(_uploadFile, _downloadFile, value);
+function from_candid_DemoActionResult_n383(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n384(_uploadFile, _downloadFile, value);
+}
+function from_candid_DemoRole_n125(_uploadFile, _downloadFile, value) {
+	return "admin" in value ? "admin" : "trainingManager" in value ? "trainingManager" : "trainer" in value ? "trainer" : "leadership" in value ? "leadership" : "visitingManager" in value ? "visitingManager" : "storeManager" in value ? "storeManager" : "kiosk" in value ? "kiosk" : value;
+}
+function from_candid_DemoShift_n123(_uploadFile, _downloadFile, value) {
+	return "am" in value ? "am" : "pm" in value ? "pm" : value;
+}
+function from_candid_DemoStateView_n118(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n119(_uploadFile, _downloadFile, value);
+}
+function from_candid_DuplicateMatch_n82(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n83(_uploadFile, _downloadFile, value);
 }
 function from_candid_Error_n10(_uploadFile, _downloadFile, value) {
 	return from_candid_variant_n11(_uploadFile, _downloadFile, value);
 }
-function from_candid_EventAnswer_n127(_uploadFile, _downloadFile, value) {
+function from_candid_EventAnswer_n132(_uploadFile, _downloadFile, value) {
 	return "noAnswer" in value ? "noAnswer" : "going" in value ? "going" : "cantGo" in value ? "cantGo" : value;
 }
-function from_candid_EventAttendance_n128(_uploadFile, _downloadFile, value) {
+function from_candid_EventAttendance_n133(_uploadFile, _downloadFile, value) {
 	return "no" in value ? "no" : "yes" in value ? "yes" : "notMarked" in value ? "notMarked" : value;
 }
-function from_candid_EventCrewRow_n125(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n126(_uploadFile, _downloadFile, value);
+function from_candid_EventCrewRow_n130(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n131(_uploadFile, _downloadFile, value);
 }
-function from_candid_EventCrewView_n122(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n123(_uploadFile, _downloadFile, value);
+function from_candid_EventCrewView_n127(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n128(_uploadFile, _downloadFile, value);
 }
 function from_candid_EventKind_n55(_uploadFile, _downloadFile, value) {
 	return "other" in value ? "other" : "signOff" in value ? "signOff" : "deadline" in value ? "deadline" : "friendsAndFamily" in value ? "friendsAndFamily" : "openingDay" in value ? "openingDay" : "trainingDay" in value ? "trainingDay" : "orientation" in value ? "orientation" : value;
@@ -38465,101 +38804,107 @@ function from_candid_ExportData_n25(_uploadFile, _downloadFile, value) {
 function from_candid_ExportRow_n30(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n31(_uploadFile, _downloadFile, value);
 }
-function from_candid_FinalSignOffView_n130(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n131(_uploadFile, _downloadFile, value);
+function from_candid_FinalSignOffView_n135(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n136(_uploadFile, _downloadFile, value);
 }
-function from_candid_FinishByView_n185(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n186(_uploadFile, _downloadFile, value);
+function from_candid_FinishByView_n196(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n197(_uploadFile, _downloadFile, value);
 }
-function from_candid_GiftBagCategory_n141(_uploadFile, _downloadFile, value) {
+function from_candid_GiftBagCategory_n146(_uploadFile, _downloadFile, value) {
 	return "color" in value ? "color" : "candySnack" in value ? "candySnack" : "shirtSize" in value ? "shirtSize" : "hatSize" in value ? "hatSize" : "sportsTeam" in value ? "sportsTeam" : "drink" in value ? "drink" : value;
 }
-function from_candid_GiftBagGroup_n139(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n140(_uploadFile, _downloadFile, value);
+function from_candid_GiftBagGroup_n144(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n145(_uploadFile, _downloadFile, value);
 }
-function from_candid_GiftBagLabel_n143(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n144(_uploadFile, _downloadFile, value);
+function from_candid_GiftBagLabel_n148(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n149(_uploadFile, _downloadFile, value);
 }
-function from_candid_GiftBagsData_n136(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n137(_uploadFile, _downloadFile, value);
+function from_candid_GiftBagsData_n141(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n142(_uploadFile, _downloadFile, value);
 }
-function from_candid_GroupChangeNotice_n291(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n292(_uploadFile, _downloadFile, value);
+function from_candid_GroupChangeNotice_n313(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n314(_uploadFile, _downloadFile, value);
 }
 function from_candid_House_n60(_uploadFile, _downloadFile, value) {
 	return "boh" in value ? "boh" : "foh" in value ? "foh" : value;
 }
-function from_candid_ImportError_n267(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n268(_uploadFile, _downloadFile, value);
+function from_candid_ImportError_n278(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n279(_uploadFile, _downloadFile, value);
 }
-function from_candid_ImportValidation_n265(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n266(_uploadFile, _downloadFile, value);
+function from_candid_ImportValidation_n276(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n277(_uploadFile, _downloadFile, value);
 }
-function from_candid_LeaderSummary_n294(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n295(_uploadFile, _downloadFile, value);
+function from_candid_LeaderSummary_n316(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n317(_uploadFile, _downloadFile, value);
 }
-function from_candid_ManagerScoreRow_n192(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n193(_uploadFile, _downloadFile, value);
+function from_candid_ManagerScoreRow_n203(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n204(_uploadFile, _downloadFile, value);
 }
-function from_candid_MyAccessView_n145(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n146(_uploadFile, _downloadFile, value);
+function from_candid_MyAccessView_n150(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n151(_uploadFile, _downloadFile, value);
 }
-function from_candid_MyCrewRoadieRow_n161(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n162(_uploadFile, _downloadFile, value);
+function from_candid_MyCrewRoadieRow_n166(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n167(_uploadFile, _downloadFile, value);
 }
-function from_candid_MyCrewView_n158(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n159(_uploadFile, _downloadFile, value);
+function from_candid_MyCrewView_n163(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n164(_uploadFile, _downloadFile, value);
 }
-function from_candid_MyGroupView_n167(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n168(_uploadFile, _downloadFile, value);
+function from_candid_MyGroupView_n172(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n173(_uploadFile, _downloadFile, value);
 }
-function from_candid_OpeningQuestion_n303(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n304(_uploadFile, _downloadFile, value);
+function from_candid_OnlineUserView_n282(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n283(_uploadFile, _downloadFile, value);
 }
-function from_candid_OrientationCheckoff_n195(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n196(_uploadFile, _downloadFile, value);
+function from_candid_OpeningQuestion_n325(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n326(_uploadFile, _downloadFile, value);
 }
-function from_candid_OrientationRoadieRow_n205(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n206(_uploadFile, _downloadFile, value);
+function from_candid_OrientationCheckoff_n206(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n207(_uploadFile, _downloadFile, value);
 }
-function from_candid_OrientationSessionOption_n307(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n308(_uploadFile, _downloadFile, value);
+function from_candid_OrientationRoadieRow_n216(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n217(_uploadFile, _downloadFile, value);
 }
-function from_candid_OrientationSessionView_n201(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n202(_uploadFile, _downloadFile, value);
+function from_candid_OrientationSessionOption_n336(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n337(_uploadFile, _downloadFile, value);
 }
-function from_candid_PaperworkStatus_n208(_uploadFile, _downloadFile, value) {
+function from_candid_OrientationSessionView_n212(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n213(_uploadFile, _downloadFile, value);
+}
+function from_candid_PageVisitView_n285(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n286(_uploadFile, _downloadFile, value);
+}
+function from_candid_PaperworkStatus_n219(_uploadFile, _downloadFile, value) {
 	return "incomplete" in value ? "incomplete" : "complete" in value ? "complete" : value;
 }
-function from_candid_PaySetup_n197(_uploadFile, _downloadFile, value) {
+function from_candid_PaySetup_n208(_uploadFile, _downloadFile, value) {
 	return "directDeposit" in value ? "directDeposit" : "notSet" in value ? "notSet" : "payCard" in value ? "payCard" : value;
 }
-function from_candid_PendingUser_n311(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n312(_uploadFile, _downloadFile, value);
+function from_candid_PendingUser_n340(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n341(_uploadFile, _downloadFile, value);
 }
-function from_candid_PositionCoverage_n100(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n101(_uploadFile, _downloadFile, value);
+function from_candid_PositionCoverage_n105(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n106(_uploadFile, _downloadFile, value);
 }
-function from_candid_Position_n111(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n112(_uploadFile, _downloadFile, value);
-}
-function from_candid_PretendDate_n116(_uploadFile, _downloadFile, value) {
+function from_candid_Position_n116(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n117(_uploadFile, _downloadFile, value);
 }
-function from_candid_QuestionArea_n305(_uploadFile, _downloadFile, value) {
+function from_candid_PretendDate_n121(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n122(_uploadFile, _downloadFile, value);
+}
+function from_candid_QuestionArea_n327(_uploadFile, _downloadFile, value) {
 	return "dan" in value ? "dan" : "service" in value ? "service" : "both" in value ? "both" : "kitchen" in value ? "kitchen" : value;
 }
-function from_candid_QuestionChangeKind_n190(_uploadFile, _downloadFile, value) {
-	return "reopened" in value ? "reopened" : "answerEdited" in value ? "answerEdited" : "markedFinal" in value ? "markedFinal" : "approved" in value ? "approved" : "approvalWithdrawn" in value ? "approvalWithdrawn" : "suggestionAccepted" in value ? "suggestionAccepted" : "suggestionDeclined" in value ? "suggestionDeclined" : value;
+function from_candid_QuestionChangeKind_n201(_uploadFile, _downloadFile, value) {
+	return "reopened" in value ? "reopened" : "answerEdited" in value ? "answerEdited" : "markedFinal" in value ? "markedFinal" : "approved" in value ? "approved" : "approvalWithdrawn" in value ? "approvalWithdrawn" : "suggestionReviewed" in value ? "suggestionReviewed" : "suggestionAccepted" in value ? "suggestionAccepted" : "suggestionDeclined" in value ? "suggestionDeclined" : "suggestionWorkedIn" in value ? "suggestionWorkedIn" : value;
 }
-function from_candid_QuestionDiscussion_n175(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n176(_uploadFile, _downloadFile, value);
+function from_candid_QuestionDiscussion_n180(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n181(_uploadFile, _downloadFile, value);
 }
-function from_candid_QuestionHistoryEntry_n188(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n189(_uploadFile, _downloadFile, value);
+function from_candid_QuestionHistoryEntry_n199(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n200(_uploadFile, _downloadFile, value);
 }
-function from_candid_QuestionView_n301(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n302(_uploadFile, _downloadFile, value);
+function from_candid_QuestionView_n323(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n324(_uploadFile, _downloadFile, value);
 }
 function from_candid_Result__1_n8(_uploadFile, _downloadFile, value) {
 	return from_candid_variant_n9(_uploadFile, _downloadFile, value);
@@ -38567,77 +38912,98 @@ function from_candid_Result__1_n8(_uploadFile, _downloadFile, value) {
 function from_candid_Result_n67(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n68(_uploadFile, _downloadFile, value);
 }
-function from_candid_RoadieProfile_n219(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n220(_uploadFile, _downloadFile, value);
+function from_candid_ReviewChoice_n188(_uploadFile, _downloadFile, value) {
+	return "support" in value ? "support" : "dontSupport" in value ? "dontSupport" : value;
 }
-function from_candid_RoadieStage_n164(_uploadFile, _downloadFile, value) {
+function from_candid_RoadieProfile_n230(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n231(_uploadFile, _downloadFile, value);
+}
+function from_candid_RoadieStage_n169(_uploadFile, _downloadFile, value) {
 	return "hired" in value ? "hired" : "inTraining" in value ? "inTraining" : "paperworkDone" in value ? "paperworkDone" : "oriented" in value ? "oriented" : "certified" in value ? "certified" : value;
 }
-function from_candid_RoadieStatus_n212(_uploadFile, _downloadFile, value) {
+function from_candid_RoadieStatus_n223(_uploadFile, _downloadFile, value) {
 	return "active" in value ? "active" : "hired" in value ? "hired" : "inTraining" in value ? "inTraining" : "paperworkDone" in value ? "paperworkDone" : "oriented" in value ? "oriented" : "certified" in value ? "certified" : "needsMoreTime" in value ? "needsMoreTime" : "archived" in value ? "archived" : value;
 }
-function from_candid_Roadie_n210(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n211(_uploadFile, _downloadFile, value);
+function from_candid_Roadie_n221(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n222(_uploadFile, _downloadFile, value);
 }
-function from_candid_Role_n151(_uploadFile, _downloadFile, value) {
+function from_candid_Role_n156(_uploadFile, _downloadFile, value) {
 	return "integration" in value ? "integration" : "admin" in value ? "admin" : "managingPartner" in value ? "managingPartner" : "trainingManager" in value ? "trainingManager" : "kitchenManager" in value ? "kitchenManager" : "serviceManager" in value ? "serviceManager" : "trainer" in value ? "trainer" : "leadership" in value ? "leadership" : "visitingManager" in value ? "visitingManager" : "storeManager" in value ? "storeManager" : "kiosk" in value ? "kiosk" : value;
 }
-function from_candid_RosterState_n165(_uploadFile, _downloadFile, value) {
+function from_candid_RosterState_n170(_uploadFile, _downloadFile, value) {
 	return "active" in value ? "active" : "pending" in value ? "pending" : value;
 }
-function from_candid_ScheduleEvent_n315(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n316(_uploadFile, _downloadFile, value);
+function from_candid_ScheduleEvent_n344(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n345(_uploadFile, _downloadFile, value);
 }
-function from_candid_ShiftBoardGroupView_n225(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n226(_uploadFile, _downloadFile, value);
+function from_candid_SessionPage_n287(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n288(_uploadFile, _downloadFile, value);
 }
-function from_candid_ShiftBoardRoadie_n170(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n171(_uploadFile, _downloadFile, value);
+function from_candid_SessionView_n290(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n291(_uploadFile, _downloadFile, value);
 }
-function from_candid_ShiftBoardView_n222(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n223(_uploadFile, _downloadFile, value);
+function from_candid_ShiftBoardGroupView_n236(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n237(_uploadFile, _downloadFile, value);
 }
-function from_candid_ShiftCheckInSummary_n242(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n243(_uploadFile, _downloadFile, value);
+function from_candid_ShiftBoardRoadie_n175(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n176(_uploadFile, _downloadFile, value);
+}
+function from_candid_ShiftBoardView_n233(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n234(_uploadFile, _downloadFile, value);
+}
+function from_candid_ShiftCheckInSummary_n253(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n254(_uploadFile, _downloadFile, value);
 }
 function from_candid_Shift_n38(_uploadFile, _downloadFile, value) {
 	return "am" in value ? "am" : "pm" in value ? "pm" : value;
 }
-function from_candid_ShortShift_n106(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n107(_uploadFile, _downloadFile, value);
+function from_candid_ShortShift_n111(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n112(_uploadFile, _downloadFile, value);
 }
-function from_candid_SignOffOutcome_n132(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n133(_uploadFile, _downloadFile, value);
+function from_candid_SignOffOutcome_n137(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n138(_uploadFile, _downloadFile, value);
 }
-function from_candid_SignupStatus_n230(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n231(_uploadFile, _downloadFile, value);
+function from_candid_SignupStatus_n241(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n242(_uploadFile, _downloadFile, value);
 }
-function from_candid_SignupSubmission_n228(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n229(_uploadFile, _downloadFile, value);
+function from_candid_SignupSubmission_n239(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n240(_uploadFile, _downloadFile, value);
 }
-function from_candid_StaffProfile_n153(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n154(_uploadFile, _downloadFile, value);
+function from_candid_StaffProfile_n158(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n159(_uploadFile, _downloadFile, value);
 }
-function from_candid_StoreDemoView_n232(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n233(_uploadFile, _downloadFile, value);
+function from_candid_StoreDemoView_n243(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n244(_uploadFile, _downloadFile, value);
 }
-function from_candid_StoreInfo_n234(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n235(_uploadFile, _downloadFile, value);
+function from_candid_StoreInfo_n245(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n246(_uploadFile, _downloadFile, value);
 }
-function from_candid_StoreLogos_n236(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n237(_uploadFile, _downloadFile, value);
+function from_candid_StoreLogos_n247(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n248(_uploadFile, _downloadFile, value);
 }
 function from_candid_StoreTemplateFile_n50(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n51(_uploadFile, _downloadFile, value);
 }
-function from_candid_SuggestionState_n180(_uploadFile, _downloadFile, value) {
+function from_candid_SuggestionClosure_n190(_uploadFile, _downloadFile, value) {
+	return "incorporated" in value ? "incorporated" : "notAdopted" in value ? "notAdopted" : value;
+}
+function from_candid_SuggestionReviewStatus_n332(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n333(_uploadFile, _downloadFile, value);
+}
+function from_candid_SuggestionReviewSummary_n329(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n330(_uploadFile, _downloadFile, value);
+}
+function from_candid_SuggestionReview_n186(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n187(_uploadFile, _downloadFile, value);
+}
+function from_candid_SuggestionState_n191(_uploadFile, _downloadFile, value) {
 	return "open" in value ? "open" : "accepted" in value ? "accepted" : "declined" in value ? "declined" : value;
 }
-function from_candid_Suggestion_n178(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n179(_uploadFile, _downloadFile, value);
+function from_candid_Suggestion_n183(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n184(_uploadFile, _downloadFile, value);
 }
-function from_candid_TemplateLoadResult_n338(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n339(_uploadFile, _downloadFile, value);
+function from_candid_TemplateLoadResult_n367(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n368(_uploadFile, _downloadFile, value);
 }
 function from_candid_TemplatePosition_n58(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n59(_uploadFile, _downloadFile, value);
@@ -38645,31 +39011,31 @@ function from_candid_TemplatePosition_n58(_uploadFile, _downloadFile, value) {
 function from_candid_TemplateScheduleEvent_n53(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n54(_uploadFile, _downloadFile, value);
 }
-function from_candid_TodayView_n238(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n239(_uploadFile, _downloadFile, value);
+function from_candid_TodayView_n249(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n250(_uploadFile, _downloadFile, value);
 }
-function from_candid_TrainerNoteView_n319(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n320(_uploadFile, _downloadFile, value);
+function from_candid_TrainerNoteView_n348(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n349(_uploadFile, _downloadFile, value);
 }
-function from_candid_UnassignedRoadieRow_n322(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n323(_uploadFile, _downloadFile, value);
+function from_candid_UnassignedRoadieRow_n351(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n352(_uploadFile, _downloadFile, value);
 }
-function from_candid_UniformCheckoffItem_n251(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n252(_uploadFile, _downloadFile, value);
+function from_candid_UniformCheckoffItem_n262(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n263(_uploadFile, _downloadFile, value);
 }
-function from_candid_UniformCheckoffView_n248(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n249(_uploadFile, _downloadFile, value);
+function from_candid_UniformCheckoffView_n259(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n260(_uploadFile, _downloadFile, value);
 }
-function from_candid_UniformHouseFilter_n256(_uploadFile, _downloadFile, value) {
+function from_candid_UniformHouseFilter_n267(_uploadFile, _downloadFile, value) {
 	return "all" in value ? "all" : "boh" in value ? "boh" : "foh" in value ? "foh" : value;
 }
 function from_candid_UniformItemType_n66(_uploadFile, _downloadFile, value) {
 	return "count" in value ? "count" : "checkbox" in value ? "checkbox" : value;
 }
-function from_candid_UniformOrderView_n254(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n255(_uploadFile, _downloadFile, value);
+function from_candid_UniformOrderView_n265(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n266(_uploadFile, _downloadFile, value);
 }
-function from_candid_UserRole_n78(_uploadFile, _downloadFile, value) {
+function from_candid_UserRole_n84(_uploadFile, _downloadFile, value) {
 	return "admin" in value ? "admin" : "user" in value ? "user" : "guest" in value ? "guest" : value;
 }
 function from_candid_Value_n73(_uploadFile, _downloadFile, value) {
@@ -38681,88 +39047,91 @@ function from_candid_Weekday_n36(_uploadFile, _downloadFile, value) {
 function from_candid__ImmutableObjectStorageRefillResult_n4(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n5(_uploadFile, _downloadFile, value);
 }
-function from_candid_opt_n115(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_PretendDate_n116(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n120(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_PretendDate_n121(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n119(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_DemoRole_n120(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n124(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_DemoRole_n125(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n121(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_EventCrewView_n122(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n126(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_EventCrewView_n127(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n129(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_FinalSignOffView_n130(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n147(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_AccessGrant_n148(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n150(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
+function from_candid_opt_n134(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_FinalSignOffView_n135(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_opt_n152(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_StaffProfile_n153(_uploadFile, _downloadFile, value[0]);
+	return value.length === 0 ? null : from_candid_AccessGrant_n153(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_opt_n155(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n156(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
-}
 function from_candid_opt_n157(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_MyCrewView_n158(_uploadFile, _downloadFile, value[0]);
+	return value.length === 0 ? null : from_candid_StaffProfile_n158(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n163(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_RoadieStage_n164(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n166(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_MyGroupView_n167(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n172(_uploadFile, _downloadFile, value) {
+function from_candid_opt_n160(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n184(_uploadFile, _downloadFile, value) {
+function from_candid_opt_n161(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n194(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_OrientationCheckoff_n195(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n162(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_MyCrewView_n163(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n200(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_OrientationSessionView_n201(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n168(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_RoadieStage_n169(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n203(_uploadFile, _downloadFile, value) {
+function from_candid_opt_n171(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_MyGroupView_n172(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n177(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n207(_uploadFile, _downloadFile, value) {
+function from_candid_opt_n189(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_SuggestionClosure_n190(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n195(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n209(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_Roadie_n210(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n205(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_OrientationCheckoff_n206(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n213(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
+function from_candid_opt_n211(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_OrientationSessionView_n212(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_opt_n214(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n215(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_ContactSet_n90(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n216(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_ArchiveReason_n217(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n221(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_ShiftBoardView_n222(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n227(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_SignupSubmission_n228(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n240(_uploadFile, _downloadFile, value) {
+function from_candid_opt_n218(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n247(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_UniformCheckoffView_n248(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n220(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_Roadie_n221(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n276(_uploadFile, _downloadFile, value) {
+function from_candid_opt_n224(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n225(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n226(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_ContactSet_n95(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n227(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_ArchiveReason_n228(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n232(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_ShiftBoardView_n233(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n238(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_SignupSubmission_n239(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n251(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n258(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_UniformCheckoffView_n259(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n298(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : from_candid_Shift_n38(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_opt_n32(_uploadFile, _downloadFile, value) {
@@ -38770,6 +39139,9 @@ function from_candid_opt_n32(_uploadFile, _downloadFile, value) {
 }
 function from_candid_opt_n33(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n334(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_ReviewChoice_n188(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_opt_n39(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
@@ -38786,39 +39158,52 @@ function from_candid_opt_n6(_uploadFile, _downloadFile, value) {
 function from_candid_opt_n7(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n79(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_CheckInBoardView_n80(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n80(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
 }
 function from_candid_opt_n85(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
+	return value.length === 0 ? null : from_candid_CheckInBoardView_n86(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n86(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_CheckInState_n87(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n88(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
-}
-function from_candid_opt_n92(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
+function from_candid_opt_n91(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_CheckInState_n92(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_opt_n93(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
+function from_candid_opt_n97(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n98(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
+}
 function from_candid_record_n101(_uploadFile, _downloadFile, value) {
+	return {
+		day: from_candid_Weekday_n36(_uploadFile, _downloadFile, value.day),
+		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift)
+	};
+}
+function from_candid_record_n103(_uploadFile, _downloadFile, value) {
+	return {
+		boh: value.boh,
+		foh: value.foh,
+		positions: from_candid_vec_n104(_uploadFile, _downloadFile, value.positions)
+	};
+}
+function from_candid_record_n106(_uploadFile, _downloadFile, value) {
 	return {
 		shiftsNeeded: value.shiftsNeeded,
 		hasGrid: value.hasGrid,
 		shortShifts: value.shortShifts,
 		house: from_candid_House_n60(_uploadFile, _downloadFile, value.house),
-		cells: from_candid_vec_n102(_uploadFile, _downloadFile, value.cells),
-		shortShiftList: from_candid_vec_n105(_uploadFile, _downloadFile, value.shortShiftList),
+		cells: from_candid_vec_n107(_uploadFile, _downloadFile, value.cells),
+		shortShiftList: from_candid_vec_n110(_uploadFile, _downloadFile, value.shortShiftList),
 		positionName: value.positionName,
 		positionId: value.positionId,
 		shiftCapacity: value.shiftCapacity,
 		stillToHire: value.stillToHire
 	};
 }
-function from_candid_record_n104(_uploadFile, _downloadFile, value) {
+function from_candid_record_n109(_uploadFile, _downloadFile, value) {
 	return {
 		day: from_candid_Weekday_n36(_uploadFile, _downloadFile, value.day),
 		needed: value.needed,
@@ -38828,17 +39213,17 @@ function from_candid_record_n104(_uploadFile, _downloadFile, value) {
 		covered: value.covered
 	};
 }
-function from_candid_record_n107(_uploadFile, _downloadFile, value) {
+function from_candid_record_n112(_uploadFile, _downloadFile, value) {
 	return {
 		day: from_candid_Weekday_n36(_uploadFile, _downloadFile, value.day),
 		count: value.count,
 		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift)
 	};
 }
-function from_candid_record_n109(_uploadFile, _downloadFile, value) {
+function from_candid_record_n114(_uploadFile, _downloadFile, value) {
 	return {
-		boh: from_candid_vec_n110(_uploadFile, _downloadFile, value.boh),
-		foh: from_candid_vec_n110(_uploadFile, _downloadFile, value.foh),
+		boh: from_candid_vec_n115(_uploadFile, _downloadFile, value.boh),
+		foh: from_candid_vec_n115(_uploadFile, _downloadFile, value.foh),
 		active: value.active,
 		hired: value.hired,
 		pending: value.pending,
@@ -38848,7 +39233,7 @@ function from_candid_record_n109(_uploadFile, _downloadFile, value) {
 		buildToTotal: value.buildToTotal
 	};
 }
-function from_candid_record_n112(_uploadFile, _downloadFile, value) {
+function from_candid_record_n117(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		openingBuildTo: value.openingBuildTo,
@@ -38868,27 +39253,27 @@ function from_candid_record_n112(_uploadFile, _downloadFile, value) {
 		needsAlcoholCert: value.needsAlcoholCert
 	};
 }
-function from_candid_record_n114(_uploadFile, _downloadFile, value) {
+function from_candid_record_n119(_uploadFile, _downloadFile, value) {
 	return {
-		autoOffAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.autoOffAt)),
-		turnedOnAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.turnedOnAt)),
-		pretendDate: record_opt_to_undefined(from_candid_opt_n115(_uploadFile, _downloadFile, value.pretendDate)),
-		demoRole: record_opt_to_undefined(from_candid_opt_n119(_uploadFile, _downloadFile, value.demoRole)),
-		demoTrainerAs: record_opt_to_undefined(from_candid_opt_n92(_uploadFile, _downloadFile, value.demoTrainerAs)),
+		autoOffAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.autoOffAt)),
+		turnedOnAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.turnedOnAt)),
+		pretendDate: record_opt_to_undefined(from_candid_opt_n120(_uploadFile, _downloadFile, value.pretendDate)),
+		demoRole: record_opt_to_undefined(from_candid_opt_n124(_uploadFile, _downloadFile, value.demoRole)),
+		demoTrainerAs: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.demoTrainerAs)),
 		enabled: value.enabled,
 		demoTrainerStations: value.demoTrainerStations,
-		demoManagerAs: record_opt_to_undefined(from_candid_opt_n92(_uploadFile, _downloadFile, value.demoManagerAs))
+		demoManagerAs: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.demoManagerAs))
 	};
 }
-function from_candid_record_n117(_uploadFile, _downloadFile, value) {
+function from_candid_record_n122(_uploadFile, _downloadFile, value) {
 	return {
 		day: value.day,
-		shift: from_candid_DemoShift_n118(_uploadFile, _downloadFile, value.shift)
+		shift: from_candid_DemoShift_n123(_uploadFile, _downloadFile, value.shift)
 	};
 }
-function from_candid_record_n123(_uploadFile, _downloadFile, value) {
+function from_candid_record_n128(_uploadFile, _downloadFile, value) {
 	return {
-		roadies: from_candid_vec_n124(_uploadFile, _downloadFile, value.roadies),
+		roadies: from_candid_vec_n129(_uploadFile, _downloadFile, value.roadies),
 		eventId: value.eventId,
 		cancelled: value.cancelled,
 		name: value.name,
@@ -38899,46 +39284,46 @@ function from_candid_record_n123(_uploadFile, _downloadFile, value) {
 		place: value.place
 	};
 }
-function from_candid_record_n126(_uploadFile, _downloadFile, value) {
+function from_candid_record_n131(_uploadFile, _downloadFile, value) {
 	return {
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		roadieId: value.roadieId,
 		name: value.name,
-		answer: from_candid_EventAnswer_n127(_uploadFile, _downloadFile, value.answer),
-		updatedAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.updatedAt)),
-		updatedBy: record_opt_to_undefined(from_candid_opt_n92(_uploadFile, _downloadFile, value.updatedBy)),
-		attendance: from_candid_EventAttendance_n128(_uploadFile, _downloadFile, value.attendance),
+		answer: from_candid_EventAnswer_n132(_uploadFile, _downloadFile, value.answer),
+		updatedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.updatedAt)),
+		updatedBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.updatedBy)),
+		attendance: from_candid_EventAttendance_n133(_uploadFile, _downloadFile, value.attendance),
 		followUpDue: value.followUpDue,
-		photo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.photo)),
+		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo)),
 		reason: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.reason)),
 		followUpNote: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.followUpNote))
 	};
 }
-function from_candid_record_n131(_uploadFile, _downloadFile, value) {
+function from_candid_record_n136(_uploadFile, _downloadFile, value) {
 	return {
 		roadieId: value.roadieId,
 		isDemo: value.isDemo,
 		signedByName: value.signedByName,
 		signedAt: value.signedAt,
 		signedBy: value.signedBy,
-		outcome: from_candid_SignOffOutcome_n132(_uploadFile, _downloadFile, value.outcome),
+		outcome: from_candid_SignOffOutcome_n137(_uploadFile, _downloadFile, value.outcome),
 		futureTrainer: value.futureTrainer
 	};
 }
-function from_candid_record_n137(_uploadFile, _downloadFile, value) {
+function from_candid_record_n142(_uploadFile, _downloadFile, value) {
 	return {
-		groups: from_candid_vec_n138(_uploadFile, _downloadFile, value.groups),
-		labels: from_candid_vec_n142(_uploadFile, _downloadFile, value.labels)
+		groups: from_candid_vec_n143(_uploadFile, _downloadFile, value.groups),
+		labels: from_candid_vec_n147(_uploadFile, _downloadFile, value.labels)
 	};
 }
-function from_candid_record_n140(_uploadFile, _downloadFile, value) {
+function from_candid_record_n145(_uploadFile, _downloadFile, value) {
 	return {
 		noAnswer: value.noAnswer,
 		answers: value.answers,
-		category: from_candid_GiftBagCategory_n141(_uploadFile, _downloadFile, value.category)
+		category: from_candid_GiftBagCategory_n146(_uploadFile, _downloadFile, value.category)
 	};
 }
-function from_candid_record_n144(_uploadFile, _downloadFile, value) {
+function from_candid_record_n149(_uploadFile, _downloadFile, value) {
 	return {
 		roadieId: value.roadieId,
 		house: from_candid_House_n60(_uploadFile, _downloadFile, value.house),
@@ -38952,25 +39337,25 @@ function from_candid_record_n144(_uploadFile, _downloadFile, value) {
 		drink: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.drink))
 	};
 }
-function from_candid_record_n146(_uploadFile, _downloadFile, value) {
+function from_candid_record_n151(_uploadFile, _downloadFile, value) {
 	return {
-		demoRole: record_opt_to_undefined(from_candid_opt_n119(_uploadFile, _downloadFile, value.demoRole)),
-		grant: record_opt_to_undefined(from_candid_opt_n147(_uploadFile, _downloadFile, value.grant))
-	};
-}
-function from_candid_record_n149(_uploadFile, _downloadFile, value) {
-	return {
-		principal: value.principal,
-		linkedRoadieId: record_opt_to_undefined(from_candid_opt_n150(_uploadFile, _downloadFile, value.linkedRoadieId)),
-		approvedAt: value.approvedAt,
-		approvedBy: value.approvedBy,
-		role: from_candid_Role_n151(_uploadFile, _downloadFile, value.role),
-		staffProfile: record_opt_to_undefined(from_candid_opt_n152(_uploadFile, _downloadFile, value.staffProfile)),
-		trainerPositionIds: value.trainerPositionIds,
-		accessEndsAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.accessEndsAt))
+		demoRole: record_opt_to_undefined(from_candid_opt_n124(_uploadFile, _downloadFile, value.demoRole)),
+		grant: record_opt_to_undefined(from_candid_opt_n152(_uploadFile, _downloadFile, value.grant))
 	};
 }
 function from_candid_record_n154(_uploadFile, _downloadFile, value) {
+	return {
+		principal: value.principal,
+		linkedRoadieId: record_opt_to_undefined(from_candid_opt_n155(_uploadFile, _downloadFile, value.linkedRoadieId)),
+		approvedAt: value.approvedAt,
+		approvedBy: value.approvedBy,
+		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
+		staffProfile: record_opt_to_undefined(from_candid_opt_n157(_uploadFile, _downloadFile, value.staffProfile)),
+		trainerPositionIds: value.trainerPositionIds,
+		accessEndsAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.accessEndsAt))
+	};
+}
+function from_candid_record_n159(_uploadFile, _downloadFile, value) {
 	return {
 		title: value.title,
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
@@ -38986,25 +39371,25 @@ function from_candid_record_n154(_uploadFile, _downloadFile, value) {
 		favoriteDrink: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteDrink)),
 		trainerPositionIds: value.trainerPositionIds,
 		preferredName: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.preferredName)),
-		shirtSize: record_opt_to_undefined(from_candid_opt_n155(_uploadFile, _downloadFile, value.shirtSize)),
+		shirtSize: record_opt_to_undefined(from_candid_opt_n160(_uploadFile, _downloadFile, value.shirtSize)),
 		homeStoreNumber: value.homeStoreNumber,
-		hatSize: record_opt_to_undefined(from_candid_opt_n156(_uploadFile, _downloadFile, value.hatSize)),
-		requestedRole: from_candid_Role_n151(_uploadFile, _downloadFile, value.requestedRole),
-		photo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.photo)),
+		hatSize: record_opt_to_undefined(from_candid_opt_n161(_uploadFile, _downloadFile, value.hatSize)),
+		requestedRole: from_candid_Role_n156(_uploadFile, _downloadFile, value.requestedRole),
+		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo)),
 		homeStoreCity: value.homeStoreCity,
 		funFact: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.funFact)),
 		hobbies: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.hobbies)),
 		favoriteColor: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteColor))
 	};
 }
-function from_candid_record_n159(_uploadFile, _downloadFile, value) {
+function from_candid_record_n164(_uploadFile, _downloadFile, value) {
 	return {
-		roadies: from_candid_vec_n160(_uploadFile, _downloadFile, value.roadies),
+		roadies: from_candid_vec_n165(_uploadFile, _downloadFile, value.roadies),
 		crewId: value.crewId,
 		crewName: value.crewName
 	};
 }
-function from_candid_record_n162(_uploadFile, _downloadFile, value) {
+function from_candid_record_n167(_uploadFile, _downloadFile, value) {
 	return {
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		roadieId: value.roadieId,
@@ -39013,26 +39398,26 @@ function from_candid_record_n162(_uploadFile, _downloadFile, value) {
 		atRiskEvents: value.atRiskEvents,
 		positionName: value.positionName,
 		positionId: value.positionId,
-		stage: record_opt_to_undefined(from_candid_opt_n163(_uploadFile, _downloadFile, value.stage)),
-		rosterState: from_candid_RosterState_n165(_uploadFile, _downloadFile, value.rosterState),
+		stage: record_opt_to_undefined(from_candid_opt_n168(_uploadFile, _downloadFile, value.stage)),
+		rosterState: from_candid_RosterState_n170(_uploadFile, _downloadFile, value.rosterState),
 		paperworkDone: value.paperworkDone,
 		paperworkStep: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.paperworkStep)),
 		paperworkTotal: value.paperworkTotal,
 		absentToday: value.absentToday,
 		checkIns: value.checkIns,
-		photo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.photo))
+		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
 	};
 }
-function from_candid_record_n168(_uploadFile, _downloadFile, value) {
+function from_candid_record_n173(_uploadFile, _downloadFile, value) {
 	return {
-		roadies: from_candid_vec_n169(_uploadFile, _downloadFile, value.roadies),
+		roadies: from_candid_vec_n174(_uploadFile, _downloadFile, value.roadies),
 		eventId: value.eventId,
 		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift),
 		shiftLabel: value.shiftLabel,
 		capacity: value.capacity
 	};
 }
-function from_candid_record_n171(_uploadFile, _downloadFile, value) {
+function from_candid_record_n176(_uploadFile, _downloadFile, value) {
 	return {
 		markedUnavailable: value.markedUnavailable,
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
@@ -39040,94 +39425,106 @@ function from_candid_record_n171(_uploadFile, _downloadFile, value) {
 		name: value.name,
 		positionCode: value.positionCode,
 		positionId: value.positionId,
-		stage: record_opt_to_undefined(from_candid_opt_n163(_uploadFile, _downloadFile, value.stage)),
+		stage: record_opt_to_undefined(from_candid_opt_n168(_uploadFile, _downloadFile, value.stage)),
 		paperworkStep: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.paperworkStep)),
-		photo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.photo))
-	};
-}
-function from_candid_record_n174(_uploadFile, _downloadFile, value) {
-	return {
-		lastSentAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.lastSentAt)),
-		lastRecipientCount: value.lastRecipientCount
-	};
-}
-function from_candid_record_n176(_uploadFile, _downloadFile, value) {
-	return {
-		suggestions: from_candid_vec_n177(_uploadFile, _downloadFile, value.suggestions),
-		questionId: value.questionId,
-		comments: from_candid_vec_n181(_uploadFile, _downloadFile, value.comments)
+		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
 	};
 }
 function from_candid_record_n179(_uploadFile, _downloadFile, value) {
 	return {
+		lastSentAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.lastSentAt)),
+		lastRecipientCount: value.lastRecipientCount
+	};
+}
+function from_candid_record_n181(_uploadFile, _downloadFile, value) {
+	return {
+		suggestions: from_candid_vec_n182(_uploadFile, _downloadFile, value.suggestions),
+		questionId: value.questionId,
+		comments: from_candid_vec_n192(_uploadFile, _downloadFile, value.comments)
+	};
+}
+function from_candid_record_n184(_uploadFile, _downloadFile, value) {
+	return {
 		id: value.id,
 		discussionEndsAt: value.discussionEndsAt,
+		reviews: from_candid_vec_n185(_uploadFile, _downloadFile, value.reviews),
 		note: value.note,
 		createdAt: value.createdAt,
 		author: value.author,
-		state: from_candid_SuggestionState_n180(_uploadFile, _downloadFile, value.state),
+		closure: record_opt_to_undefined(from_candid_opt_n189(_uploadFile, _downloadFile, value.closure)),
+		state: from_candid_SuggestionState_n191(_uploadFile, _downloadFile, value.state),
 		proposedAnswer: value.proposedAnswer,
-		decidedAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.decidedAt)),
-		decidedBy: record_opt_to_undefined(from_candid_opt_n92(_uploadFile, _downloadFile, value.decidedBy))
+		workedInAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.workedInAt)),
+		workedInBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.workedInBy)),
+		decidedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.decidedAt)),
+		decidedBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.decidedBy))
 	};
 }
-function from_candid_record_n183(_uploadFile, _downloadFile, value) {
+function from_candid_record_n187(_uploadFile, _downloadFile, value) {
+	return {
+		reviewedAt: value.reviewedAt,
+		comment: value.comment,
+		choice: from_candid_ReviewChoice_n188(_uploadFile, _downloadFile, value.choice),
+		reviewer: value.reviewer
+	};
+}
+function from_candid_record_n194(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
-		suggestionId: record_opt_to_undefined(from_candid_opt_n184(_uploadFile, _downloadFile, value.suggestionId)),
+		suggestionId: record_opt_to_undefined(from_candid_opt_n195(_uploadFile, _downloadFile, value.suggestionId)),
 		createdAt: value.createdAt,
 		text: value.text,
 		author: value.author
 	};
 }
-function from_candid_record_n186(_uploadFile, _downloadFile, value) {
+function from_candid_record_n197(_uploadFile, _downloadFile, value) {
 	return {
 		daysOverdue: value.daysOverdue,
 		finishBy: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.finishBy)),
 		daysLeft: value.daysLeft
 	};
 }
-function from_candid_record_n189(_uploadFile, _downloadFile, value) {
+function from_candid_record_n200(_uploadFile, _downloadFile, value) {
 	return {
 		at: value.at,
 		by: value.by,
 		id: value.id,
 		newAnswer: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.newAnswer)),
-		kind: from_candid_QuestionChangeKind_n190(_uploadFile, _downloadFile, value.kind),
+		kind: from_candid_QuestionChangeKind_n201(_uploadFile, _downloadFile, value.kind),
 		oldAnswer: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.oldAnswer)),
 		questionId: value.questionId
 	};
 }
-function from_candid_record_n193(_uploadFile, _downloadFile, value) {
+function from_candid_record_n204(_uploadFile, _downloadFile, value) {
 	return {
 		pendingCount: value.pendingCount,
 		principal: value.principal,
 		displayName: value.displayName,
 		ownedCount: value.ownedCount,
 		approvedCount: value.approvedCount,
-		role: from_candid_Role_n151(_uploadFile, _downloadFile, value.role),
+		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
 		nudgedToday: value.nudgedToday
 	};
 }
-function from_candid_record_n196(_uploadFile, _downloadFile, value) {
+function from_candid_record_n207(_uploadFile, _downloadFile, value) {
 	return {
 		hatsCount: value.hatsCount,
 		roadieId: value.roadieId,
-		paySetup: from_candid_PaySetup_n197(_uploadFile, _downloadFile, value.paySetup),
+		paySetup: from_candid_PaySetup_n208(_uploadFile, _downloadFile, value.paySetup),
 		uniformCounts: value.uniformCounts,
 		paperworkItems: value.paperworkItems,
 		isDemo: value.isDemo,
 		paperworkDates: value.paperworkDates,
-		paidDates: from_candid_vec_n198(_uploadFile, _downloadFile, value.paidDates),
+		paidDates: from_candid_vec_n209(_uploadFile, _downloadFile, value.paidDates),
 		updatedAt: value.updatedAt,
 		uniformItems: value.uniformItems,
 		shirtsCount: value.shirtsCount
 	};
 }
-function from_candid_record_n202(_uploadFile, _downloadFile, value) {
+function from_candid_record_n213(_uploadFile, _downloadFile, value) {
 	return {
-		end: record_opt_to_undefined(from_candid_opt_n203(_uploadFile, _downloadFile, value.end)),
-		roadies: from_candid_vec_n204(_uploadFile, _downloadFile, value.roadies),
+		end: record_opt_to_undefined(from_candid_opt_n214(_uploadFile, _downloadFile, value.end)),
+		roadies: from_candid_vec_n215(_uploadFile, _downloadFile, value.roadies),
 		eventId: value.eventId,
 		name: value.name,
 		assignedCount: value.assignedCount,
@@ -39135,7 +39532,7 @@ function from_candid_record_n202(_uploadFile, _downloadFile, value) {
 		start: value.start
 	};
 }
-function from_candid_record_n206(_uploadFile, _downloadFile, value) {
+function from_candid_record_n217(_uploadFile, _downloadFile, value) {
 	return {
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		noShow: value.noShow,
@@ -39144,45 +39541,45 @@ function from_candid_record_n206(_uploadFile, _downloadFile, value) {
 		name: value.name,
 		positionName: value.positionName,
 		positionId: value.positionId,
-		crewId: record_opt_to_undefined(from_candid_opt_n207(_uploadFile, _downloadFile, value.crewId)),
-		stage: record_opt_to_undefined(from_candid_opt_n163(_uploadFile, _downloadFile, value.stage)),
-		rosterState: from_candid_RosterState_n165(_uploadFile, _downloadFile, value.rosterState),
+		crewId: record_opt_to_undefined(from_candid_opt_n218(_uploadFile, _downloadFile, value.crewId)),
+		stage: record_opt_to_undefined(from_candid_opt_n168(_uploadFile, _downloadFile, value.stage)),
+		rosterState: from_candid_RosterState_n170(_uploadFile, _downloadFile, value.rosterState),
 		paperworkStep: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.paperworkStep)),
-		paperworkStatus: from_candid_PaperworkStatus_n208(_uploadFile, _downloadFile, value.paperworkStatus),
+		paperworkStatus: from_candid_PaperworkStatus_n219(_uploadFile, _downloadFile, value.paperworkStatus),
 		crewName: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.crewName)),
-		photo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.photo))
+		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
 	};
 }
-function from_candid_record_n211(_uploadFile, _downloadFile, value) {
+function from_candid_record_n222(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
-		status: from_candid_RoadieStatus_n212(_uploadFile, _downloadFile, value.status),
-		orientationEventId: record_opt_to_undefined(from_candid_opt_n213(_uploadFile, _downloadFile, value.orientationEventId)),
+		status: from_candid_RoadieStatus_n223(_uploadFile, _downloadFile, value.status),
+		orientationEventId: record_opt_to_undefined(from_candid_opt_n224(_uploadFile, _downloadFile, value.orientationEventId)),
 		mainPositionId: value.mainPositionId,
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
-		crossTrainedPositionId: record_opt_to_undefined(from_candid_opt_n214(_uploadFile, _downloadFile, value.crossTrainedPositionId)),
-		hireDate: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.hireDate)),
+		crossTrainedPositionId: record_opt_to_undefined(from_candid_opt_n225(_uploadFile, _downloadFile, value.crossTrainedPositionId)),
+		hireDate: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.hireDate)),
 		corporateEmployeeId: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.corporateEmployeeId)),
-		contactSet: record_opt_to_undefined(from_candid_opt_n215(_uploadFile, _downloadFile, value.contactSet)),
+		contactSet: record_opt_to_undefined(from_candid_opt_n226(_uploadFile, _downloadFile, value.contactSet)),
 		isDemo: value.isDemo,
-		crewId: record_opt_to_undefined(from_candid_opt_n207(_uploadFile, _downloadFile, value.crewId)),
-		stage: record_opt_to_undefined(from_candid_opt_n163(_uploadFile, _downloadFile, value.stage)),
-		rosterState: from_candid_RosterState_n165(_uploadFile, _downloadFile, value.rosterState),
-		signedBy: record_opt_to_undefined(from_candid_opt_n92(_uploadFile, _downloadFile, value.signedBy)),
+		crewId: record_opt_to_undefined(from_candid_opt_n218(_uploadFile, _downloadFile, value.crewId)),
+		stage: record_opt_to_undefined(from_candid_opt_n168(_uploadFile, _downloadFile, value.stage)),
+		rosterState: from_candid_RosterState_n170(_uploadFile, _downloadFile, value.rosterState),
+		signedBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.signedBy)),
 		birthdayMonthDay: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.birthdayMonthDay)),
 		paperworkStep: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.paperworkStep)),
 		isMinor: value.isMinor,
 		checkIns: value.checkIns,
-		archivedReason: record_opt_to_undefined(from_candid_opt_n216(_uploadFile, _downloadFile, value.archivedReason)),
-		photo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.photo)),
+		archivedReason: record_opt_to_undefined(from_candid_opt_n227(_uploadFile, _downloadFile, value.archivedReason)),
+		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo)),
 		hiredAt: value.hiredAt,
-		secondPositionId: record_opt_to_undefined(from_candid_opt_n214(_uploadFile, _downloadFile, value.secondPositionId)),
-		profile: from_candid_RoadieProfile_n219(_uploadFile, _downloadFile, value.profile),
+		secondPositionId: record_opt_to_undefined(from_candid_opt_n225(_uploadFile, _downloadFile, value.secondPositionId)),
+		profile: from_candid_RoadieProfile_n230(_uploadFile, _downloadFile, value.profile),
 		startDate: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.startDate)),
-		archivedAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.archivedAt))
+		archivedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.archivedAt))
 	};
 }
-function from_candid_record_n220(_uploadFile, _downloadFile, value) {
+function from_candid_record_n231(_uploadFile, _downloadFile, value) {
 	return {
 		favoriteSnack: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteSnack)),
 		positionAppliedFor: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.positionAppliedFor)),
@@ -39192,8 +39589,8 @@ function from_candid_record_n220(_uploadFile, _downloadFile, value) {
 		favoriteTeam: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteTeam)),
 		favoriteDrink: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteDrink)),
 		preferredName: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.preferredName)),
-		shirtSize: record_opt_to_undefined(from_candid_opt_n155(_uploadFile, _downloadFile, value.shirtSize)),
-		hatSize: record_opt_to_undefined(from_candid_opt_n156(_uploadFile, _downloadFile, value.hatSize)),
+		shirtSize: record_opt_to_undefined(from_candid_opt_n160(_uploadFile, _downloadFile, value.shirtSize)),
+		hatSize: record_opt_to_undefined(from_candid_opt_n161(_uploadFile, _downloadFile, value.hatSize)),
 		shiftsWantedPerWeek: record_opt_to_undefined(from_candid_opt_n7(_uploadFile, _downloadFile, value.shiftsWantedPerWeek)),
 		favoriteMovie: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteMovie)),
 		funFact: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.funFact)),
@@ -39202,48 +39599,48 @@ function from_candid_record_n220(_uploadFile, _downloadFile, value) {
 		weekdayLunch: record_opt_to_undefined(from_candid_opt_n6(_uploadFile, _downloadFile, value.weekdayLunch))
 	};
 }
-function from_candid_record_n223(_uploadFile, _downloadFile, value) {
+function from_candid_record_n234(_uploadFile, _downloadFile, value) {
 	return {
-		offThisShift: from_candid_vec_n169(_uploadFile, _downloadFile, value.offThisShift),
+		offThisShift: from_candid_vec_n174(_uploadFile, _downloadFile, value.offThisShift),
 		eventId: value.eventId,
-		groups: from_candid_vec_n224(_uploadFile, _downloadFile, value.groups),
+		groups: from_candid_vec_n235(_uploadFile, _downloadFile, value.groups),
 		isDemo: value.isDemo,
 		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift),
-		unassigned: from_candid_vec_n169(_uploadFile, _downloadFile, value.unassigned),
+		unassigned: from_candid_vec_n174(_uploadFile, _downloadFile, value.unassigned),
 		editedAt: value.editedAt
 	};
 }
-function from_candid_record_n226(_uploadFile, _downloadFile, value) {
+function from_candid_record_n237(_uploadFile, _downloadFile, value) {
 	return {
-		roadies: from_candid_vec_n169(_uploadFile, _downloadFile, value.roadies),
+		roadies: from_candid_vec_n174(_uploadFile, _downloadFile, value.roadies),
 		trainerPrincipal: value.trainerPrincipal,
 		capacity: value.capacity
 	};
 }
-function from_candid_record_n229(_uploadFile, _downloadFile, value) {
+function from_candid_record_n240(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
-		status: from_candid_SignupStatus_n230(_uploadFile, _downloadFile, value.status),
-		signature: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.signature)),
+		status: from_candid_SignupStatus_n241(_uploadFile, _downloadFile, value.status),
+		signature: record_opt_to_undefined(from_candid_opt_n98(_uploadFile, _downloadFile, value.signature)),
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
-		contactSet: from_candid_ContactSet_n90(_uploadFile, _downloadFile, value.contactSet),
+		contactSet: from_candid_ContactSet_n95(_uploadFile, _downloadFile, value.contactSet),
 		submittedAt: value.submittedAt,
 		isDemo: value.isDemo,
-		photo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.photo)),
-		profile: from_candid_RoadieProfile_n219(_uploadFile, _downloadFile, value.profile)
+		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo)),
+		profile: from_candid_RoadieProfile_n230(_uploadFile, _downloadFile, value.profile)
 	};
 }
-function from_candid_record_n233(_uploadFile, _downloadFile, value) {
+function from_candid_record_n244(_uploadFile, _downloadFile, value) {
 	return {
 		storeNumber: value.storeNumber,
 		appName: value.appName,
 		openingDate: value.openingDate,
 		locationName: value.locationName,
-		positions: from_candid_vec_n110(_uploadFile, _downloadFile, value.positions),
+		positions: from_candid_vec_n115(_uploadFile, _downloadFile, value.positions),
 		timeZone: value.timeZone
 	};
 }
-function from_candid_record_n235(_uploadFile, _downloadFile, value) {
+function from_candid_record_n246(_uploadFile, _downloadFile, value) {
 	return {
 		amShiftEnd: value.amShiftEnd,
 		pmShiftStart: value.pmShiftStart,
@@ -39251,38 +39648,38 @@ function from_candid_record_n235(_uploadFile, _downloadFile, value) {
 		leaderTalkName: value.leaderTalkName,
 		appName: value.appName,
 		leaderTalkSize: value.leaderTalkSize,
-		logo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.logo)),
+		logo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.logo)),
 		amShiftStart: value.amShiftStart,
 		openingDate: value.openingDate,
 		pmShiftEnd: value.pmShiftEnd,
 		trainingGroupSize: value.trainingGroupSize,
 		address: value.address,
-		secondaryLogo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.secondaryLogo)),
+		secondaryLogo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.secondaryLogo)),
 		locationName: value.locationName,
 		timeZone: value.timeZone,
 		storePhone: value.storePhone
 	};
 }
-function from_candid_record_n237(_uploadFile, _downloadFile, value) {
+function from_candid_record_n248(_uploadFile, _downloadFile, value) {
 	return {
-		logo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.logo)),
-		secondaryLogo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.secondaryLogo))
+		logo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.logo)),
+		secondaryLogo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.secondaryLogo))
 	};
 }
-function from_candid_record_n239(_uploadFile, _downloadFile, value) {
+function from_candid_record_n250(_uploadFile, _downloadFile, value) {
 	return {
-		checkIn: record_opt_to_undefined(from_candid_opt_n79(_uploadFile, _downloadFile, value.checkIn)),
-		nextEvent: record_opt_to_undefined(from_candid_opt_n240(_uploadFile, _downloadFile, value.nextEvent)),
-		shiftSummaries: from_candid_vec_n241(_uploadFile, _downloadFile, value.shiftSummaries),
-		myGroup: record_opt_to_undefined(from_candid_opt_n166(_uploadFile, _downloadFile, value.myGroup)),
-		role: from_candid_Role_n151(_uploadFile, _downloadFile, value.role),
-		myCrew: record_opt_to_undefined(from_candid_opt_n157(_uploadFile, _downloadFile, value.myCrew)),
+		checkIn: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.checkIn)),
+		nextEvent: record_opt_to_undefined(from_candid_opt_n251(_uploadFile, _downloadFile, value.nextEvent)),
+		shiftSummaries: from_candid_vec_n252(_uploadFile, _downloadFile, value.shiftSummaries),
+		myGroup: record_opt_to_undefined(from_candid_opt_n171(_uploadFile, _downloadFile, value.myGroup)),
+		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
+		myCrew: record_opt_to_undefined(from_candid_opt_n162(_uploadFile, _downloadFile, value.myCrew)),
 		openingQuestionsReadyForFinal: value.openingQuestionsReadyForFinal,
-		absentAlerts: from_candid_vec_n244(_uploadFile, _downloadFile, value.absentAlerts),
+		absentAlerts: from_candid_vec_n255(_uploadFile, _downloadFile, value.absentAlerts),
 		openingQuestionNudges: value.openingQuestionNudges
 	};
 }
-function from_candid_record_n243(_uploadFile, _downloadFile, value) {
+function from_candid_record_n254(_uploadFile, _downloadFile, value) {
 	return {
 		eventId: value.eventId,
 		total: value.total,
@@ -39293,7 +39690,7 @@ function from_candid_record_n243(_uploadFile, _downloadFile, value) {
 		absent: value.absent
 	};
 }
-function from_candid_record_n246(_uploadFile, _downloadFile, value) {
+function from_candid_record_n257(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		eventId: value.eventId,
@@ -39305,35 +39702,8 @@ function from_candid_record_n246(_uploadFile, _downloadFile, value) {
 		shiftLabel: value.shiftLabel,
 		excused: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.excused)),
 		phone: record_opt_to_undefined(from_candid_opt_n40(_uploadFile, _downloadFile, value.phone)),
-		photo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.photo)),
+		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo)),
 		archived: value.archived
-	};
-}
-function from_candid_record_n249(_uploadFile, _downloadFile, value) {
-	return {
-		roadieId: value.roadieId,
-		missing: value.missing,
-		locked: value.locked,
-		complete: value.complete,
-		items: from_candid_vec_n250(_uploadFile, _downloadFile, value.items)
-	};
-}
-function from_candid_record_n252(_uploadFile, _downloadFile, value) {
-	return {
-		itemId: value.itemId,
-		checked: value.checked,
-		count: value.count,
-		text: value.text,
-		itemType: from_candid_UniformItemType_n66(_uploadFile, _downloadFile, value.itemType)
-	};
-}
-function from_candid_record_n255(_uploadFile, _downloadFile, value) {
-	return {
-		rows: value.rows,
-		filter: from_candid_UniformHouseFilter_n256(_uploadFile, _downloadFile, value.filter),
-		sizeUnknown: value.sizeUnknown,
-		totals: value.totals,
-		bufferPercent: value.bufferPercent
 	};
 }
 function from_candid_record_n26(_uploadFile, _downloadFile, value) {
@@ -39351,34 +39721,97 @@ function from_candid_record_n26(_uploadFile, _downloadFile, value) {
 		grandNeed: value.grandNeed
 	};
 }
-function from_candid_record_n268(_uploadFile, _downloadFile, value) {
+function from_candid_record_n260(_uploadFile, _downloadFile, value) {
+	return {
+		roadieId: value.roadieId,
+		missing: value.missing,
+		locked: value.locked,
+		complete: value.complete,
+		items: from_candid_vec_n261(_uploadFile, _downloadFile, value.items)
+	};
+}
+function from_candid_record_n263(_uploadFile, _downloadFile, value) {
+	return {
+		itemId: value.itemId,
+		checked: value.checked,
+		count: value.count,
+		text: value.text,
+		itemType: from_candid_UniformItemType_n66(_uploadFile, _downloadFile, value.itemType)
+	};
+}
+function from_candid_record_n266(_uploadFile, _downloadFile, value) {
+	return {
+		rows: value.rows,
+		filter: from_candid_UniformHouseFilter_n267(_uploadFile, _downloadFile, value.filter),
+		sizeUnknown: value.sizeUnknown,
+		totals: value.totals,
+		bufferPercent: value.bufferPercent
+	};
+}
+function from_candid_record_n279(_uploadFile, _downloadFile, value) {
 	return {
 		sectionTitle: value.sectionTitle,
 		message: value.message,
 		number: record_opt_to_undefined(from_candid_opt_n7(_uploadFile, _downloadFile, value.number))
 	};
 }
-function from_candid_record_n272(_uploadFile, _downloadFile, value) {
+function from_candid_record_n283(_uploadFile, _downloadFile, value) {
+	return {
+		principal: value.principal,
+		displayName: value.displayName,
+		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
+		lastHeartbeatAt: value.lastHeartbeatAt,
+		signedInAt: value.signedInAt
+	};
+}
+function from_candid_record_n286(_uploadFile, _downloadFile, value) {
+	return {
+		id: value.id,
+		startedAt: value.startedAt,
+		recordLabel: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.recordLabel)),
+		pageName: value.pageName,
+		durationNs: value.durationNs
+	};
+}
+function from_candid_record_n288(_uploadFile, _downloadFile, value) {
+	return {
+		total: value.total,
+		sessions: from_candid_vec_n289(_uploadFile, _downloadFile, value.sessions)
+	};
+}
+function from_candid_record_n291(_uploadFile, _downloadFile, value) {
+	return {
+		id: value.id,
+		principal: value.principal,
+		displayName: value.displayName,
+		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
+		signedOutAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.signedOutAt)),
+		totalDurationNs: value.totalDurationNs,
+		signedInAt: value.signedInAt,
+		pageCount: value.pageCount
+	};
+}
+function from_candid_record_n294(_uploadFile, _downloadFile, value) {
 	return {
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		roadieId: value.roadieId,
 		name: value.name,
 		atRiskEvents: value.atRiskEvents,
-		photo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.photo))
+		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
 	};
 }
-function from_candid_record_n275(_uploadFile, _downloadFile, value) {
+function from_candid_record_n297(_uploadFile, _downloadFile, value) {
 	return {
-		eventId: record_opt_to_undefined(from_candid_opt_n213(_uploadFile, _downloadFile, value.eventId)),
+		eventId: record_opt_to_undefined(from_candid_opt_n224(_uploadFile, _downloadFile, value.eventId)),
 		roadieId: value.roadieId,
 		isDemo: value.isDemo,
 		recordedAt: value.recordedAt,
 		recordedBy: value.recordedBy,
-		shift: record_opt_to_undefined(from_candid_opt_n276(_uploadFile, _downloadFile, value.shift)),
-		state: from_candid_AttendanceState_n277(_uploadFile, _downloadFile, value.state)
+		shift: record_opt_to_undefined(from_candid_opt_n298(_uploadFile, _downloadFile, value.shift)),
+		state: from_candid_AttendanceState_n299(_uploadFile, _downloadFile, value.state)
 	};
 }
-function from_candid_record_n280(_uploadFile, _downloadFile, value) {
+function from_candid_record_n302(_uploadFile, _downloadFile, value) {
 	return {
 		at: value.at,
 		by: value.by,
@@ -39388,10 +39821,10 @@ function from_candid_record_n280(_uploadFile, _downloadFile, value) {
 		isDemo: value.isDemo,
 		detail: value.detail,
 		touchesContactSet: value.touchesContactSet,
-		subjectRoadieId: record_opt_to_undefined(from_candid_opt_n150(_uploadFile, _downloadFile, value.subjectRoadieId))
+		subjectRoadieId: record_opt_to_undefined(from_candid_opt_n155(_uploadFile, _downloadFile, value.subjectRoadieId))
 	};
 }
-function from_candid_record_n283(_uploadFile, _downloadFile, value) {
+function from_candid_record_n305(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		noAnswerCount: value.noAnswerCount,
@@ -39405,94 +39838,13 @@ function from_candid_record_n283(_uploadFile, _downloadFile, value) {
 		place: value.place
 	};
 }
-function from_candid_record_n286(_uploadFile, _downloadFile, value) {
+function from_candid_record_n308(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		name: value.name,
 		roadieCount: value.roadieCount,
 		isDemo: value.isDemo,
-		leaderPrincipal: record_opt_to_undefined(from_candid_opt_n92(_uploadFile, _downloadFile, value.leaderPrincipal))
-	};
-}
-function from_candid_record_n289(_uploadFile, _downloadFile, value) {
-	return {
-		id: value.id,
-		name: value.name,
-		isDemo: value.isDemo,
-		leaderPrincipal: record_opt_to_undefined(from_candid_opt_n92(_uploadFile, _downloadFile, value.leaderPrincipal))
-	};
-}
-function from_candid_record_n292(_uploadFile, _downloadFile, value) {
-	return {
-		id: value.id,
-		eventId: value.eventId,
-		addedNames: value.addedNames,
-		createdAt: value.createdAt,
-		isDemo: value.isDemo,
-		removedNames: value.removedNames,
-		trainerPrincipal: value.trainerPrincipal,
-		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift),
-		shiftLabel: value.shiftLabel,
-		editorName: value.editorName,
-		dismissed: value.dismissed
-	};
-}
-function from_candid_record_n295(_uploadFile, _downloadFile, value) {
-	return {
-		title: value.title,
-		principal: value.principal,
-		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
-		arrivalDate: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.arrivalDate)),
-		departureDate: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.departureDate)),
-		role: from_candid_Role_n151(_uploadFile, _downloadFile, value.role),
-		staffProfile: record_opt_to_undefined(from_candid_opt_n152(_uploadFile, _downloadFile, value.staffProfile)),
-		trainerPositionIds: value.trainerPositionIds
-	};
-}
-function from_candid_record_n302(_uploadFile, _downloadFile, value) {
-	return {
-		myApproved: value.myApproved,
-		decisionDue: value.decisionDue,
-		ownerApprovals: value.ownerApprovals,
-		finalizedByAdmin: value.finalizedByAdmin,
-		myApprovedAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.myApprovedAt)),
-		question: from_candid_OpeningQuestion_n303(_uploadFile, _downloadFile, value.question),
-		owners: value.owners,
-		inputApprovals: value.inputApprovals,
-		openSuggestionCount: value.openSuggestionCount,
-		readyForFinal: value.readyForFinal,
-		isFinal: value.isFinal,
-		replyCount: value.replyCount,
-		commentCount: value.commentCount,
-		finalizedByName: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.finalizedByName))
-	};
-}
-function from_candid_record_n304(_uploadFile, _downloadFile, value) {
-	return {
-		id: value.id,
-		suggestions: from_candid_vec_n177(_uploadFile, _downloadFile, value.suggestions),
-		question: value.question,
-		order: value.order,
-		area: from_candid_QuestionArea_n305(_uploadFile, _downloadFile, value.area),
-		isDemo: value.isDemo,
-		answer: value.answer,
-		sectionTitle: value.sectionTitle,
-		updatedAt: value.updatedAt,
-		updatedBy: value.updatedBy,
-		finalizedAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.finalizedAt)),
-		finalizedBy: record_opt_to_undefined(from_candid_opt_n92(_uploadFile, _downloadFile, value.finalizedBy)),
-		sectionOrder: value.sectionOrder,
-		number: value.number,
-		comments: from_candid_vec_n181(_uploadFile, _downloadFile, value.comments),
-		approvals: value.approvals
-	};
-}
-function from_candid_record_n308(_uploadFile, _downloadFile, value) {
-	return {
-		end: record_opt_to_undefined(from_candid_opt_n203(_uploadFile, _downloadFile, value.end)),
-		eventId: value.eventId,
-		name: value.name,
-		start: value.start
+		leaderPrincipal: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.leaderPrincipal))
 	};
 }
 function from_candid_record_n31(_uploadFile, _downloadFile, value) {
@@ -39518,23 +39870,125 @@ function from_candid_record_n31(_uploadFile, _downloadFile, value) {
 		weekdayLunch: record_opt_to_undefined(from_candid_opt_n6(_uploadFile, _downloadFile, value.weekdayLunch))
 	};
 }
-function from_candid_record_n312(_uploadFile, _downloadFile, value) {
+function from_candid_record_n311(_uploadFile, _downloadFile, value) {
+	return {
+		id: value.id,
+		name: value.name,
+		isDemo: value.isDemo,
+		leaderPrincipal: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.leaderPrincipal))
+	};
+}
+function from_candid_record_n314(_uploadFile, _downloadFile, value) {
+	return {
+		id: value.id,
+		eventId: value.eventId,
+		addedNames: value.addedNames,
+		createdAt: value.createdAt,
+		isDemo: value.isDemo,
+		removedNames: value.removedNames,
+		trainerPrincipal: value.trainerPrincipal,
+		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift),
+		shiftLabel: value.shiftLabel,
+		editorName: value.editorName,
+		dismissed: value.dismissed
+	};
+}
+function from_candid_record_n317(_uploadFile, _downloadFile, value) {
+	return {
+		title: value.title,
+		principal: value.principal,
+		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
+		arrivalDate: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.arrivalDate)),
+		departureDate: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.departureDate)),
+		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
+		staffProfile: record_opt_to_undefined(from_candid_opt_n157(_uploadFile, _downloadFile, value.staffProfile)),
+		trainerPositionIds: value.trainerPositionIds
+	};
+}
+function from_candid_record_n324(_uploadFile, _downloadFile, value) {
+	return {
+		myApproved: value.myApproved,
+		decisionDue: value.decisionDue,
+		ownerApprovals: value.ownerApprovals,
+		finalizedByAdmin: value.finalizedByAdmin,
+		myApprovedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.myApprovedAt)),
+		question: from_candid_OpeningQuestion_n325(_uploadFile, _downloadFile, value.question),
+		owners: value.owners,
+		inputApprovals: value.inputApprovals,
+		suggestionReviews: from_candid_vec_n328(_uploadFile, _downloadFile, value.suggestionReviews),
+		openSuggestionCount: value.openSuggestionCount,
+		readyForFinal: value.readyForFinal,
+		isFinal: value.isFinal,
+		replyCount: value.replyCount,
+		commentCount: value.commentCount,
+		finalizedByName: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.finalizedByName)),
+		blocksFinal: value.blocksFinal
+	};
+}
+function from_candid_record_n326(_uploadFile, _downloadFile, value) {
+	return {
+		id: value.id,
+		suggestions: from_candid_vec_n182(_uploadFile, _downloadFile, value.suggestions),
+		question: value.question,
+		order: value.order,
+		area: from_candid_QuestionArea_n327(_uploadFile, _downloadFile, value.area),
+		isDemo: value.isDemo,
+		answer: value.answer,
+		sectionTitle: value.sectionTitle,
+		updatedAt: value.updatedAt,
+		updatedBy: value.updatedBy,
+		finalizedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.finalizedAt)),
+		finalizedBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.finalizedBy)),
+		sectionOrder: value.sectionOrder,
+		number: value.number,
+		comments: from_candid_vec_n192(_uploadFile, _downloadFile, value.comments),
+		approvals: value.approvals
+	};
+}
+function from_candid_record_n330(_uploadFile, _downloadFile, value) {
+	return {
+		pendingCount: value.pendingCount,
+		suggestionId: value.suggestionId,
+		reviewers: from_candid_vec_n331(_uploadFile, _downloadFile, value.reviewers),
+		blocksFinal: value.blocksFinal
+	};
+}
+function from_candid_record_n333(_uploadFile, _downloadFile, value) {
+	return {
+		manager: value.manager,
+		pending: value.pending,
+		displayName: value.displayName,
+		reviewedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.reviewedAt)),
+		comment: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.comment)),
+		choice: record_opt_to_undefined(from_candid_opt_n334(_uploadFile, _downloadFile, value.choice)),
+		reviewed: value.reviewed
+	};
+}
+function from_candid_record_n337(_uploadFile, _downloadFile, value) {
+	return {
+		end: record_opt_to_undefined(from_candid_opt_n214(_uploadFile, _downloadFile, value.end)),
+		eventId: value.eventId,
+		name: value.name,
+		start: value.start
+	};
+}
+function from_candid_record_n341(_uploadFile, _downloadFile, value) {
 	return {
 		principal: value.principal,
-		staffProfile: record_opt_to_undefined(from_candid_opt_n152(_uploadFile, _downloadFile, value.staffProfile)),
+		staffProfile: record_opt_to_undefined(from_candid_opt_n157(_uploadFile, _downloadFile, value.staffProfile)),
 		requestedAt: value.requestedAt
 	};
 }
-function from_candid_record_n316(_uploadFile, _downloadFile, value) {
+function from_candid_record_n345(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
-		end: record_opt_to_undefined(from_candid_opt_n203(_uploadFile, _downloadFile, value.end)),
+		end: record_opt_to_undefined(from_candid_opt_n214(_uploadFile, _downloadFile, value.end)),
 		kind: from_candid_EventKind_n55(_uploadFile, _downloadFile, value.kind),
 		name: value.name,
 		start: value.start
 	};
 }
-function from_candid_record_n320(_uploadFile, _downloadFile, value) {
+function from_candid_record_n349(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		day: value.day,
@@ -39548,18 +40002,18 @@ function from_candid_record_n320(_uploadFile, _downloadFile, value) {
 		workOn: value.workOn
 	};
 }
-function from_candid_record_n323(_uploadFile, _downloadFile, value) {
+function from_candid_record_n352(_uploadFile, _downloadFile, value) {
 	return {
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		roadieId: value.roadieId,
 		name: value.name,
 		positionName: value.positionName,
 		positionId: value.positionId,
-		crewId: record_opt_to_undefined(from_candid_opt_n207(_uploadFile, _downloadFile, value.crewId)),
-		stage: record_opt_to_undefined(from_candid_opt_n163(_uploadFile, _downloadFile, value.stage)),
+		crewId: record_opt_to_undefined(from_candid_opt_n218(_uploadFile, _downloadFile, value.crewId)),
+		stage: record_opt_to_undefined(from_candid_opt_n168(_uploadFile, _downloadFile, value.stage)),
 		paperworkStep: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.paperworkStep)),
 		crewName: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.crewName)),
-		photo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.photo))
+		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
 	};
 }
 function from_candid_record_n5(_uploadFile, _downloadFile, value) {
@@ -39633,7 +40087,17 @@ function from_candid_record_n72(_uploadFile, _downloadFile, value) {
 		name: value.name
 	};
 }
-function from_candid_record_n77(_uploadFile, _downloadFile, value) {
+function from_candid_record_n79(_uploadFile, _downloadFile, value) {
+	return {
+		displayName: value.displayName,
+		role: value.role,
+		signedOutAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.signedOutAt)),
+		totalDurationNs: value.totalDurationNs,
+		signedInAt: value.signedInAt,
+		pageCount: value.pageCount
+	};
+}
+function from_candid_record_n83(_uploadFile, _downloadFile, value) {
 	return {
 		matchedOn: value.matchedOn,
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
@@ -39643,9 +40107,9 @@ function from_candid_record_n77(_uploadFile, _downloadFile, value) {
 		archived: value.archived
 	};
 }
-function from_candid_record_n81(_uploadFile, _downloadFile, value) {
+function from_candid_record_n87(_uploadFile, _downloadFile, value) {
 	return {
-		roadies: from_candid_vec_n82(_uploadFile, _downloadFile, value.roadies),
+		roadies: from_candid_vec_n88(_uploadFile, _downloadFile, value.roadies),
 		eventId: value.eventId,
 		checkedInCount: value.checkedInCount,
 		totalCount: value.totalCount,
@@ -39654,47 +40118,34 @@ function from_candid_record_n81(_uploadFile, _downloadFile, value) {
 		shiftLabel: value.shiftLabel
 	};
 }
-function from_candid_record_n84(_uploadFile, _downloadFile, value) {
+function from_candid_record_n90(_uploadFile, _downloadFile, value) {
 	return {
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		roadieId: value.roadieId,
 		name: value.name,
-		lateAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.lateAt)),
-		state: record_opt_to_undefined(from_candid_opt_n86(_uploadFile, _downloadFile, value.state)),
+		lateAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.lateAt)),
+		state: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.state)),
 		excused: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.excused)),
-		photo: record_opt_to_undefined(from_candid_opt_n88(_uploadFile, _downloadFile, value.photo))
-	};
-}
-function from_candid_record_n91(_uploadFile, _downloadFile, value) {
-	return {
-		managerSignedAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.managerSignedAt)),
-		managerSignedBy: record_opt_to_undefined(from_candid_opt_n92(_uploadFile, _downloadFile, value.managerSignedBy)),
-		availabilitySignedAt: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.availabilitySignedAt)),
-		dateOfBirth: value.dateOfBirth,
-		email: value.email,
-		availabilitySignature: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.availabilitySignature)),
-		availability: from_candid_vec_n94(_uploadFile, _downloadFile, value.availability),
-		availabilityResignPending: value.availabilityResignPending,
-		emergencyContactPhone: value.emergencyContactPhone,
-		emergencyContactName: value.emergencyContactName,
-		phone: value.phone,
-		managerSignature: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.managerSignature))
+		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
 	};
 }
 function from_candid_record_n96(_uploadFile, _downloadFile, value) {
 	return {
-		day: from_candid_Weekday_n36(_uploadFile, _downloadFile, value.day),
-		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift)
+		managerSignedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.managerSignedAt)),
+		managerSignedBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.managerSignedBy)),
+		availabilitySignedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.availabilitySignedAt)),
+		dateOfBirth: value.dateOfBirth,
+		email: value.email,
+		availabilitySignature: record_opt_to_undefined(from_candid_opt_n98(_uploadFile, _downloadFile, value.availabilitySignature)),
+		availability: from_candid_vec_n99(_uploadFile, _downloadFile, value.availability),
+		availabilityResignPending: value.availabilityResignPending,
+		emergencyContactPhone: value.emergencyContactPhone,
+		emergencyContactName: value.emergencyContactName,
+		phone: value.phone,
+		managerSignature: record_opt_to_undefined(from_candid_opt_n98(_uploadFile, _downloadFile, value.managerSignature))
 	};
 }
-function from_candid_record_n98(_uploadFile, _downloadFile, value) {
-	return {
-		boh: value.boh,
-		foh: value.foh,
-		positions: from_candid_vec_n99(_uploadFile, _downloadFile, value.positions)
-	};
-}
-function from_candid_tuple_n199(_uploadFile, _downloadFile, value) {
+function from_candid_tuple_n210(_uploadFile, _downloadFile, value) {
 	return [value[0], from_candid_opt_n32(_uploadFile, _downloadFile, value[1])];
 }
 function from_candid_tuple_n28(_uploadFile, _downloadFile, value) {
@@ -39736,7 +40187,7 @@ function from_candid_variant_n11(_uploadFile, _downloadFile, value) {
 		FrontendOriginMismatch: value.FrontendOriginMismatch
 	} : value;
 }
-function from_candid_variant_n133(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n138(_uploadFile, _downloadFile, value) {
 	return "certified" in value ? {
 		__kind__: "certified",
 		certified: value.certified
@@ -39745,7 +40196,7 @@ function from_candid_variant_n133(_uploadFile, _downloadFile, value) {
 		needsMoreTime: value.needsMoreTime
 	} : value;
 }
-function from_candid_variant_n218(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n229(_uploadFile, _downloadFile, value) {
 	return "noShow" in value ? {
 		__kind__: "noShow",
 		noShow: value.noShow
@@ -39769,7 +40220,7 @@ function from_candid_variant_n218(_uploadFile, _downloadFile, value) {
 		tookAnotherJob: value.tookAnotherJob
 	} : value;
 }
-function from_candid_variant_n231(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n242(_uploadFile, _downloadFile, value) {
 	return "pending" in value ? {
 		__kind__: "pending",
 		pending: value.pending
@@ -39781,16 +40232,16 @@ function from_candid_variant_n231(_uploadFile, _downloadFile, value) {
 		rejected: value.rejected
 	} : value;
 }
-function from_candid_variant_n266(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n277(_uploadFile, _downloadFile, value) {
 	return "ok" in value ? {
 		__kind__: "ok",
 		ok: value.ok
 	} : "err" in value ? {
 		__kind__: "err",
-		err: from_candid_ImportError_n267(_uploadFile, _downloadFile, value.err)
+		err: from_candid_ImportError_n278(_uploadFile, _downloadFile, value.err)
 	} : value;
 }
-function from_candid_variant_n339(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n368(_uploadFile, _downloadFile, value) {
 	return "ok" in value ? {
 		__kind__: "ok",
 		ok: value.ok
@@ -39799,10 +40250,10 @@ function from_candid_variant_n339(_uploadFile, _downloadFile, value) {
 		err: value.err
 	} : value;
 }
-function from_candid_variant_n354(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n384(_uploadFile, _downloadFile, value) {
 	return "ok" in value ? {
 		__kind__: "ok",
-		ok: from_candid_DemoStateView_n113(_uploadFile, _downloadFile, value.ok)
+		ok: from_candid_DemoStateView_n118(_uploadFile, _downloadFile, value.ok)
 	} : "err" in value ? {
 		__kind__: "err",
 		err: value.err
@@ -39838,122 +40289,143 @@ function from_candid_variant_n9(_uploadFile, _downloadFile, value) {
 		err: from_candid_Error_n10(_uploadFile, _downloadFile, value.err)
 	} : value;
 }
-function from_candid_vec_n102(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_CoverageCell_n103(_uploadFile, _downloadFile, x));
+function from_candid_vec_n104(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_PositionCoverage_n105(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n105(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ShortShift_n106(_uploadFile, _downloadFile, x));
+function from_candid_vec_n107(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_CoverageCell_n108(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n110(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_Position_n111(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_ShortShift_n111(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n124(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_EventCrewRow_n125(_uploadFile, _downloadFile, x));
+function from_candid_vec_n115(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_Position_n116(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n138(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_GiftBagGroup_n139(_uploadFile, _downloadFile, x));
+function from_candid_vec_n129(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_EventCrewRow_n130(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n142(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_GiftBagLabel_n143(_uploadFile, _downloadFile, x));
+function from_candid_vec_n143(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_GiftBagGroup_n144(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n160(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_MyCrewRoadieRow_n161(_uploadFile, _downloadFile, x));
+function from_candid_vec_n147(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_GiftBagLabel_n148(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n169(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ShiftBoardRoadie_n170(_uploadFile, _downloadFile, x));
+function from_candid_vec_n165(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_MyCrewRoadieRow_n166(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n177(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_Suggestion_n178(_uploadFile, _downloadFile, x));
+function from_candid_vec_n174(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ShiftBoardRoadie_n175(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n181(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_Comment_n182(_uploadFile, _downloadFile, x));
+function from_candid_vec_n182(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_Suggestion_n183(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n187(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_QuestionHistoryEntry_n188(_uploadFile, _downloadFile, x));
+function from_candid_vec_n185(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_SuggestionReview_n186(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n191(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ManagerScoreRow_n192(_uploadFile, _downloadFile, x));
+function from_candid_vec_n192(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_Comment_n193(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n198(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_tuple_n199(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_QuestionHistoryEntry_n199(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n204(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_OrientationRoadieRow_n205(_uploadFile, _downloadFile, x));
+function from_candid_vec_n202(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ManagerScoreRow_n203(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n224(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ShiftBoardGroupView_n225(_uploadFile, _downloadFile, x));
+function from_candid_vec_n209(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_tuple_n210(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n241(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ShiftCheckInSummary_n242(_uploadFile, _downloadFile, x));
+function from_candid_vec_n215(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_OrientationRoadieRow_n216(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n244(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_AbsentAlertView_n245(_uploadFile, _downloadFile, x));
+function from_candid_vec_n235(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ShiftBoardGroupView_n236(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n250(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_UniformCheckoffItem_n251(_uploadFile, _downloadFile, x));
+function from_candid_vec_n252(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ShiftCheckInSummary_n253(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n269(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_AccessGrant_n148(_uploadFile, _downloadFile, x));
+function from_candid_vec_n255(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_AbsentAlertView_n256(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n261(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_UniformCheckoffItem_n262(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n27(_uploadFile, _downloadFile, value) {
 	return value.map((x) => from_candid_tuple_n28(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n270(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_AtRiskRoadie_n271(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n273(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_AttendanceRecord_n274(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n278(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ChangeLogEntry_n279(_uploadFile, _downloadFile, x));
+function from_candid_vec_n280(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_AccessGrant_n153(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n281(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_CrewEventSummary_n282(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_OnlineUserView_n282(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n284(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_CrewSummary_n285(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_PageVisitView_n285(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n287(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_Crew_n288(_uploadFile, _downloadFile, x));
+function from_candid_vec_n289(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_SessionView_n290(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n29(_uploadFile, _downloadFile, value) {
 	return value.map((x) => from_candid_ExportRow_n30(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n290(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_GroupChangeNotice_n291(_uploadFile, _downloadFile, x));
+function from_candid_vec_n292(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_AtRiskRoadie_n293(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n293(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_LeaderSummary_n294(_uploadFile, _downloadFile, x));
+function from_candid_vec_n295(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_AttendanceRecord_n296(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n300(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_QuestionView_n301(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_ChangeLogEntry_n301(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n303(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_CrewEventSummary_n304(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n306(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_OrientationSessionOption_n307(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_CrewSummary_n307(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n309(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_SignupSubmission_n228(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_Crew_n310(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n310(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_PendingUser_n311(_uploadFile, _downloadFile, x));
+function from_candid_vec_n312(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_GroupChangeNotice_n313(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n313(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_Roadie_n210(_uploadFile, _downloadFile, x));
+function from_candid_vec_n315(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_LeaderSummary_n316(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n314(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ScheduleEvent_n315(_uploadFile, _downloadFile, x));
+function from_candid_vec_n322(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_QuestionView_n323(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n317(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ShiftBoardView_n222(_uploadFile, _downloadFile, x));
+function from_candid_vec_n328(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_SuggestionReviewSummary_n329(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n318(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_TrainerNoteView_n319(_uploadFile, _downloadFile, x));
+function from_candid_vec_n331(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_SuggestionReviewStatus_n332(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n321(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_UnassignedRoadieRow_n322(_uploadFile, _downloadFile, x));
+function from_candid_vec_n335(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_OrientationSessionOption_n336(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n338(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_SignupSubmission_n239(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n339(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_PendingUser_n340(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n34(_uploadFile, _downloadFile, value) {
 	return value.map((x) => from_candid_tuple_n35(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n342(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_Roadie_n221(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n343(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ScheduleEvent_n344(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n346(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ShiftBoardView_n233(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n347(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_TrainerNoteView_n348(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n350(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_UnassignedRoadieRow_n351(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n37(_uploadFile, _downloadFile, value) {
 	return value.map((x) => from_candid_Shift_n38(_uploadFile, _downloadFile, x));
@@ -39973,20 +40445,20 @@ function from_candid_vec_n69(_uploadFile, _downloadFile, value) {
 function from_candid_vec_n70(_uploadFile, _downloadFile, value) {
 	return value.map((x) => from_candid_Cell_n71(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n75(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_DuplicateMatch_n76(_uploadFile, _downloadFile, x));
+function from_candid_vec_n77(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_CsvRow_n78(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n82(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_CheckInRow_n83(_uploadFile, _downloadFile, x));
+function from_candid_vec_n81(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_DuplicateMatch_n82(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n89(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ContactSet_n90(_uploadFile, _downloadFile, x));
+function from_candid_vec_n88(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_CheckInRow_n89(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n94(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_AvailabilitySlot_n95(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_ContactSet_n95(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n99(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_PositionCoverage_n100(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_AvailabilitySlot_n100(_uploadFile, _downloadFile, x));
 }
 function to_candid_ApprovalDecision_n15(_uploadFile, _downloadFile, value) {
 	return to_candid_record_n16(_uploadFile, _downloadFile, value);
@@ -39997,80 +40469,83 @@ function to_candid_ApprovalRequest_n17(_uploadFile, _downloadFile, value) {
 function to_candid_ArchiveReason_n22(_uploadFile, _downloadFile, value) {
 	return to_candid_variant_n23(_uploadFile, _downloadFile, value);
 }
-function to_candid_AttendanceRecord_n341(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n342(_uploadFile, _downloadFile, value);
+function to_candid_AttendanceRecord_n370(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n371(_uploadFile, _downloadFile, value);
 }
-function to_candid_AttendanceState_n343(_uploadFile, _downloadFile, value) {
+function to_candid_AttendanceState_n372(_uploadFile, _downloadFile, value) {
 	return value == "present" ? { present: null } : value == "late" ? { late: null } : value == "absent" ? { absent: null } : value;
 }
-function to_candid_AvailabilitySlot_n369(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n370(_uploadFile, _downloadFile, value);
+function to_candid_AvailabilitySlot_n399(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n400(_uploadFile, _downloadFile, value);
 }
-function to_candid_CheckInState_n344(_uploadFile, _downloadFile, value) {
+function to_candid_CheckInState_n373(_uploadFile, _downloadFile, value) {
 	return value == "present" ? { present: null } : value == "late" ? { late: null } : value == "absent" ? { absent: null } : value;
 }
-function to_candid_ChecklistItem_n335(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n336(_uploadFile, _downloadFile, value);
+function to_candid_ChecklistItem_n364(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n365(_uploadFile, _downloadFile, value);
 }
-function to_candid_Checklists_n332(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n333(_uploadFile, _downloadFile, value);
+function to_candid_Checklists_n361(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n362(_uploadFile, _downloadFile, value);
 }
-function to_candid_ContactSet_n366(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n367(_uploadFile, _downloadFile, value);
+function to_candid_ContactSet_n396(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n397(_uploadFile, _downloadFile, value);
 }
-function to_candid_DemoRole_n355(_uploadFile, _downloadFile, value) {
+function to_candid_DemoRole_n385(_uploadFile, _downloadFile, value) {
 	return value == "admin" ? { admin: null } : value == "trainingManager" ? { trainingManager: null } : value == "trainer" ? { trainer: null } : value == "leadership" ? { leadership: null } : value == "visitingManager" ? { visitingManager: null } : value == "storeManager" ? { storeManager: null } : value == "kiosk" ? { kiosk: null } : value;
 }
-function to_candid_DemoShift_n361(_uploadFile, _downloadFile, value) {
+function to_candid_DemoShift_n391(_uploadFile, _downloadFile, value) {
 	return value == "am" ? { am: null } : value == "pm" ? { pm: null } : value;
 }
-function to_candid_EventAnswer_n350(_uploadFile, _downloadFile, value) {
+function to_candid_EventAnswer_n380(_uploadFile, _downloadFile, value) {
 	return value == "noAnswer" ? { noAnswer: null } : value == "going" ? { going: null } : value == "cantGo" ? { cantGo: null } : value;
 }
-function to_candid_EventAttendance_n340(_uploadFile, _downloadFile, value) {
+function to_candid_EventAttendance_n369(_uploadFile, _downloadFile, value) {
 	return value == "no" ? { no: null } : value == "yes" ? { yes: null } : value == "notMarked" ? { notMarked: null } : value;
 }
 function to_candid_EventKind_n49(_uploadFile, _downloadFile, value) {
 	return value == "other" ? { other: null } : value == "signOff" ? { signOff: null } : value == "deadline" ? { deadline: null } : value == "friendsAndFamily" ? { friendsAndFamily: null } : value == "openingDay" ? { openingDay: null } : value == "trainingDay" ? { trainingDay: null } : value == "orientation" ? { orientation: null } : value;
 }
-function to_candid_FinalSignOff_n346(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n347(_uploadFile, _downloadFile, value);
+function to_candid_FinalSignOff_n375(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n376(_uploadFile, _downloadFile, value);
 }
-function to_candid_GiftBagFilter_n134(_uploadFile, _downloadFile, value) {
-	return to_candid_variant_n135(_uploadFile, _downloadFile, value);
+function to_candid_GiftBagFilter_n139(_uploadFile, _downloadFile, value) {
+	return to_candid_variant_n140(_uploadFile, _downloadFile, value);
 }
 function to_candid_House_n46(_uploadFile, _downloadFile, value) {
 	return value == "boh" ? { boh: null } : value == "foh" ? { foh: null } : value;
 }
-function to_candid_ImportFile_n257(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n258(_uploadFile, _downloadFile, value);
+function to_candid_ImportFile_n268(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n269(_uploadFile, _downloadFile, value);
 }
-function to_candid_ImportQuestion_n263(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n264(_uploadFile, _downloadFile, value);
+function to_candid_ImportQuestion_n274(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n275(_uploadFile, _downloadFile, value);
 }
-function to_candid_ImportSection_n260(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n261(_uploadFile, _downloadFile, value);
+function to_candid_ImportSection_n271(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n272(_uploadFile, _downloadFile, value);
 }
-function to_candid_PaySetup_n357(_uploadFile, _downloadFile, value) {
+function to_candid_PaySetup_n387(_uploadFile, _downloadFile, value) {
 	return value == "directDeposit" ? { directDeposit: null } : value == "notSet" ? { notSet: null } : value == "payCard" ? { payCard: null } : value;
 }
 function to_candid_Position_n44(_uploadFile, _downloadFile, value) {
 	return to_candid_record_n45(_uploadFile, _downloadFile, value);
 }
-function to_candid_PretendDate_n359(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n360(_uploadFile, _downloadFile, value);
+function to_candid_PretendDate_n389(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n390(_uploadFile, _downloadFile, value);
 }
-function to_candid_QuestionArea_n299(_uploadFile, _downloadFile, value) {
+function to_candid_QuestionArea_n321(_uploadFile, _downloadFile, value) {
 	return value == "dan" ? { dan: null } : value == "service" ? { service: null } : value == "both" ? { both: null } : value == "kitchen" ? { kitchen: null } : value;
 }
-function to_candid_QuestionFilter_n297(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n298(_uploadFile, _downloadFile, value);
+function to_candid_QuestionFilter_n319(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n320(_uploadFile, _downloadFile, value);
 }
-function to_candid_QuestionTab_n296(_uploadFile, _downloadFile, value) {
+function to_candid_QuestionTab_n318(_uploadFile, _downloadFile, value) {
 	return value == "all" ? { all: null } : value == "final" ? { final: null } : value == "myQuestions" ? { myQuestions: null } : value == "decisionDue" ? { decisionDue: null } : value == "readyForFinal" ? { readyForFinal: null } : value == "needsMyApproval" ? { needsMyApproval: null } : value;
 }
-function to_candid_RoadieProfile_n362(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n363(_uploadFile, _downloadFile, value);
+function to_candid_ReviewChoice_n379(_uploadFile, _downloadFile, value) {
+	return value == "support" ? { support: null } : value == "dontSupport" ? { dontSupport: null } : value;
+}
+function to_candid_RoadieProfile_n392(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n393(_uploadFile, _downloadFile, value);
 }
 function to_candid_Role_n19(_uploadFile, _downloadFile, value) {
 	return value == "integration" ? { integration: null } : value == "admin" ? { admin: null } : value == "managingPartner" ? { managingPartner: null } : value == "trainingManager" ? { trainingManager: null } : value == "kitchenManager" ? { kitchenManager: null } : value == "serviceManager" ? { serviceManager: null } : value == "trainer" ? { trainer: null } : value == "leadership" ? { leadership: null } : value == "visitingManager" ? { visitingManager: null } : value == "storeManager" ? { storeManager: null } : value == "kiosk" ? { kiosk: null } : value;
@@ -40078,43 +40553,46 @@ function to_candid_Role_n19(_uploadFile, _downloadFile, value) {
 function to_candid_ScheduleEvent_n47(_uploadFile, _downloadFile, value) {
 	return to_candid_record_n48(_uploadFile, _downloadFile, value);
 }
-function to_candid_ShiftBoard_n351(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n352(_uploadFile, _downloadFile, value);
+function to_candid_SessionFilter_n75(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n76(_uploadFile, _downloadFile, value);
+}
+function to_candid_ShiftBoard_n381(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n382(_uploadFile, _downloadFile, value);
 }
 function to_candid_Shift_n14(_uploadFile, _downloadFile, value) {
 	return value == "am" ? { am: null } : value == "pm" ? { pm: null } : value;
 }
-function to_candid_SignOffOutcome_n348(_uploadFile, _downloadFile, value) {
-	return to_candid_variant_n349(_uploadFile, _downloadFile, value);
+function to_candid_SignOffOutcome_n377(_uploadFile, _downloadFile, value) {
+	return to_candid_variant_n378(_uploadFile, _downloadFile, value);
 }
 function to_candid_StaffProfile_n20(_uploadFile, _downloadFile, value) {
 	return to_candid_record_n21(_uploadFile, _downloadFile, value);
 }
-function to_candid_StoreInfo_n373(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n374(_uploadFile, _downloadFile, value);
+function to_candid_StoreInfo_n403(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n404(_uploadFile, _downloadFile, value);
 }
-function to_candid_StoreTemplateFile_n324(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n325(_uploadFile, _downloadFile, value);
+function to_candid_StoreTemplateFile_n353(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n354(_uploadFile, _downloadFile, value);
 }
-function to_candid_TemplatePosition_n330(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n331(_uploadFile, _downloadFile, value);
+function to_candid_TemplatePosition_n359(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n360(_uploadFile, _downloadFile, value);
 }
-function to_candid_TemplateScheduleEvent_n327(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n328(_uploadFile, _downloadFile, value);
+function to_candid_TemplateScheduleEvent_n356(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n357(_uploadFile, _downloadFile, value);
 }
 function to_candid_TrainerNote_n12(_uploadFile, _downloadFile, value) {
 	return to_candid_record_n13(_uploadFile, _downloadFile, value);
 }
-function to_candid_UniformHouseFilter_n253(_uploadFile, _downloadFile, value) {
+function to_candid_UniformHouseFilter_n264(_uploadFile, _downloadFile, value) {
 	return value == "all" ? { all: null } : value == "boh" ? { boh: null } : value == "foh" ? { foh: null } : value;
 }
-function to_candid_UniformItemType_n337(_uploadFile, _downloadFile, value) {
+function to_candid_UniformItemType_n366(_uploadFile, _downloadFile, value) {
 	return value == "count" ? { count: null } : value == "checkbox" ? { checkbox: null } : value;
 }
 function to_candid_UserRole_n24(_uploadFile, _downloadFile, value) {
 	return value == "admin" ? { admin: null } : value == "user" ? { user: null } : value == "guest" ? { guest: null } : value;
 }
-function to_candid_Weekday_n371(_uploadFile, _downloadFile, value) {
+function to_candid_Weekday_n401(_uploadFile, _downloadFile, value) {
 	return value == "fri" ? { fri: null } : value == "mon" ? { mon: null } : value == "sat" ? { sat: null } : value == "sun" ? { sun: null } : value == "thu" ? { thu: null } : value == "tue" ? { tue: null } : value == "wed" ? { wed: null } : value;
 }
 function to_candid__ImmutableObjectStorageRefillInformation_n2(_uploadFile, _downloadFile, value) {
@@ -40123,22 +40601,22 @@ function to_candid__ImmutableObjectStorageRefillInformation_n2(_uploadFile, _dow
 function to_candid_opt_n1(_uploadFile, _downloadFile, value) {
 	return value === null ? candid_none() : candid_some(to_candid__ImmutableObjectStorageRefillInformation_n2(_uploadFile, _downloadFile, value));
 }
-function to_candid_opt_n345(_uploadFile, _downloadFile, value) {
+function to_candid_opt_n374(_uploadFile, _downloadFile, value) {
 	return value === null ? candid_none() : candid_some(value);
 }
-function to_candid_opt_n356(_uploadFile, _downloadFile, value) {
+function to_candid_opt_n386(_uploadFile, _downloadFile, value) {
 	return value === null ? candid_none() : candid_some(value);
 }
-function to_candid_opt_n358(_uploadFile, _downloadFile, value) {
-	return value === null ? candid_none() : candid_some(to_candid_PretendDate_n359(_uploadFile, _downloadFile, value));
+function to_candid_opt_n388(_uploadFile, _downloadFile, value) {
+	return value === null ? candid_none() : candid_some(to_candid_PretendDate_n389(_uploadFile, _downloadFile, value));
 }
-function to_candid_opt_n364(_uploadFile, _downloadFile, value) {
+function to_candid_opt_n394(_uploadFile, _downloadFile, value) {
 	return value === null ? candid_none() : candid_some(value);
 }
-function to_candid_opt_n365(_uploadFile, _downloadFile, value) {
+function to_candid_opt_n395(_uploadFile, _downloadFile, value) {
 	return value === null ? candid_none() : candid_some(value);
 }
-function to_candid_opt_n372(_uploadFile, _downloadFile, value) {
+function to_candid_opt_n402(_uploadFile, _downloadFile, value) {
 	return value === null ? candid_none() : candid_some(value);
 }
 function to_candid_opt_n41(_uploadFile, _downloadFile, value) {
@@ -40209,21 +40687,21 @@ function to_candid_record_n21(_uploadFile, _downloadFile, value) {
 		favoriteColor: value.favoriteColor ? candid_some(value.favoriteColor) : candid_none()
 	};
 }
-function to_candid_record_n258(_uploadFile, _downloadFile, value) {
+function to_candid_record_n269(_uploadFile, _downloadFile, value) {
 	return {
 		title: value.title,
 		kind: value.kind,
 		version: value.version,
-		sections: to_candid_vec_n259(_uploadFile, _downloadFile, value.sections)
+		sections: to_candid_vec_n270(_uploadFile, _downloadFile, value.sections)
 	};
 }
-function to_candid_record_n261(_uploadFile, _downloadFile, value) {
+function to_candid_record_n272(_uploadFile, _downloadFile, value) {
 	return {
 		title: value.title,
-		questions: to_candid_vec_n262(_uploadFile, _downloadFile, value.questions)
+		questions: to_candid_vec_n273(_uploadFile, _downloadFile, value.questions)
 	};
 }
-function to_candid_record_n264(_uploadFile, _downloadFile, value) {
+function to_candid_record_n275(_uploadFile, _downloadFile, value) {
 	return {
 		who: value.who ? candid_some(value.who) : candid_none(),
 		status: value.status ? candid_some(value.status) : candid_none(),
@@ -40233,28 +40711,28 @@ function to_candid_record_n264(_uploadFile, _downloadFile, value) {
 		category: value.category
 	};
 }
-function to_candid_record_n298(_uploadFile, _downloadFile, value) {
+function to_candid_record_n3(_uploadFile, _downloadFile, value) {
+	return { proposed_top_up_amount: value.proposed_top_up_amount ? candid_some(value.proposed_top_up_amount) : candid_none() };
+}
+function to_candid_record_n320(_uploadFile, _downloadFile, value) {
 	return {
-		area: value.area ? candid_some(to_candid_QuestionArea_n299(_uploadFile, _downloadFile, value.area)) : candid_none(),
+		area: value.area ? candid_some(to_candid_QuestionArea_n321(_uploadFile, _downloadFile, value.area)) : candid_none(),
 		search: value.search ? candid_some(value.search) : candid_none(),
 		sectionTitle: value.sectionTitle ? candid_some(value.sectionTitle) : candid_none()
 	};
 }
-function to_candid_record_n3(_uploadFile, _downloadFile, value) {
-	return { proposed_top_up_amount: value.proposed_top_up_amount ? candid_some(value.proposed_top_up_amount) : candid_none() };
-}
-function to_candid_record_n325(_uploadFile, _downloadFile, value) {
+function to_candid_record_n354(_uploadFile, _downloadFile, value) {
 	return {
 		leaderTalkName: value.leaderTalkName,
 		leaderTalkSize: value.leaderTalkSize,
 		version: value.version,
 		trainingGroupSize: value.trainingGroupSize,
-		schedule: to_candid_vec_n326(_uploadFile, _downloadFile, value.schedule),
-		positions: to_candid_vec_n329(_uploadFile, _downloadFile, value.positions),
-		checklists: to_candid_Checklists_n332(_uploadFile, _downloadFile, value.checklists)
+		schedule: to_candid_vec_n355(_uploadFile, _downloadFile, value.schedule),
+		positions: to_candid_vec_n358(_uploadFile, _downloadFile, value.positions),
+		checklists: to_candid_Checklists_n361(_uploadFile, _downloadFile, value.checklists)
 	};
 }
-function to_candid_record_n328(_uploadFile, _downloadFile, value) {
+function to_candid_record_n357(_uploadFile, _downloadFile, value) {
 	return {
 		kind: to_candid_EventKind_n49(_uploadFile, _downloadFile, value.kind),
 		name: value.name,
@@ -40262,7 +40740,7 @@ function to_candid_record_n328(_uploadFile, _downloadFile, value) {
 		startOffsetDays: value.startOffsetDays
 	};
 }
-function to_candid_record_n331(_uploadFile, _downloadFile, value) {
+function to_candid_record_n360(_uploadFile, _downloadFile, value) {
 	return {
 		openingBuildTo: value.openingBuildTo,
 		defaultHats: value.defaultHats,
@@ -40279,24 +40757,24 @@ function to_candid_record_n331(_uploadFile, _downloadFile, value) {
 		needsAlcoholCert: value.needsAlcoholCert
 	};
 }
-function to_candid_record_n333(_uploadFile, _downloadFile, value) {
+function to_candid_record_n362(_uploadFile, _downloadFile, value) {
 	return {
-		paperwork: to_candid_vec_n334(_uploadFile, _downloadFile, value.paperwork),
-		orientationUniform: to_candid_vec_n334(_uploadFile, _downloadFile, value.orientationUniform)
+		paperwork: to_candid_vec_n363(_uploadFile, _downloadFile, value.paperwork),
+		orientationUniform: to_candid_vec_n363(_uploadFile, _downloadFile, value.orientationUniform)
 	};
 }
-function to_candid_record_n336(_uploadFile, _downloadFile, value) {
+function to_candid_record_n365(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		requiresAlcoholCert: value.requiresAlcoholCert,
 		text: value.text,
 		minorOnly: value.minorOnly,
 		enabled: value.enabled,
-		itemType: to_candid_UniformItemType_n337(_uploadFile, _downloadFile, value.itemType),
+		itemType: to_candid_UniformItemType_n366(_uploadFile, _downloadFile, value.itemType),
 		shortLabel: value.shortLabel ? candid_some(value.shortLabel) : candid_none()
 	};
 }
-function to_candid_record_n342(_uploadFile, _downloadFile, value) {
+function to_candid_record_n371(_uploadFile, _downloadFile, value) {
 	return {
 		eventId: value.eventId ? candid_some(value.eventId) : candid_none(),
 		roadieId: value.roadieId,
@@ -40304,20 +40782,20 @@ function to_candid_record_n342(_uploadFile, _downloadFile, value) {
 		recordedAt: value.recordedAt,
 		recordedBy: value.recordedBy,
 		shift: value.shift ? candid_some(to_candid_Shift_n14(_uploadFile, _downloadFile, value.shift)) : candid_none(),
-		state: to_candid_AttendanceState_n343(_uploadFile, _downloadFile, value.state)
+		state: to_candid_AttendanceState_n372(_uploadFile, _downloadFile, value.state)
 	};
 }
-function to_candid_record_n347(_uploadFile, _downloadFile, value) {
+function to_candid_record_n376(_uploadFile, _downloadFile, value) {
 	return {
 		roadieId: value.roadieId,
 		isDemo: value.isDemo,
 		signedAt: value.signedAt,
 		signedBy: value.signedBy,
-		outcome: to_candid_SignOffOutcome_n348(_uploadFile, _downloadFile, value.outcome),
+		outcome: to_candid_SignOffOutcome_n377(_uploadFile, _downloadFile, value.outcome),
 		futureTrainer: value.futureTrainer
 	};
 }
-function to_candid_record_n352(_uploadFile, _downloadFile, value) {
+function to_candid_record_n382(_uploadFile, _downloadFile, value) {
 	return {
 		eventId: value.eventId,
 		groups: value.groups,
@@ -40327,13 +40805,13 @@ function to_candid_record_n352(_uploadFile, _downloadFile, value) {
 		editedAt: value.editedAt
 	};
 }
-function to_candid_record_n360(_uploadFile, _downloadFile, value) {
+function to_candid_record_n390(_uploadFile, _downloadFile, value) {
 	return {
 		day: value.day,
-		shift: to_candid_DemoShift_n361(_uploadFile, _downloadFile, value.shift)
+		shift: to_candid_DemoShift_n391(_uploadFile, _downloadFile, value.shift)
 	};
 }
-function to_candid_record_n363(_uploadFile, _downloadFile, value) {
+function to_candid_record_n393(_uploadFile, _downloadFile, value) {
 	return {
 		favoriteSnack: value.favoriteSnack ? candid_some(value.favoriteSnack) : candid_none(),
 		positionAppliedFor: value.positionAppliedFor ? candid_some(value.positionAppliedFor) : candid_none(),
@@ -40353,7 +40831,7 @@ function to_candid_record_n363(_uploadFile, _downloadFile, value) {
 		weekdayLunch: value.weekdayLunch ? candid_some(value.weekdayLunch) : candid_none()
 	};
 }
-function to_candid_record_n367(_uploadFile, _downloadFile, value) {
+function to_candid_record_n397(_uploadFile, _downloadFile, value) {
 	return {
 		managerSignedAt: value.managerSignedAt ? candid_some(value.managerSignedAt) : candid_none(),
 		managerSignedBy: value.managerSignedBy ? candid_some(value.managerSignedBy) : candid_none(),
@@ -40361,7 +40839,7 @@ function to_candid_record_n367(_uploadFile, _downloadFile, value) {
 		dateOfBirth: value.dateOfBirth,
 		email: value.email,
 		availabilitySignature: value.availabilitySignature ? candid_some(value.availabilitySignature) : candid_none(),
-		availability: to_candid_vec_n368(_uploadFile, _downloadFile, value.availability),
+		availability: to_candid_vec_n398(_uploadFile, _downloadFile, value.availability),
 		availabilityResignPending: value.availabilityResignPending,
 		emergencyContactPhone: value.emergencyContactPhone,
 		emergencyContactName: value.emergencyContactName,
@@ -40369,13 +40847,13 @@ function to_candid_record_n367(_uploadFile, _downloadFile, value) {
 		managerSignature: value.managerSignature ? candid_some(value.managerSignature) : candid_none()
 	};
 }
-function to_candid_record_n370(_uploadFile, _downloadFile, value) {
+function to_candid_record_n400(_uploadFile, _downloadFile, value) {
 	return {
-		day: to_candid_Weekday_n371(_uploadFile, _downloadFile, value.day),
+		day: to_candid_Weekday_n401(_uploadFile, _downloadFile, value.day),
 		shift: to_candid_Shift_n14(_uploadFile, _downloadFile, value.shift)
 	};
 }
-function to_candid_record_n374(_uploadFile, _downloadFile, value) {
+function to_candid_record_n404(_uploadFile, _downloadFile, value) {
 	return {
 		amShiftEnd: value.amShiftEnd,
 		pmShiftStart: value.pmShiftStart,
@@ -40424,32 +40902,40 @@ function to_candid_record_n48(_uploadFile, _downloadFile, value) {
 		start: value.start
 	};
 }
-function to_candid_variant_n135(_uploadFile, _downloadFile, value) {
+function to_candid_record_n76(_uploadFile, _downloadFile, value) {
+	return {
+		principal: value.principal ? candid_some(value.principal) : candid_none(),
+		toDay: value.toDay ? candid_some(value.toDay) : candid_none(),
+		role: value.role ? candid_some(to_candid_Role_n19(_uploadFile, _downloadFile, value.role)) : candid_none(),
+		fromDay: value.fromDay ? candid_some(value.fromDay) : candid_none()
+	};
+}
+function to_candid_variant_n140(_uploadFile, _downloadFile, value) {
 	return value.__kind__ === "all" ? { all: value.all } : value.__kind__ === "boh" ? { boh: value.boh } : value.__kind__ === "foh" ? { foh: value.foh } : value.__kind__ === "roadies" ? { roadies: value.roadies } : value.__kind__ === "leaders" ? { leaders: value.leaders } : value.__kind__ === "position" ? { position: value.position } : value;
 }
 function to_candid_variant_n23(_uploadFile, _downloadFile, value) {
 	return value.__kind__ === "noShow" ? { noShow: value.noShow } : value.__kind__ === "quitDuringTraining" ? { quitDuringTraining: value.quitDuringTraining } : value.__kind__ === "other" ? { other: value.other } : value.__kind__ === "paperworkIncomplete" ? { paperworkIncomplete: value.paperworkIncomplete } : value.__kind__ === "letGo" ? { letGo: value.letGo } : value.__kind__ === "ncnsOrientation" ? { ncnsOrientation: value.ncnsOrientation } : value.__kind__ === "tookAnotherJob" ? { tookAnotherJob: value.tookAnotherJob } : value;
 }
-function to_candid_variant_n349(_uploadFile, _downloadFile, value) {
+function to_candid_variant_n378(_uploadFile, _downloadFile, value) {
 	return value.__kind__ === "certified" ? { certified: value.certified } : value.__kind__ === "needsMoreTime" ? { needsMoreTime: value.needsMoreTime } : value;
 }
-function to_candid_vec_n259(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_ImportSection_n260(_uploadFile, _downloadFile, x));
+function to_candid_vec_n270(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_ImportSection_n271(_uploadFile, _downloadFile, x));
 }
-function to_candid_vec_n262(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_ImportQuestion_n263(_uploadFile, _downloadFile, x));
+function to_candid_vec_n273(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_ImportQuestion_n274(_uploadFile, _downloadFile, x));
 }
-function to_candid_vec_n326(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_TemplateScheduleEvent_n327(_uploadFile, _downloadFile, x));
+function to_candid_vec_n355(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_TemplateScheduleEvent_n356(_uploadFile, _downloadFile, x));
 }
-function to_candid_vec_n329(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_TemplatePosition_n330(_uploadFile, _downloadFile, x));
+function to_candid_vec_n358(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_TemplatePosition_n359(_uploadFile, _downloadFile, x));
 }
-function to_candid_vec_n334(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_ChecklistItem_n335(_uploadFile, _downloadFile, x));
+function to_candid_vec_n363(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_ChecklistItem_n364(_uploadFile, _downloadFile, x));
 }
-function to_candid_vec_n368(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_AvailabilitySlot_n369(_uploadFile, _downloadFile, x));
+function to_candid_vec_n398(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_AvailabilitySlot_n399(_uploadFile, _downloadFile, x));
 }
 function createActor(canisterId, _uploadFile, _downloadFile, options = {}) {
 	const agent = options.agent || HttpAgent.createSync({ ...options.agentOptions });
@@ -45130,6 +45616,32 @@ var Sparkles = createLucideIcon("sparkles", [
 var Table2 = createLucideIcon("table-2", [["path", {
 	d: "M9 3H5a2 2 0 0 0-2 2v4m6-6h10a2 2 0 0 1 2 2v4M9 3v18m0 0h10a2 2 0 0 0 2-2V9M9 21H5a2 2 0 0 1-2-2V9m0 0h18",
 	key: "gugj83"
+}]]);
+/**
+* @license lucide-react v0.511.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var ThumbsDown = createLucideIcon("thumbs-down", [["path", {
+	d: "M17 14V2",
+	key: "8ymqnk"
+}], ["path", {
+	d: "M9 18.12 10 14H4.17a2 2 0 0 1-1.92-2.56l2.33-8A2 2 0 0 1 6.5 2H20a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-2.76a2 2 0 0 0-1.79 1.11L12 22a3.13 3.13 0 0 1-3-3.88Z",
+	key: "m61m77"
+}]]);
+/**
+* @license lucide-react v0.511.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
+var ThumbsUp = createLucideIcon("thumbs-up", [["path", {
+	d: "M7 10v12",
+	key: "1qc93n"
+}], ["path", {
+	d: "M15 5.88 14 10h5.83a2 2 0 0 1 1.92 2.56l-2.33 8A2 2 0 0 1 17.5 22H4a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2h2.76a2 2 0 0 0 1.79-1.11L12 2a3.13 3.13 0 0 1 3 3.88Z",
+	key: "emmmcr"
 }]]);
 /**
 * @license lucide-react v0.511.0 - ISC
@@ -49990,7 +50502,7 @@ function SelectTrigger({ className, size = "default", children, ...props }) {
 		})]
 	});
 }
-function SelectContent({ className, children, position = "popper", ...props }) {
+function SelectContent({ className, children, position = "popper", autoHeightViewport = false, ...props }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Portal$1, { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Content2, {
 		"data-slot": "select-content",
 		className: cn("bg-popover text-popover-foreground data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0 data-[state=closed]:zoom-out-95 data-[state=open]:zoom-in-95 data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 relative z-50 max-h-(--radix-select-content-available-height) min-w-[8rem] origin-(--radix-select-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border shadow-md", position === "popper" && "data-[side=bottom]:translate-y-1 data-[side=left]:-translate-x-1 data-[side=right]:translate-x-1 data-[side=top]:-translate-y-1", className),
@@ -49999,7 +50511,7 @@ function SelectContent({ className, children, position = "popper", ...props }) {
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectScrollUpButton, {}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Viewport, {
-				className: cn("p-1", position === "popper" && "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1"),
+				className: cn("p-1", position === "popper" && "w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1", position === "popper" && !autoHeightViewport && "h-[var(--radix-select-trigger-height)]"),
 				children
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectScrollDownButton, {})
@@ -50032,6 +50544,340 @@ function SelectScrollDownButton({ className, ...props }) {
 		...props,
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronDown, { className: "size-4" })
 	});
+}
+//#endregion
+//#region src/lib/format.ts
+/**
+* A stored photo/signature reference is the raw uploaded bytes. Render it as a
+* data URL so an `<img>` can display it without a round trip to storage.
+* Returns null for an empty or missing reference.
+*/
+function refToDataUrl(ref, contentType = "image/png") {
+	if (!ref || ref.length === 0) return null;
+	let binary = "";
+	for (let i = 0; i < ref.length; i += 1) binary += String.fromCharCode(ref[i]);
+	return `data:${contentType};base64,${btoa(binary)}`;
+}
+/** Read a browser `File` into the raw bytes the backend stores as a ref. */
+async function fileToRef(file) {
+	return new Uint8Array(await file.arrayBuffer());
+}
+/** JPEG quality used when re-encoding an upload. */
+var UPLOAD_JPEG_QUALITY = .8;
+/**
+* How long to wait for an image to decode before falling back to the original
+* file. A real browser decodes a small image in a few milliseconds, so this is
+* only a safety net for an undecodable file; keeping it short means a submit
+* never stalls on an image the browser cannot read.
+*/
+var IMAGE_LOAD_TIMEOUT_MS = 500;
+/** Load a `File` into an `HTMLImageElement` for canvas re-encoding. */
+function loadImage(file) {
+	return new Promise((resolve, reject) => {
+		const url = URL.createObjectURL(file);
+		const image = new Image();
+		const timer = setTimeout(() => {
+			URL.revokeObjectURL(url);
+			reject(/* @__PURE__ */ new Error("Timed out reading the image"));
+		}, IMAGE_LOAD_TIMEOUT_MS);
+		image.onload = () => {
+			clearTimeout(timer);
+			URL.revokeObjectURL(url);
+			resolve(image);
+		};
+		image.onerror = () => {
+			clearTimeout(timer);
+			URL.revokeObjectURL(url);
+			reject(/* @__PURE__ */ new Error("Could not read the image"));
+		};
+		image.src = url;
+	});
+}
+/** Draw an image onto a canvas at a scaled size and read it back as a blob. */
+function encodeCanvas(image, width, height, quality) {
+	const canvas = document.createElement("canvas");
+	canvas.width = width;
+	canvas.height = height;
+	const ctx = canvas.getContext("2d");
+	if (!ctx) return Promise.resolve(null);
+	ctx.drawImage(image, 0, 0, width, height);
+	return new Promise((resolve) => {
+		canvas.toBlob((blob) => resolve(blob), "image/jpeg", quality);
+	});
+}
+/**
+* Downscale a photo or signature to at most `MAX_UPLOAD_EDGE` on its longest
+* edge, re-encode it as JPEG at `UPLOAD_JPEG_QUALITY`, and step the quality
+* down until the result fits `MAX_UPLOAD_BYTES`. Falls back to the original
+* file when the browser cannot decode or re-encode it.
+*/
+async function resizeImageFile(file) {
+	let image;
+	try {
+		image = await loadImage(file);
+	} catch {
+		return file;
+	}
+	const longest = Math.max(image.naturalWidth, image.naturalHeight);
+	const scale = longest > 800 ? 800 / longest : 1;
+	const width = Math.max(1, Math.round(image.naturalWidth * scale));
+	const height = Math.max(1, Math.round(image.naturalHeight * scale));
+	let quality = UPLOAD_JPEG_QUALITY;
+	let blob = await encodeCanvas(image, width, height, quality);
+	while (blob && blob.size > 307200 && quality > .4) {
+		quality = Math.round((quality - .1) * 10) / 10;
+		blob = await encodeCanvas(image, width, height, quality);
+	}
+	if (!blob) return file;
+	const name = file.name.replace(/\.[^.]+$/, "") || "upload";
+	return new File([blob], `${name}.jpg`, { type: "image/jpeg" });
+}
+/** Motoko `Time.now()` nanoseconds -> JS Date. Returns null when invalid. */
+function timestampToDate(timestamp) {
+	const date = new Date(Number(timestamp / 1000000n));
+	return Number.isNaN(date.getTime()) ? null : date;
+}
+/**
+* Motoko `DateOnly` (nanoseconds at UTC midnight) -> JS Date. The returned Date
+* is the UTC instant of that calendar day, so its `getUTC*` accessors are the
+* intended calendar values regardless of the device time zone.
+*/
+function dateOnlyToDate(dateOnly) {
+	const date = new Date(Number(dateOnly / 1000000n));
+	return Number.isNaN(date.getTime()) ? null : date;
+}
+/** The default store zone, matching the backend's `defaultTimeZone`. */
+var DEFAULT_STORE_TIME_ZONE = "America/Chicago";
+/** Seeded AM shift start (10:00) in minutes since local midnight. */
+var DEFAULT_AM_SHIFT_START = 600n;
+/** Seeded PM shift start (16:00) in minutes since local midnight. */
+var DEFAULT_PM_SHIFT_START = 960n;
+/**
+* The store zone's UTC offset in milliseconds at `instant`, resolved through
+* `Intl` so a DST transition is honored. Mirrors the backend's
+* `Age.utcOffsetSeconds` for America/Chicago (CDT -5h in summer, CST -6h in
+* winter).
+*/
+function storeOffsetMs$1(instant, timeZone) {
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone,
+		hour12: false,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit",
+		hour: "2-digit",
+		minute: "2-digit",
+		second: "2-digit"
+	}).formatToParts(instant);
+	const get = (type) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+	return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second")) - instant.getTime();
+}
+/**
+* Resolve a demo "Pretend it's" value to the instant it stands for, matching
+* the backend's `effectiveNow`. The day is a UTC calendar day; the pretend time
+* is local midnight of that same calendar date in the store time zone (honoring
+* DST) plus the AM or PM shift start plus 30 minutes, so "Pretend it's Feb 2
+* AM" lands just inside the AM shift. The store fields may be passed either as
+* a `PretendStoreTimes` object or as positional `timeZone`, `amShiftStart` and
+* `pmShiftStart` arguments; the zone defaults to `America/Chicago` and the
+* shift starts default to the seeded 10:00 AM / 4:00 PM. Returns null when the
+* day is invalid.
+*/
+function pretendDateToInstant(pretendDate, store, amShiftStart, pmShiftStart) {
+	const day = dateOnlyToDate(pretendDate.day);
+	if (!day) return null;
+	const timeZone = typeof store === "string" ? store : store?.timeZone ?? void 0;
+	const amStart = typeof store === "string" ? amShiftStart : store?.amShiftStart;
+	const pmStart = typeof store === "string" ? pmShiftStart : store?.pmShiftStart;
+	const zone = timeZone || DEFAULT_STORE_TIME_ZONE;
+	const shiftStartMin = pretendDate.shift === DemoShift.pm ? pmStart ?? DEFAULT_PM_SHIFT_START : amStart ?? DEFAULT_AM_SHIFT_START;
+	const utcMidnight = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
+	const localMidnight = utcMidnight - storeOffsetMs$1(new Date(utcMidnight), zone);
+	const shiftMs = Number(shiftStartMin + 30n) * 6e4;
+	const instant = new Date(localMidnight + shiftMs);
+	return Number.isNaN(instant.getTime()) ? null : instant;
+}
+/**
+* Format a backend timestamp for display in the store's time zone; falls back
+* to an em dash. Pass `timeZone` (an IANA name such as `America/Chicago`) so a
+* schedule time reads the same on every device.
+*/
+function formatTimestamp(timestamp, timeZone) {
+	const date = timestampToDate(timestamp);
+	if (!date) return "—";
+	return date.toLocaleString(void 0, {
+		dateStyle: "medium",
+		timeStyle: "short",
+		timeZone
+	});
+}
+/**
+* Format a backend date-only value for display in UTC; falls back to an em
+* dash. A date-only value is a calendar day, so it must not shift with the
+* device time zone.
+*/
+function formatDateOnly(dateOnly) {
+	const date = dateOnlyToDate(dateOnly);
+	if (!date) return "—";
+	return date.toLocaleDateString(void 0, {
+		dateStyle: "medium",
+		timeZone: "UTC"
+	});
+}
+/**
+* Format a backend date-only value as a long date in UTC (e.g. "February 8,
+* 2027"); falls back to an em dash. Used where a calendar day is shown in full,
+* such as the opening-day countdown, and must not shift with the device zone.
+*/
+function formatDateOnlyLong(dateOnly) {
+	const date = dateOnlyToDate(dateOnly);
+	if (!date) return "—";
+	return date.toLocaleDateString(void 0, {
+		dateStyle: "long",
+		timeZone: "UTC"
+	});
+}
+/**
+* Format a timestamp that represents a calendar day (e.g. a hire date) as a
+* date-only value in UTC, so it reads the same on every device. Delegates to
+* `formatDateOnly` after reducing the instant to its UTC calendar day.
+*/
+function formatTimestampDateOnly(timestamp) {
+	const date = timestampToDate(timestamp);
+	if (!date) return "—";
+	return formatDateOnly(dateToDateOnly(date));
+}
+/** Convert a JS Date to a Motoko `Timestamp` (nanoseconds since epoch). */
+function dateToTimestamp(date) {
+	return BigInt(date.getTime()) * 1000000n;
+}
+/** Convert a JS Date to a Motoko `DateOnly` (nanoseconds at UTC midnight). */
+function dateToDateOnly(date) {
+	const utcMidnight = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
+	return BigInt(utcMidnight) * 1000000n;
+}
+/**
+* Format a `DateOnly` as the `YYYY-MM-DD` value an `<input type="date">`
+* expects. Uses the UTC calendar day so the field never shifts with the device
+* time zone. Returns an empty string when the value is invalid.
+*/
+function dateOnlyToInputValue(dateOnly) {
+	const date = dateOnlyToDate(dateOnly);
+	if (!date) return "";
+	return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
+}
+/**
+* Parse the `YYYY-MM-DD` value of an `<input type="date">` into a Motoko
+* `DateOnly` (nanoseconds at UTC midnight). Returns null when the value is
+* empty or not a valid calendar day.
+*/
+function inputValueToDateOnly(value) {
+	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+	if (!match) return null;
+	const year = Number(match[1]);
+	const month = Number(match[2]);
+	const day = Number(match[3]);
+	const utcMidnight = Date.UTC(year, month - 1, day);
+	const date = new Date(utcMidnight);
+	if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
+	return BigInt(utcMidnight) * 1000000n;
+}
+/**
+* Format a date-only value as a short month and day (e.g. "Mar 14") in UTC, so
+* a birthday reads the same calendar day on every device.
+*/
+function formatDateOnlyMonthDay(dateOnly) {
+	const date = dateOnlyToDate(dateOnly);
+	if (!date) return null;
+	return date.toLocaleDateString(void 0, {
+		month: "short",
+		day: "numeric",
+		timeZone: "UTC"
+	});
+}
+/**
+* Format a timestamp as a medium date in the store's time zone (e.g. for the
+* opening timeline). Falls back to an em dash when invalid.
+*/
+function formatTimestampMediumDate(timestamp, timeZone) {
+	const date = timestampToDate(timestamp);
+	if (!date) return "—";
+	return date.toLocaleDateString(void 0, {
+		dateStyle: "medium",
+		timeZone
+	});
+}
+/**
+* The copy key for a roadie's derived hiring stage. The stage is computed by the
+* backend and is null for an archived roadie, which reads "Former" instead of a
+* stage tag. The key resolves through the shared dictionary so the label is
+* shown in English and Spanish.
+*/
+function roadieStageLabelKey(stage) {
+	switch (stage) {
+		case RoadieStage.hired: return "roster.stage.hired";
+		case RoadieStage.paperworkDone: return "roster.stage.paperworkDone";
+		case RoadieStage.oriented: return "roster.stage.oriented";
+		case RoadieStage.inTraining: return "roster.stage.inTraining";
+		case RoadieStage.certified: return "roster.stage.certified";
+		default: return "roster.stage.former";
+	}
+}
+function roadieStageTag(stage, paperworkStep) {
+	if (stage === RoadieStage.hired) {
+		const label = paperworkStep?.trim();
+		if (label) return {
+			label,
+			done: true
+		};
+	}
+	return {
+		key: roadieStageLabelKey(stage),
+		done: false
+	};
+}
+/**
+* The visible text of a stage tag: the completed step's label as returned by
+* the backend, or the translated stage label. The check mark is rendered by the
+* caller from `tag.done`.
+*/
+function roadieStageTagText(tag, t) {
+	return tag.label ?? t(tag.key);
+}
+/** Human label for a role enum value. */
+function roleLabel(role) {
+	return {
+		admin: "Admin",
+		managingPartner: "Managing Partner",
+		kitchenManager: "Kitchen Manager",
+		serviceManager: "Service Manager",
+		storeManager: "Store Manager",
+		trainingManager: "Training Manager",
+		leadership: "Leadership",
+		visitingManager: "Visiting Manager",
+		trainer: "Trainer",
+		kiosk: "Kiosk",
+		integration: "Integration"
+	}[role] ?? role;
+}
+/** Shorten a principal for display. */
+function shortPrincipal(principal) {
+	const text = principal.toText();
+	return text.length > 12 ? `${text.slice(0, 5)}…${text.slice(-4)}` : text;
+}
+/**
+* Render a staff member's display name and title from their staff profile.
+* Prefers the preferred name over the full name, and appends the title when
+* present. Falls back to `fallback` (the localized "Unnamed user" copy) when no
+* profile exists or it carries no name, so a user approved before profiles
+* existed still renders a readable label.
+*/
+function staffDisplayName(profile, fallback = "Unnamed user") {
+	if (!profile) return fallback;
+	const name = profile.preferredName?.trim() || profile.fullName?.trim();
+	if (!name) return fallback;
+	const title = profile.title?.trim();
+	return title ? `${name} · ${title}` : name;
 }
 //#endregion
 //#region src/hooks/useQueries.ts
@@ -52039,6 +52885,40 @@ function useDecideOpeningQuestionSuggestion() {
 		}
 	});
 }
+/**
+* Record the caller's own Support / Don't support review of a suggestion
+* (assigned managers only). The backend refuses a missing choice or comment.
+*/
+function useReviewOpeningQuestionSuggestion() {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (args) => {
+			if (!actor) throw new Error("Backend is not ready");
+			return actor.reviewOpeningQuestionSuggestion(args.id, args.suggestionId, args.choice, args.comment);
+		},
+		onSuccess: () => {
+			invalidateOpeningQuestions(queryClient);
+		}
+	});
+}
+/**
+* Close a suggestion as incorporated after the answer was edited (assigned
+* managers only). The answer text is not changed here.
+*/
+function useMarkOpeningQuestionSuggestionWorkedIn() {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (args) => {
+			if (!actor) throw new Error("Backend is not ready");
+			return actor.markOpeningQuestionSuggestionWorkedIn(args.id, args.suggestionId);
+		},
+		onSuccess: () => {
+			invalidateOpeningQuestions(queryClient);
+		}
+	});
+}
 /** Import a JSON question file with preview and validation (Admin only). */
 function useImportOpeningQuestions() {
 	const { actor } = useActor(createActor);
@@ -52551,6 +53431,92 @@ function useMarkEventAttendance() {
 		}
 	});
 }
+/**
+* Who is online right now: signed-in users whose last heartbeat is within the
+* backend's 3-minute window. Managing-Partner only; the backend refuses every
+* other role, so the read is gated by `enabled`.
+*/
+function useActivityOnlineNow(enabled = true) {
+	const { actor, isFetching } = useActor(createActor);
+	return useQuery({
+		queryKey: ["activityOnlineNow"],
+		queryFn: async () => {
+			if (!actor) return [];
+			return actor.listActivityOnlineNow();
+		},
+		enabled: enabled && !!actor && !isFetching,
+		refetchInterval: 3e4
+	});
+}
+/**
+* A page of activity sessions, newest first, filtered by person, role and date
+* range. The filter and offset are part of the query key so each page and
+* filter combination caches separately. `person` is a name search string; the
+* backend `SessionFilter` only narrows by principal, so the typed name is
+* resolved to a principal from the sessions already loaded (the unfiltered
+* first page) before the backend call. The date fields are `YYYY-MM-DD` input
+* values converted to `DateOnly`.
+*/
+function useActivitySessions(filter, offset, limit = 20, enabled = true) {
+	const { actor, isFetching } = useActor(createActor);
+	const personQuery = filter.person.trim().toLowerCase();
+	const backendFilter = {
+		role: filter.role ? filter.role : void 0,
+		fromDay: filter.fromDay ? inputValueToDateOnly(filter.fromDay) ?? void 0 : void 0,
+		toDay: filter.toDay ? inputValueToDateOnly(filter.toDay) ?? void 0 : void 0
+	};
+	return useQuery({
+		queryKey: [
+			"activitySessions",
+			filter.person,
+			filter.role,
+			filter.fromDay,
+			filter.toDay,
+			String(offset),
+			String(limit)
+		],
+		queryFn: async () => {
+			if (!actor) return {
+				total: 0n,
+				sessions: []
+			};
+			const resolvedFilter = { ...backendFilter };
+			if (personQuery) {
+				const match = (await actor.listActivitySessions({}, 0n, 10000n)).sessions.find((session) => session.displayName.toLowerCase().includes(personQuery));
+				if (!match) return {
+					total: 0n,
+					sessions: []
+				};
+				resolvedFilter.principal = match.principal;
+			}
+			return actor.listActivitySessions(resolvedFilter, BigInt(offset), BigInt(limit));
+		},
+		enabled: enabled && !!actor && !isFetching
+	});
+}
+/** The page visits of one session, loaded when its row is opened. */
+function useActivitySessionPageVisits(sessionId, enabled = true) {
+	const { actor, isFetching } = useActor(createActor);
+	return useQuery({
+		queryKey: ["activitySessionPageVisits", sessionId?.toString() ?? ""],
+		queryFn: async () => {
+			if (!actor || sessionId === null) return [];
+			return actor.listActivitySessionPageVisits(sessionId);
+		},
+		enabled: enabled && !!actor && !isFetching && sessionId !== null
+	});
+}
+/**
+* Download the filtered sessions as CSV rows. A mutation rather than a query so
+* the download runs only on the user's tap, never on mount.
+*/
+function useExportActivitySessionsCsv() {
+	const { actor } = useActor(createActor);
+	return useMutation({ mutationFn: async (filter) => {
+		if (!actor) throw new Error("Backend is not ready");
+		return actor.exportActivitySessionsCsv(filter);
+	} });
+}
 //#endregion
 //#region src/hooks/useDemo.ts
 /** The demo roles offered by the banner's "View as" picker, in display order. */
@@ -52700,10 +53666,21 @@ var ADMIN_ROLES = [Role.admin, Role.managingPartner];
 function isAdminRole(role) {
 	return !!role && ADMIN_ROLES.includes(role);
 }
+/**
+* Roles allowed to open the Admin surface read-only: the Admin roles plus
+* Leadership, which may read every settings page but never change one. Write
+* actions inside Admin stay gated by `canAdmin`, so Leadership sees the pages
+* without the controls that save.
+*/
+var ADMIN_VIEW_ROLES = [...ADMIN_ROLES, Role.leadership];
 /** Roles allowed to archive or rehire a roadie. */
 var ARCHIVE_ROLES = [Role.storeManager, ...ADMIN_ROLES];
 /** Roles allowed to see the approvals queue. */
-var APPROVAL_ROLES = [...ADMIN_ROLES, Role.storeManager];
+var APPROVAL_ROLES = [
+	...ADMIN_ROLES,
+	Role.storeManager,
+	Role.leadership
+];
 /** Roles allowed to see the kiosk sign-up surface. */
 var KIOSK_ROLES = [
 	Role.kiosk,
@@ -52723,39 +53700,48 @@ var EXPORT_ROLES = [
 	Role.integration
 ];
 /** Roles allowed to download the Full export with contact details. */
-var FULL_EXPORT_ROLES = [...ADMIN_ROLES, Role.storeManager];
+var FULL_EXPORT_ROLES = [
+	...ADMIN_ROLES,
+	Role.storeManager,
+	Role.leadership
+];
 /** Roles allowed to edit a roadie's details or change their position. */
 var EDIT_ROADIE_ROLES = [...ADMIN_ROLES, Role.storeManager];
 /** Roles allowed to see the Gift Bags surface. */
 var GIFT_BAGS_ROLES = [
 	...ADMIN_ROLES,
 	Role.storeManager,
-	Role.trainingManager
+	Role.trainingManager,
+	Role.leadership
 ];
 /**
 * Roles allowed to view the Uniforms surface: Admin, Managing Partner, Store
-* Manager and Training Manager. Training Manager may view the order but not
-* edit the settings, which is what UNIFORM_EDITOR_ROLES gates.
+* Manager, Training Manager and Leadership. Training Manager and Leadership may
+* view the order but not edit the settings, which is what UNIFORM_EDITOR_ROLES
+* gates.
 */
 var UNIFORM_VIEWER_ROLES = [
 	...ADMIN_ROLES,
 	Role.storeManager,
-	Role.trainingManager
+	Role.trainingManager,
+	Role.leadership
 ];
 /** Roles allowed to edit the uniform settings (size curve and buffer). */
 var UNIFORM_EDITOR_ROLES = [...ADMIN_ROLES, Role.storeManager];
 /**
 * Roles allowed to see the Opening Questions surface: Admin, Managing Partner,
-* Store Manager and Training Manager. Trainer, Leadership, Kiosk and
+* Store Manager, Training Manager and Leadership. Trainer, Kiosk and
 * Integration are refused. A Kitchen Manager or Service Manager may also read
-* the section because their role carries the area they own.
+* the section because their role carries the area they own. Leadership reads
+* the section read-only; every write stays gated by its own predicate.
 */
 var OPENING_QUESTIONS_ROLES = [
 	...ADMIN_ROLES,
 	Role.storeManager,
 	Role.trainingManager,
 	Role.kitchenManager,
-	Role.serviceManager
+	Role.serviceManager,
+	Role.leadership
 ];
 /**
 * Roles that own Opening Questions: the Kitchen Manager owns Kitchen and Both
@@ -52840,7 +53826,8 @@ var ORIENTATION_ROLES = [
 	...ADMIN_ROLES,
 	Role.storeManager,
 	Role.trainingManager,
-	Role.visitingManager
+	Role.visitingManager,
+	Role.leadership
 ];
 /**
 * Roles allowed to view the Groups shift boards: every read role except Kiosk
@@ -52875,7 +53862,8 @@ var ABSENT_ALERT_ROLES = [
 	...ADMIN_ROLES,
 	Role.storeManager,
 	Role.trainingManager,
-	Role.visitingManager
+	Role.visitingManager,
+	Role.leadership
 ];
 /**
 * Roles allowed to see a roadie's contact info (work phone, email, contact
@@ -52887,7 +53875,8 @@ var CONTACT_INFO_ROLES = [
 	...ADMIN_ROLES,
 	Role.storeManager,
 	Role.kitchenManager,
-	Role.serviceManager
+	Role.serviceManager,
+	Role.leadership
 ];
 /**
 * Roles allowed to edit a shift board or group: Admin, Managing Partner, Store
@@ -52928,6 +53917,12 @@ var SIGNUP_APPROVER_ROLES = [
 	Role.kitchenManager,
 	Role.serviceManager
 ];
+/**
+* Roles allowed to open the approvals queue read-only: the sign-up approvers
+* plus Leadership, which may read the pending sign-ups but never approve or
+* reject one. Approve and reject stay gated by `canApproveSignups`.
+*/
+var APPROVALS_VIEW_ROLES = [...SIGNUP_APPROVER_ROLES, Role.leadership];
 /**
 * Roles allowed to read a roadie's trainer notes: every read role except Kiosk
 * and Integration, matching the backend's roadie read restriction.
@@ -53053,7 +54048,7 @@ var NAV_ITEMS = [
 	{
 		labelKey: "nav.admin",
 		to: "/admin",
-		allowedRoles: ADMIN_ROLES
+		allowedRoles: ADMIN_VIEW_ROLES
 	},
 	{
 		labelKey: "nav.kiosk",
@@ -53199,6 +54194,10 @@ function canArchive(role) {
 function canAdmin(role) {
 	return isAdminRole(role);
 }
+/** Whether the given role may open the Admin surface read-only (Admin, Managing Partner, Leadership). */
+function canViewAdmin(role) {
+	return !!role && ADMIN_VIEW_ROLES.includes(role);
+}
 /** Whether the given role may open the export surface. */
 function canExport(role) {
 	return !!role && EXPORT_ROLES.includes(role);
@@ -53307,11 +54306,19 @@ var COVERAGE_ROLES = [
 	Role.storeManager,
 	Role.trainingManager,
 	Role.kitchenManager,
-	Role.serviceManager
+	Role.serviceManager,
+	Role.leadership
 ];
 /** Whether the given role may see the shift coverage view. */
 function canCoverage(role) {
 	return !!role && COVERAGE_ROLES.includes(role);
+}
+/**
+* Whether the given role may open the Activity Log. Only the Managing Partner
+* may; the backend refuses every other role, including Admin and Leadership.
+*/
+function canViewActivityLog(role) {
+	return role === Role.managingPartner;
 }
 /** Whether the given role may see the absent alerts list. */
 function canSeeAbsentAlerts(role) {
@@ -53348,6 +54355,14 @@ function canManageCheckIns(role) {
 */
 function canApproveSignups(role) {
 	return !!role && SIGNUP_APPROVER_ROLES.includes(role);
+}
+/**
+* Whether the given role may open the approvals queue read-only. The sign-up
+* approvers may, and Leadership may read the queue without approving or
+* rejecting. Approve and reject stay gated by `canApproveSignups`.
+*/
+function canViewApprovals(role) {
+	return !!role && APPROVALS_VIEW_ROLES.includes(role);
 }
 /**
 * Whether the given role may read a roadie's trainer notes. Every read role
@@ -53665,7 +54680,7 @@ var dictionaries = {
 		"roadie.field.emergencyPhone": "Emergency phone",
 		"roadie.field.shirtSize": "Shirt size",
 		"roadie.field.hatSize": "Hat size",
-		"roadie.field.hometown": "Hometown",
+		"roadie.field.hometown": "Born in (Town)",
 		"roadie.field.funFact": "Fun fact",
 		"roadie.field.hobbies": "Hobbies",
 		"roadie.field.favoriteSnack": "Favorite snack",
@@ -53715,7 +54730,7 @@ var dictionaries = {
 		"roadie.field.corporateId": "Corporate employee ID",
 		"roadie.field.availabilitySignature": "Availability signature",
 		"roadie.field.availability": "Availability",
-		"roadie.field.positionAppliedFor": "Position applied for",
+		"roadie.field.positionAppliedFor": "Position hired for",
 		"roadie.signed": "Signed",
 		"roadie.unsigned": "Not signed",
 		"roadie.managerOnly": "Visible to Admin and Store Manager only.",
@@ -54319,6 +55334,8 @@ var dictionaries = {
 		"oq.history.kind.reopened": "Reopened",
 		"oq.history.kind.suggestionAccepted": "Suggestion accepted",
 		"oq.history.kind.suggestionDeclined": "Suggestion declined",
+		"oq.history.kind.suggestionReviewed": "Suggestion reviewed",
+		"oq.history.kind.suggestionWorkedIn": "Suggestion worked in",
 		"oq.history.oldAnswer": "Before",
 		"oq.history.newAnswer": "After",
 		"oq.history.noText": "No answer",
@@ -54374,6 +55391,7 @@ var dictionaries = {
 		"oq.today.needsApproval": "{count} need your approval",
 		"oq.today.newActivity": "{count} new suggestions or replies",
 		"oq.today.decisionsDue": "{count} decisions due",
+		"oq.today.unreviewed": "{count} suggestions waiting on your review",
 		"oq.today.readyForFinal": "{count} ready for final",
 		"oq.today.open": "Open Opening Qs",
 		"oq.finishBy.banner": "Finish by {date} · {days} days left",
@@ -54396,6 +55414,34 @@ var dictionaries = {
 		"oq.discussion.retry": "Try again",
 		"oq.discussion.show": "Show discussion ({count})",
 		"oq.discussion.hide": "Hide discussion",
+		"oq.review.title": "Manager reviews",
+		"oq.review.pending": "Waiting on {name}",
+		"oq.review.pendingCount": "{count} still to review",
+		"oq.review.support": "Support",
+		"oq.review.dontSupport": "Don't support",
+		"oq.review.workedIn": "Worked in",
+		"oq.review.reviewedBy": "{name} · {choice}",
+		"oq.review.formTitle": "Your review",
+		"oq.review.formHint": "Pick Support or Don't support and add a comment before saving.",
+		"oq.review.choiceLabel": "Your choice",
+		"oq.review.commentLabel": "Comment",
+		"oq.review.commentPlaceholder": "Why do you support or not support this?",
+		"oq.review.submit": "Save review",
+		"oq.review.update": "Update review",
+		"oq.review.saving": "Saving…",
+		"oq.review.saved": "Review saved.",
+		"oq.review.missingChoice": "Choose Support or Don't support.",
+		"oq.review.missingComment": "Add a comment before saving your review.",
+		"oq.review.error": "Your review could not be saved.",
+		"oq.review.workedInButton": "Worked in",
+		"oq.review.workedInHint": "Edit the answer first, then mark this suggestion Worked in.",
+		"oq.review.workedInDone": "Worked in",
+		"oq.review.workedInToast": "Suggestion marked Worked in.",
+		"oq.review.incorporated": "Incorporated",
+		"oq.review.notAdopted": "Not adopted",
+		"oq.review.closedBy": "Closed by {name}",
+		"oq.review.blocksFinal": "Mark final is blocked: {count} assigned manager(s) still need to review an open suggestion.",
+		"oq.review.batchBlocked": "{count} question(s) were skipped because an assigned manager has not reviewed an open suggestion.",
 		"leaderTalks.title": "Leader talks",
 		"leaderTalks.subtitle": "Group the roadies for each leader talk",
 		"leaderTalks.loading": "Loading leader talks…",
@@ -54523,6 +55569,62 @@ var dictionaries = {
 		"today.events.counts": "{going} going · {cantGo} can't go · {noAnswer} no answer",
 		"dashboard.needsAttention.events": "Roadies at risk of missing orientation",
 		"dashboard.needsAttention.eventsHint": "{count} roadies to follow up",
+		"admin.section.activityLog": "Activity Log",
+		"activity.title": "Activity Log",
+		"activity.subtitle": "Who signed in, what they viewed and for how long.",
+		"activity.loading": "Loading activity…",
+		"activity.error.title": "Could not load the activity log",
+		"activity.error.body": "Please try again in a moment.",
+		"activity.download": "Download as CSV",
+		"activity.online.title": "Online now",
+		"activity.online.empty": "Nobody is online right now.",
+		"activity.online.badge": "Online",
+		"activity.filter.person": "Person",
+		"activity.filter.personPlaceholder": "Search by name",
+		"activity.filter.role": "Role",
+		"activity.filter.allRoles": "All roles",
+		"activity.filter.from": "From",
+		"activity.filter.to": "To",
+		"activity.filter.clear": "Clear filters",
+		"activity.sessions.title": "Sessions",
+		"activity.sessions.empty": "No sessions match these filters.",
+		"activity.sessions.signedIn": "Signed in",
+		"activity.sessions.signedOut": "Signed out",
+		"activity.sessions.stillOpen": "Still open",
+		"activity.sessions.pages": "{count} pages",
+		"activity.detail.empty": "No pages were recorded for this session.",
+		"activity.pagination.prev": "Previous",
+		"activity.pagination.next": "Next",
+		"activity.pagination.status": "{from}–{to} of {total}",
+		"activity.csv.person": "Person",
+		"activity.csv.role": "Role",
+		"activity.csv.signedIn": "Signed in",
+		"activity.csv.signedOut": "Signed out",
+		"activity.csv.total": "Total time",
+		"activity.csv.pages": "Pages viewed",
+		"activity.csv.pageName": "Page",
+		"activity.csv.pageRecord": "Record",
+		"activity.csv.pageStarted": "Page opened",
+		"activity.csv.pageDuration": "Time on page",
+		"activity.page.Today": "Today",
+		"activity.page.Dashboard": "Dashboard",
+		"activity.page.Roster": "Roster",
+		"activity.page.Roadie profile": "Roadie profile",
+		"activity.page.My profile": "My profile",
+		"activity.page.Approve new hires": "Approve new hires",
+		"activity.page.Admin": "Admin",
+		"activity.page.Kiosk": "Kiosk",
+		"activity.page.Export": "Export",
+		"activity.page.Gift Bags": "Gift Bags",
+		"activity.page.Leaders": "Leaders",
+		"activity.page.Leader profile": "Leader profile",
+		"activity.page.Groups": "Groups",
+		"activity.page.Orientation": "Orientation",
+		"activity.page.Opening Qs": "Opening Qs",
+		"activity.page.Uniforms": "Uniforms",
+		"activity.page.Leader talks": "Leader talks",
+		"activity.page.Events": "Events",
+		"activity.page.Event": "Event",
 		"footer.attribution": "Built with love using caffeine.ai"
 	},
 	es: {
@@ -54738,7 +55840,7 @@ var dictionaries = {
 		"roadie.field.emergencyPhone": "Teléfono de emergencia",
 		"roadie.field.shirtSize": "Talla de camiseta",
 		"roadie.field.hatSize": "Talla de gorra",
-		"roadie.field.hometown": "Ciudad natal",
+		"roadie.field.hometown": "Nacido en (ciudad)",
 		"roadie.field.funFact": "Dato curioso",
 		"roadie.field.hobbies": "Pasatiempos",
 		"roadie.field.favoriteSnack": "Snack favorito",
@@ -54788,7 +55890,7 @@ var dictionaries = {
 		"roadie.field.corporateId": "ID de empleado corporativo",
 		"roadie.field.availabilitySignature": "Firma de disponibilidad",
 		"roadie.field.availability": "Disponibilidad",
-		"roadie.field.positionAppliedFor": "Puesto solicitado",
+		"roadie.field.positionAppliedFor": "Puesto contratado",
 		"roadie.signed": "Firmado",
 		"roadie.unsigned": "Sin firmar",
 		"roadie.managerOnly": "Visible solo para Admin y Gerente de tienda.",
@@ -55392,6 +56494,8 @@ var dictionaries = {
 		"oq.history.kind.reopened": "Reabierta",
 		"oq.history.kind.suggestionAccepted": "Sugerencia aceptada",
 		"oq.history.kind.suggestionDeclined": "Sugerencia rechazada",
+		"oq.history.kind.suggestionReviewed": "Sugerencia revisada",
+		"oq.history.kind.suggestionWorkedIn": "Sugerencia aplicada",
 		"oq.history.oldAnswer": "Antes",
 		"oq.history.newAnswer": "Después",
 		"oq.history.noText": "Sin respuesta",
@@ -55447,6 +56551,7 @@ var dictionaries = {
 		"oq.today.needsApproval": "{count} necesitan tu aprobación",
 		"oq.today.newActivity": "{count} sugerencias o respuestas nuevas",
 		"oq.today.decisionsDue": "{count} decisiones pendientes",
+		"oq.today.unreviewed": "{count} sugerencias esperando tu revisión",
 		"oq.today.readyForFinal": "{count} listas para final",
 		"oq.today.open": "Abrir Preguntas de apertura",
 		"oq.finishBy.banner": "Terminar antes del {date} · quedan {days} días",
@@ -55469,6 +56574,34 @@ var dictionaries = {
 		"oq.discussion.retry": "Reintentar",
 		"oq.discussion.show": "Ver conversación ({count})",
 		"oq.discussion.hide": "Ocultar conversación",
+		"oq.review.title": "Revisiones de gerentes",
+		"oq.review.pending": "Pendiente de {name}",
+		"oq.review.pendingCount": "{count} por revisar",
+		"oq.review.support": "A favor",
+		"oq.review.dontSupport": "En contra",
+		"oq.review.workedIn": "Aplicada",
+		"oq.review.reviewedBy": "{name} · {choice}",
+		"oq.review.formTitle": "Tu revisión",
+		"oq.review.formHint": "Elige A favor o En contra y agrega un comentario antes de guardar.",
+		"oq.review.choiceLabel": "Tu elección",
+		"oq.review.commentLabel": "Comentario",
+		"oq.review.commentPlaceholder": "¿Por qué estás a favor o en contra?",
+		"oq.review.submit": "Guardar revisión",
+		"oq.review.update": "Actualizar revisión",
+		"oq.review.saving": "Guardando…",
+		"oq.review.saved": "Revisión guardada.",
+		"oq.review.missingChoice": "Elige A favor o En contra.",
+		"oq.review.missingComment": "Agrega un comentario antes de guardar.",
+		"oq.review.error": "No se pudo guardar tu revisión.",
+		"oq.review.workedInButton": "Aplicada",
+		"oq.review.workedInHint": "Edita la respuesta primero y luego marca esta sugerencia como Aplicada.",
+		"oq.review.workedInDone": "Aplicada",
+		"oq.review.workedInToast": "Sugerencia marcada como aplicada.",
+		"oq.review.incorporated": "Incorporada",
+		"oq.review.notAdopted": "No adoptada",
+		"oq.review.closedBy": "Cerrada por {name}",
+		"oq.review.blocksFinal": "No se puede marcar como final: {count} gerente(s) asignado(s) aún deben revisar una sugerencia abierta.",
+		"oq.review.batchBlocked": "{count} pregunta(s) se omitieron porque un gerente asignado no ha revisado una sugerencia abierta.",
 		"leaderTalks.title": "Charlas de líderes",
 		"leaderTalks.subtitle": "Agrupa a los roadies para cada charla de líderes",
 		"leaderTalks.loading": "Cargando charlas de líderes…",
@@ -55596,6 +56729,62 @@ var dictionaries = {
 		"today.events.counts": "{going} van · {cantGo} no pueden · {noAnswer} sin respuesta",
 		"dashboard.needsAttention.events": "Roadies en riesgo de faltar a la orientación",
 		"dashboard.needsAttention.eventsHint": "{count} roadies para dar seguimiento",
+		"admin.section.activityLog": "Registro de actividad",
+		"activity.title": "Registro de actividad",
+		"activity.subtitle": "Quién inició sesión, qué vio y durante cuánto tiempo.",
+		"activity.loading": "Cargando actividad…",
+		"activity.error.title": "No se pudo cargar el registro de actividad",
+		"activity.error.body": "Inténtalo de nuevo en un momento.",
+		"activity.download": "Descargar como CSV",
+		"activity.online.title": "En línea ahora",
+		"activity.online.empty": "Nadie está en línea en este momento.",
+		"activity.online.badge": "En línea",
+		"activity.filter.person": "Persona",
+		"activity.filter.personPlaceholder": "Buscar por nombre",
+		"activity.filter.role": "Rol",
+		"activity.filter.allRoles": "Todos los roles",
+		"activity.filter.from": "Desde",
+		"activity.filter.to": "Hasta",
+		"activity.filter.clear": "Borrar filtros",
+		"activity.sessions.title": "Sesiones",
+		"activity.sessions.empty": "Ninguna sesión coincide con estos filtros.",
+		"activity.sessions.signedIn": "Inició sesión",
+		"activity.sessions.signedOut": "Cerró sesión",
+		"activity.sessions.stillOpen": "Aún abierta",
+		"activity.sessions.pages": "{count} páginas",
+		"activity.detail.empty": "No se registraron páginas en esta sesión.",
+		"activity.pagination.prev": "Anterior",
+		"activity.pagination.next": "Siguiente",
+		"activity.pagination.status": "{from}–{to} de {total}",
+		"activity.csv.person": "Persona",
+		"activity.csv.role": "Rol",
+		"activity.csv.signedIn": "Inició sesión",
+		"activity.csv.signedOut": "Cerró sesión",
+		"activity.csv.total": "Tiempo total",
+		"activity.csv.pages": "Páginas vistas",
+		"activity.csv.pageName": "Página",
+		"activity.csv.pageRecord": "Registro",
+		"activity.csv.pageStarted": "Página abierta",
+		"activity.csv.pageDuration": "Tiempo en la página",
+		"activity.page.Today": "Hoy",
+		"activity.page.Dashboard": "Panel",
+		"activity.page.Roster": "Plantilla",
+		"activity.page.Roadie profile": "Perfil del roadie",
+		"activity.page.My profile": "Mi perfil",
+		"activity.page.Approve new hires": "Aprobar nuevas contrataciones",
+		"activity.page.Admin": "Administración",
+		"activity.page.Kiosk": "Kiosco",
+		"activity.page.Export": "Exportar",
+		"activity.page.Gift Bags": "Bolsas de regalo",
+		"activity.page.Leaders": "Líderes",
+		"activity.page.Leader profile": "Perfil del líder",
+		"activity.page.Groups": "Grupos",
+		"activity.page.Orientation": "Orientación",
+		"activity.page.Opening Qs": "Preguntas de apertura",
+		"activity.page.Uniforms": "Uniformes",
+		"activity.page.Leader talks": "Charlas de líderes",
+		"activity.page.Events": "Eventos",
+		"activity.page.Event": "Evento",
 		"footer.attribution": "Hecho con cariño usando caffeine.ai"
 	}
 };
@@ -55616,340 +56805,6 @@ function useI18n() {
 		setLocale: () => {},
 		t: (key, vars) => translate("en", key, vars)
 	};
-}
-//#endregion
-//#region src/lib/format.ts
-/**
-* A stored photo/signature reference is the raw uploaded bytes. Render it as a
-* data URL so an `<img>` can display it without a round trip to storage.
-* Returns null for an empty or missing reference.
-*/
-function refToDataUrl(ref, contentType = "image/png") {
-	if (!ref || ref.length === 0) return null;
-	let binary = "";
-	for (let i = 0; i < ref.length; i += 1) binary += String.fromCharCode(ref[i]);
-	return `data:${contentType};base64,${btoa(binary)}`;
-}
-/** Read a browser `File` into the raw bytes the backend stores as a ref. */
-async function fileToRef(file) {
-	return new Uint8Array(await file.arrayBuffer());
-}
-/** JPEG quality used when re-encoding an upload. */
-var UPLOAD_JPEG_QUALITY = .8;
-/**
-* How long to wait for an image to decode before falling back to the original
-* file. A real browser decodes a small image in a few milliseconds, so this is
-* only a safety net for an undecodable file; keeping it short means a submit
-* never stalls on an image the browser cannot read.
-*/
-var IMAGE_LOAD_TIMEOUT_MS = 500;
-/** Load a `File` into an `HTMLImageElement` for canvas re-encoding. */
-function loadImage(file) {
-	return new Promise((resolve, reject) => {
-		const url = URL.createObjectURL(file);
-		const image = new Image();
-		const timer = setTimeout(() => {
-			URL.revokeObjectURL(url);
-			reject(/* @__PURE__ */ new Error("Timed out reading the image"));
-		}, IMAGE_LOAD_TIMEOUT_MS);
-		image.onload = () => {
-			clearTimeout(timer);
-			URL.revokeObjectURL(url);
-			resolve(image);
-		};
-		image.onerror = () => {
-			clearTimeout(timer);
-			URL.revokeObjectURL(url);
-			reject(/* @__PURE__ */ new Error("Could not read the image"));
-		};
-		image.src = url;
-	});
-}
-/** Draw an image onto a canvas at a scaled size and read it back as a blob. */
-function encodeCanvas(image, width, height, quality) {
-	const canvas = document.createElement("canvas");
-	canvas.width = width;
-	canvas.height = height;
-	const ctx = canvas.getContext("2d");
-	if (!ctx) return Promise.resolve(null);
-	ctx.drawImage(image, 0, 0, width, height);
-	return new Promise((resolve) => {
-		canvas.toBlob((blob) => resolve(blob), "image/jpeg", quality);
-	});
-}
-/**
-* Downscale a photo or signature to at most `MAX_UPLOAD_EDGE` on its longest
-* edge, re-encode it as JPEG at `UPLOAD_JPEG_QUALITY`, and step the quality
-* down until the result fits `MAX_UPLOAD_BYTES`. Falls back to the original
-* file when the browser cannot decode or re-encode it.
-*/
-async function resizeImageFile(file) {
-	let image;
-	try {
-		image = await loadImage(file);
-	} catch {
-		return file;
-	}
-	const longest = Math.max(image.naturalWidth, image.naturalHeight);
-	const scale = longest > 800 ? 800 / longest : 1;
-	const width = Math.max(1, Math.round(image.naturalWidth * scale));
-	const height = Math.max(1, Math.round(image.naturalHeight * scale));
-	let quality = UPLOAD_JPEG_QUALITY;
-	let blob = await encodeCanvas(image, width, height, quality);
-	while (blob && blob.size > 307200 && quality > .4) {
-		quality = Math.round((quality - .1) * 10) / 10;
-		blob = await encodeCanvas(image, width, height, quality);
-	}
-	if (!blob) return file;
-	const name = file.name.replace(/\.[^.]+$/, "") || "upload";
-	return new File([blob], `${name}.jpg`, { type: "image/jpeg" });
-}
-/** Motoko `Time.now()` nanoseconds -> JS Date. Returns null when invalid. */
-function timestampToDate(timestamp) {
-	const date = new Date(Number(timestamp / 1000000n));
-	return Number.isNaN(date.getTime()) ? null : date;
-}
-/**
-* Motoko `DateOnly` (nanoseconds at UTC midnight) -> JS Date. The returned Date
-* is the UTC instant of that calendar day, so its `getUTC*` accessors are the
-* intended calendar values regardless of the device time zone.
-*/
-function dateOnlyToDate(dateOnly) {
-	const date = new Date(Number(dateOnly / 1000000n));
-	return Number.isNaN(date.getTime()) ? null : date;
-}
-/** The default store zone, matching the backend's `defaultTimeZone`. */
-var DEFAULT_STORE_TIME_ZONE = "America/Chicago";
-/** Seeded AM shift start (10:00) in minutes since local midnight. */
-var DEFAULT_AM_SHIFT_START = 600n;
-/** Seeded PM shift start (16:00) in minutes since local midnight. */
-var DEFAULT_PM_SHIFT_START = 960n;
-/**
-* The store zone's UTC offset in milliseconds at `instant`, resolved through
-* `Intl` so a DST transition is honored. Mirrors the backend's
-* `Age.utcOffsetSeconds` for America/Chicago (CDT -5h in summer, CST -6h in
-* winter).
-*/
-function storeOffsetMs$1(instant, timeZone) {
-	const parts = new Intl.DateTimeFormat("en-US", {
-		timeZone,
-		hour12: false,
-		year: "numeric",
-		month: "2-digit",
-		day: "2-digit",
-		hour: "2-digit",
-		minute: "2-digit",
-		second: "2-digit"
-	}).formatToParts(instant);
-	const get = (type) => Number(parts.find((part) => part.type === type)?.value ?? "0");
-	return Date.UTC(get("year"), get("month") - 1, get("day"), get("hour") % 24, get("minute"), get("second")) - instant.getTime();
-}
-/**
-* Resolve a demo "Pretend it's" value to the instant it stands for, matching
-* the backend's `effectiveNow`. The day is a UTC calendar day; the pretend time
-* is local midnight of that same calendar date in the store time zone (honoring
-* DST) plus the AM or PM shift start plus 30 minutes, so "Pretend it's Feb 2
-* AM" lands just inside the AM shift. The store fields may be passed either as
-* a `PretendStoreTimes` object or as positional `timeZone`, `amShiftStart` and
-* `pmShiftStart` arguments; the zone defaults to `America/Chicago` and the
-* shift starts default to the seeded 10:00 AM / 4:00 PM. Returns null when the
-* day is invalid.
-*/
-function pretendDateToInstant(pretendDate, store, amShiftStart, pmShiftStart) {
-	const day = dateOnlyToDate(pretendDate.day);
-	if (!day) return null;
-	const timeZone = typeof store === "string" ? store : store?.timeZone ?? void 0;
-	const amStart = typeof store === "string" ? amShiftStart : store?.amShiftStart;
-	const pmStart = typeof store === "string" ? pmShiftStart : store?.pmShiftStart;
-	const zone = timeZone || DEFAULT_STORE_TIME_ZONE;
-	const shiftStartMin = pretendDate.shift === DemoShift.pm ? pmStart ?? DEFAULT_PM_SHIFT_START : amStart ?? DEFAULT_AM_SHIFT_START;
-	const utcMidnight = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
-	const localMidnight = utcMidnight - storeOffsetMs$1(new Date(utcMidnight), zone);
-	const shiftMs = Number(shiftStartMin + 30n) * 6e4;
-	const instant = new Date(localMidnight + shiftMs);
-	return Number.isNaN(instant.getTime()) ? null : instant;
-}
-/**
-* Format a backend timestamp for display in the store's time zone; falls back
-* to an em dash. Pass `timeZone` (an IANA name such as `America/Chicago`) so a
-* schedule time reads the same on every device.
-*/
-function formatTimestamp(timestamp, timeZone) {
-	const date = timestampToDate(timestamp);
-	if (!date) return "—";
-	return date.toLocaleString(void 0, {
-		dateStyle: "medium",
-		timeStyle: "short",
-		timeZone
-	});
-}
-/**
-* Format a backend date-only value for display in UTC; falls back to an em
-* dash. A date-only value is a calendar day, so it must not shift with the
-* device time zone.
-*/
-function formatDateOnly(dateOnly) {
-	const date = dateOnlyToDate(dateOnly);
-	if (!date) return "—";
-	return date.toLocaleDateString(void 0, {
-		dateStyle: "medium",
-		timeZone: "UTC"
-	});
-}
-/**
-* Format a backend date-only value as a long date in UTC (e.g. "February 8,
-* 2027"); falls back to an em dash. Used where a calendar day is shown in full,
-* such as the opening-day countdown, and must not shift with the device zone.
-*/
-function formatDateOnlyLong(dateOnly) {
-	const date = dateOnlyToDate(dateOnly);
-	if (!date) return "—";
-	return date.toLocaleDateString(void 0, {
-		dateStyle: "long",
-		timeZone: "UTC"
-	});
-}
-/**
-* Format a timestamp that represents a calendar day (e.g. a hire date) as a
-* date-only value in UTC, so it reads the same on every device. Delegates to
-* `formatDateOnly` after reducing the instant to its UTC calendar day.
-*/
-function formatTimestampDateOnly(timestamp) {
-	const date = timestampToDate(timestamp);
-	if (!date) return "—";
-	return formatDateOnly(dateToDateOnly(date));
-}
-/** Convert a JS Date to a Motoko `Timestamp` (nanoseconds since epoch). */
-function dateToTimestamp(date) {
-	return BigInt(date.getTime()) * 1000000n;
-}
-/** Convert a JS Date to a Motoko `DateOnly` (nanoseconds at UTC midnight). */
-function dateToDateOnly(date) {
-	const utcMidnight = Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate());
-	return BigInt(utcMidnight) * 1000000n;
-}
-/**
-* Format a `DateOnly` as the `YYYY-MM-DD` value an `<input type="date">`
-* expects. Uses the UTC calendar day so the field never shifts with the device
-* time zone. Returns an empty string when the value is invalid.
-*/
-function dateOnlyToInputValue(dateOnly) {
-	const date = dateOnlyToDate(dateOnly);
-	if (!date) return "";
-	return `${date.getUTCFullYear()}-${String(date.getUTCMonth() + 1).padStart(2, "0")}-${String(date.getUTCDate()).padStart(2, "0")}`;
-}
-/**
-* Parse the `YYYY-MM-DD` value of an `<input type="date">` into a Motoko
-* `DateOnly` (nanoseconds at UTC midnight). Returns null when the value is
-* empty or not a valid calendar day.
-*/
-function inputValueToDateOnly(value) {
-	const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
-	if (!match) return null;
-	const year = Number(match[1]);
-	const month = Number(match[2]);
-	const day = Number(match[3]);
-	const utcMidnight = Date.UTC(year, month - 1, day);
-	const date = new Date(utcMidnight);
-	if (date.getUTCFullYear() !== year || date.getUTCMonth() !== month - 1 || date.getUTCDate() !== day) return null;
-	return BigInt(utcMidnight) * 1000000n;
-}
-/**
-* Format a date-only value as a short month and day (e.g. "Mar 14") in UTC, so
-* a birthday reads the same calendar day on every device.
-*/
-function formatDateOnlyMonthDay(dateOnly) {
-	const date = dateOnlyToDate(dateOnly);
-	if (!date) return null;
-	return date.toLocaleDateString(void 0, {
-		month: "short",
-		day: "numeric",
-		timeZone: "UTC"
-	});
-}
-/**
-* Format a timestamp as a medium date in the store's time zone (e.g. for the
-* opening timeline). Falls back to an em dash when invalid.
-*/
-function formatTimestampMediumDate(timestamp, timeZone) {
-	const date = timestampToDate(timestamp);
-	if (!date) return "—";
-	return date.toLocaleDateString(void 0, {
-		dateStyle: "medium",
-		timeZone
-	});
-}
-/**
-* The copy key for a roadie's derived hiring stage. The stage is computed by the
-* backend and is null for an archived roadie, which reads "Former" instead of a
-* stage tag. The key resolves through the shared dictionary so the label is
-* shown in English and Spanish.
-*/
-function roadieStageLabelKey(stage) {
-	switch (stage) {
-		case RoadieStage.hired: return "roster.stage.hired";
-		case RoadieStage.paperworkDone: return "roster.stage.paperworkDone";
-		case RoadieStage.oriented: return "roster.stage.oriented";
-		case RoadieStage.inTraining: return "roster.stage.inTraining";
-		case RoadieStage.certified: return "roster.stage.certified";
-		default: return "roster.stage.former";
-	}
-}
-function roadieStageTag(stage, paperworkStep) {
-	if (stage === RoadieStage.hired) {
-		const label = paperworkStep?.trim();
-		if (label) return {
-			label,
-			done: true
-		};
-	}
-	return {
-		key: roadieStageLabelKey(stage),
-		done: false
-	};
-}
-/**
-* The visible text of a stage tag: the completed step's label as returned by
-* the backend, or the translated stage label. The check mark is rendered by the
-* caller from `tag.done`.
-*/
-function roadieStageTagText(tag, t) {
-	return tag.label ?? t(tag.key);
-}
-/** Human label for a role enum value. */
-function roleLabel(role) {
-	return {
-		admin: "Admin",
-		managingPartner: "Managing Partner",
-		kitchenManager: "Kitchen Manager",
-		serviceManager: "Service Manager",
-		storeManager: "Store Manager",
-		trainingManager: "Training Manager",
-		leadership: "Leadership",
-		visitingManager: "Visiting Manager",
-		trainer: "Trainer",
-		kiosk: "Kiosk",
-		integration: "Integration"
-	}[role] ?? role;
-}
-/** Shorten a principal for display. */
-function shortPrincipal(principal) {
-	const text = principal.toText();
-	return text.length > 12 ? `${text.slice(0, 5)}…${text.slice(-4)}` : text;
-}
-/**
-* Render a staff member's display name and title from their staff profile.
-* Prefers the preferred name over the full name, and appends the title when
-* present. Falls back to `fallback` (the localized "Unnamed user" copy) when no
-* profile exists or it carries no name, so a user approved before profiles
-* existed still renders a readable label.
-*/
-function staffDisplayName(profile, fallback = "Unnamed user") {
-	if (!profile) return fallback;
-	const name = profile.preferredName?.trim() || profile.fullName?.trim();
-	if (!name) return fallback;
-	const title = profile.title?.trim();
-	return title ? `${name} · ${title}` : name;
 }
 //#endregion
 //#region src/components/DemoBanner.tsx
@@ -56441,7 +57296,9 @@ function DemoSettingsNote() {
 /**
 * Sign out of Internet Identity: cancel every in-flight query, clear the React
 * Query cache, then clear the identity. Cancelling before clearing stops a
-* late response from repopulating the cache for the next principal.
+* late response from repopulating the cache for the next principal. The
+* activity session is ended by the tracker's pagehide handler, which fires as
+* the identity is cleared.
 */
 function useSignOut() {
 	const { clear } = useInternetIdentity();
@@ -61987,6 +62844,199 @@ function RouterProvider({ router, ...rest }) {
 	});
 }
 //#endregion
+//#region src/hooks/useActivityTracking.ts
+/** How often a heartbeat is sent while the tab is visible. */
+var HEARTBEAT_MS = 6e4;
+/**
+* Map a router pathname onto the human-readable page name and the record viewed
+* (for example which roadie's profile, which leader, which event). The names are
+* stable English identifiers stored in the log; the Activity Log renders them
+* through the copy dictionary so they read naturally in either language.
+*/
+function describeRoute(pathname) {
+	const [root, id] = pathname.split("/").filter(Boolean);
+	switch (root) {
+		case void 0: return {
+			pageName: "Today",
+			recordLabel: null
+		};
+		case "today": return {
+			pageName: "Today",
+			recordLabel: null
+		};
+		case "dashboard": return {
+			pageName: "Dashboard",
+			recordLabel: null
+		};
+		case "roster": return id ? {
+			pageName: "Roadie profile",
+			recordLabel: id
+		} : {
+			pageName: "Roster",
+			recordLabel: null
+		};
+		case "my-profile": return {
+			pageName: "My profile",
+			recordLabel: null
+		};
+		case "approvals": return {
+			pageName: "Approve new hires",
+			recordLabel: null
+		};
+		case "admin": return {
+			pageName: "Admin",
+			recordLabel: null
+		};
+		case "kiosk": return {
+			pageName: "Kiosk",
+			recordLabel: null
+		};
+		case "export": return {
+			pageName: "Export",
+			recordLabel: null
+		};
+		case "gift-bags": return {
+			pageName: "Gift Bags",
+			recordLabel: null
+		};
+		case "leaders": return id ? {
+			pageName: "Leader profile",
+			recordLabel: id
+		} : {
+			pageName: "Leaders",
+			recordLabel: null
+		};
+		case "groups": return {
+			pageName: "Groups",
+			recordLabel: null
+		};
+		case "orientation": return {
+			pageName: "Orientation",
+			recordLabel: null
+		};
+		case "opening-questions": return {
+			pageName: "Opening Qs",
+			recordLabel: null
+		};
+		case "uniforms": return {
+			pageName: "Uniforms",
+			recordLabel: null
+		};
+		case "leader-talks": return {
+			pageName: "Leader talks",
+			recordLabel: null
+		};
+		case "events": return id ? {
+			pageName: "Event",
+			recordLabel: id
+		} : {
+			pageName: "Events",
+			recordLabel: null
+		};
+		default: return {
+			pageName: root,
+			recordLabel: id ?? null
+		};
+	}
+}
+/**
+* Track a signed-in registered user's activity: open a session on sign-in,
+* record each page opened with its name and the record viewed, send a heartbeat
+* about every 60 seconds while the tab is visible, and end the page visit on a
+* route change and the session on sign-out, tab hide or close.
+*
+* `enabled` must be true only for a signed-in registered user. Kiosk visitors
+* who are not signed in never mount this hook, so they are never tracked. Every
+* call is best effort: a failed write is swallowed so tracking never breaks the
+* app.
+*/
+function useActivityTracking(enabled) {
+	const { actor } = useActor(createActor);
+	const pathname = useRouterState({ select: (s) => s.location.pathname });
+	const sessionRef = (0, import_react.useRef)(null);
+	const visitRef = (0, import_react.useRef)(null);
+	const startingRef = (0, import_react.useRef)(false);
+	(0, import_react.useEffect)(() => {
+		if (!enabled || !actor) return;
+		let cancelled = false;
+		if (sessionRef.current !== null || startingRef.current) return;
+		startingRef.current = true;
+		actor.startActivitySession().then((id) => {
+			if (cancelled) {
+				actor.endActivitySession(id).catch(() => {});
+				return;
+			}
+			sessionRef.current = id;
+		}).catch(() => {}).finally(() => {
+			startingRef.current = false;
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [enabled, actor]);
+	(0, import_react.useEffect)(() => {
+		if (!enabled || !actor) return;
+		let cancelled = false;
+		const { pageName, recordLabel } = describeRoute(pathname);
+		const open = async () => {
+			const sessionId = sessionRef.current;
+			if (sessionId === null) return;
+			const previous = visitRef.current;
+			if (previous !== null) {
+				visitRef.current = null;
+				await actor.endActivityPageView(sessionId, previous).catch(() => {});
+			}
+			const visitId = await actor.startActivityPageView(sessionId, pageName, recordLabel).catch(() => null);
+			if (!cancelled && visitId !== null) visitRef.current = visitId;
+		};
+		open();
+		return () => {
+			cancelled = true;
+		};
+	}, [
+		enabled,
+		actor,
+		pathname
+	]);
+	(0, import_react.useEffect)(() => {
+		if (!enabled || !actor) return;
+		const timer = window.setInterval(() => {
+			const sessionId = sessionRef.current;
+			const visitId = visitRef.current;
+			if (sessionId === null || visitId === null) return;
+			if (document.visibilityState !== "visible") return;
+			actor.activityHeartbeat(sessionId, visitId).catch(() => {});
+		}, HEARTBEAT_MS);
+		return () => window.clearInterval(timer);
+	}, [enabled, actor]);
+	(0, import_react.useEffect)(() => {
+		if (!enabled || !actor) return;
+		const onVisibility = () => {
+			const sessionId = sessionRef.current;
+			const visitId = visitRef.current;
+			if (document.visibilityState === "hidden") {
+				if (sessionId !== null && visitId !== null) {
+					visitRef.current = null;
+					actor.endActivityPageView(sessionId, visitId).catch(() => {});
+				}
+			}
+		};
+		const onPageHide = () => {
+			const sessionId = sessionRef.current;
+			if (sessionId !== null) {
+				sessionRef.current = null;
+				actor.endActivitySession(sessionId).catch(() => {});
+			}
+		};
+		document.addEventListener("visibilitychange", onVisibility);
+		window.addEventListener("pagehide", onPageHide);
+		return () => {
+			document.removeEventListener("visibilitychange", onVisibility);
+			window.removeEventListener("pagehide", onPageHide);
+		};
+	}, [enabled, actor]);
+}
+//#endregion
 //#region src/components/Layout.tsx
 function useCurrentRole() {
 	const access = useAccessState();
@@ -62024,7 +63074,7 @@ function navRank(to) {
 function NavLinks({ onNavigate, className }) {
 	const { t } = useI18n();
 	const role = useCurrentRole();
-	const { data: pendingSignups } = usePendingSignups(canApproveSignups(role));
+	const { data: pendingSignups } = usePendingSignups(canViewApprovals(role));
 	usePendingUsers(canAdmin(role));
 	const { data: openingAlerts } = useOpeningQuestionAlerts(canOpeningQuestions(role));
 	const { data: nudges } = useMyOpeningQuestionNudges(canOpeningQuestions(role));
@@ -62075,6 +63125,7 @@ function Layout({ children }) {
 	const { t } = useI18n();
 	const [menuOpen, setMenuOpen] = (0, import_react.useState)(false);
 	const year = (/* @__PURE__ */ new Date()).getFullYear();
+	useActivityTracking(useCurrentRole() !== void 0);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "flex min-h-dvh flex-col bg-background",
 		children: [
@@ -64140,6 +65191,10 @@ var dashboardCopy = {
 		en: "Opening Questions decisions due ({count})",
 		es: "Decisiones de Preguntas de apertura pendientes ({count})"
 	},
+	"dashboard.alerts.oqUnreviewed": {
+		en: "Opening Questions suggestions waiting on review ({count})",
+		es: "Sugerencias de Preguntas de apertura esperando revisión ({count})"
+	},
 	"dashboard.alerts.oqReadyForFinal": {
 		en: "Opening Questions ready for final ({count})",
 		es: "Preguntas de apertura listas para final ({count})"
@@ -64413,7 +65468,9 @@ var kioskCopy = {
 		"welcome.point2": "Take a quick photo",
 		"welcome.point3": "Pick the shifts you want",
 		"welcome.point4": "Sign with your finger",
-		"welcome.start": "Start my application",
+		"welcome.start": "Accept the Position",
+		"welcome.legendaryMain": "Let's Become Legendary",
+		"welcome.legendarySub": "(accept position)",
 		"welcome.privacy": "Your answers go straight to the hiring team. Nothing is shared with the next person who uses this kiosk.",
 		progressLabel: "Application progress",
 		"step.photo": "Photo",
@@ -64443,11 +65500,13 @@ var kioskCopy = {
 		"details.title": "Tell us about you",
 		"details.body": "These answers help the hiring team get to know you. Only your name and the position you want are required.",
 		"field.name": "Full name",
+		"field.firstName": "First name",
+		"field.lastName": "Last name",
 		"field.preferredName": "Preferred name",
 		"field.preferredNameHint": "What should we call you?",
-		"field.hometown": "Hometown",
-		"field.position": "Position applied for",
-		"field.positionPlaceholder": "e.g. Cashier, Cook, Server",
+		"field.hometown": "Born in (Town)",
+		"field.position": "Position hired for",
+		"field.positionPlaceholder": "Select a position",
 		"field.shirtSize": "Shirt size",
 		"field.hatSize": "Hat size",
 		"hat.oneSize": "One size",
@@ -64460,12 +65519,20 @@ var kioskCopy = {
 		"field.weekdayLunch": "Available for weekday lunch shifts?",
 		"field.weekdayLunchHint": "Lunch shifts run during the day, Monday to Friday.",
 		"field.hobbies": "What do you do on your day off?",
-		"field.favoriteSnack": "Favorite candy or snack (brand)",
+		"field.favoriteSnack": "Favorite candy",
 		"field.favoriteSnackPlaceholder": "e.g. Snickers, Hot Cheetos",
+		"field.candyOther": "Other",
+		"field.favoriteSnackOther": "Type your favorite candy",
+		"field.favoriteSnackOtherPlaceholder": "Type your favorite candy",
+		"field.searchPlaceholder": "Search…",
+		"field.noMatches": "No matches",
 		"field.favoriteTeam": "Favorite sports team",
 		"field.favoriteTeamPlaceholder": "e.g. LSU Tigers, Saints",
 		"field.favoriteDrink": "Favorite drink",
 		"field.favoriteDrinkPlaceholder": "Soda, energy drink, or coffee order",
+		"field.drinkOther": "Other",
+		"field.favoriteDrinkOther": "Type your favorite drink",
+		"field.favoriteDrinkOtherPlaceholder": "Type your favorite drink",
 		"field.favoriteColor": "Favorite color",
 		"field.favoriteColorPlaceholder": "e.g. Navy blue",
 		"field.funFact": "Fun fact",
@@ -64529,7 +65596,9 @@ var kioskCopy = {
 		"common.no": "No",
 		"common.retry": "Retry",
 		"error.nameRequired": "Enter your full name.",
-		"error.positionRequired": "Enter the position you're applying for.",
+		"error.firstNameRequired": "Enter your first name.",
+		"error.lastNameRequired": "Enter your last name.",
+		"error.positionRequired": "Select the position you're hired for.",
 		"error.emailInvalid": "Enter a valid email address.",
 		"error.phoneRequired": "Enter your phone number.",
 		"error.phoneInvalid": "Enter a valid phone number.",
@@ -64553,7 +65622,9 @@ var kioskCopy = {
 		"welcome.point2": "Toma una foto rápida",
 		"welcome.point3": "Elige los turnos que quieres",
 		"welcome.point4": "Firma con el dedo",
-		"welcome.start": "Comenzar mi solicitud",
+		"welcome.start": "Aceptar el puesto",
+		"welcome.legendaryMain": "Vamos a ser legendarios",
+		"welcome.legendarySub": "(aceptar puesto)",
 		"welcome.privacy": "Tus respuestas van directo al equipo de contratación. Nada se comparte con la siguiente persona que use este quiosco.",
 		progressLabel: "Progreso de la solicitud",
 		"step.photo": "Foto",
@@ -64583,11 +65654,13 @@ var kioskCopy = {
 		"details.title": "Cuéntanos sobre ti",
 		"details.body": "Estas respuestas ayudan al equipo a conocerte. Solo tu nombre y el puesto que quieres son obligatorios.",
 		"field.name": "Nombre completo",
+		"field.firstName": "Nombre",
+		"field.lastName": "Apellido",
 		"field.preferredName": "Nombre preferido",
 		"field.preferredNameHint": "¿Cómo te llamamos?",
-		"field.hometown": "Ciudad natal",
-		"field.position": "Puesto solicitado",
-		"field.positionPlaceholder": "p. ej. Cajero, Cocinero, Mesero",
+		"field.hometown": "Nacido en (ciudad)",
+		"field.position": "Puesto contratado",
+		"field.positionPlaceholder": "Selecciona un puesto",
 		"field.shirtSize": "Talla de camiseta",
 		"field.hatSize": "Talla de gorra",
 		"hat.oneSize": "Talla única",
@@ -64600,12 +65673,20 @@ var kioskCopy = {
 		"field.weekdayLunch": "¿Disponible para turnos de almuerzo?",
 		"field.weekdayLunchHint": "Los turnos de almuerzo son de día, de lunes a viernes.",
 		"field.hobbies": "¿Qué haces en tu día libre?",
-		"field.favoriteSnack": "Dulce o snack favorito (marca)",
+		"field.favoriteSnack": "Dulce favorito",
 		"field.favoriteSnackPlaceholder": "ej. Snickers, Hot Cheetos",
+		"field.candyOther": "Otro",
+		"field.favoriteSnackOther": "Escribe tu dulce favorito",
+		"field.favoriteSnackOtherPlaceholder": "Escribe tu dulce favorito",
+		"field.searchPlaceholder": "Buscar…",
+		"field.noMatches": "Sin coincidencias",
 		"field.favoriteTeam": "Equipo deportivo favorito",
 		"field.favoriteTeamPlaceholder": "ej. LSU Tigers, Saints",
 		"field.favoriteDrink": "Bebida favorita",
 		"field.favoriteDrinkPlaceholder": "Refresco, bebida energética o tu café",
+		"field.drinkOther": "Otro",
+		"field.favoriteDrinkOther": "Escribe tu bebida favorita",
+		"field.favoriteDrinkOtherPlaceholder": "Escribe tu bebida favorita",
 		"field.favoriteColor": "Color favorito",
 		"field.favoriteColorPlaceholder": "ej. Azul marino",
 		"field.funFact": "Dato curioso",
@@ -64669,7 +65750,9 @@ var kioskCopy = {
 		"common.no": "No",
 		"common.retry": "Reintentar",
 		"error.nameRequired": "Ingresa tu nombre completo.",
-		"error.positionRequired": "Ingresa el puesto al que aplicas.",
+		"error.firstNameRequired": "Ingresa tu nombre.",
+		"error.lastNameRequired": "Ingresa tu apellido.",
+		"error.positionRequired": "Selecciona el puesto para el que fuiste contratado.",
 		"error.emailInvalid": "Ingresa un correo válido.",
 		"error.phoneRequired": "Ingresa tu número de teléfono.",
 		"error.phoneInvalid": "Ingresa un número de teléfono válido.",
@@ -69807,6 +70890,473 @@ function useSeedWhenEmpty(ready, isEmpty) {
 		isEmpty,
 		mutate
 	]);
+}
+//#endregion
+//#region src/lib/csv.ts
+/**
+* Build a CSV string from a header row and data rows. Every cell is quoted and
+* internal quotes are doubled, so a value containing a comma, quote or newline
+* survives the round trip. Rows are joined with CRLF, which Excel and Sheets
+* both read correctly.
+*/
+function buildCsv(headers, rows) {
+	const quote = (value) => `"${value.replaceAll("\"", "\"\"")}"`;
+	return [headers, ...rows].map((row) => row.map(quote).join(",")).join("\r\n");
+}
+/**
+* Download a CSV string through an anchor element, following the same pattern
+* the Excel export uses: build a Blob, create an object URL, click a temporary
+* anchor, then revoke the URL. A UTF-8 BOM is prepended so Excel opens accented
+* Spanish text correctly.
+*/
+function downloadCsv(csv, filename, mimeType = "text/csv;charset=utf-8") {
+	const blob = new Blob([`\uFEFF${csv}`], { type: mimeType });
+	const url = URL.createObjectURL(blob);
+	const anchor = document.createElement("a");
+	anchor.href = url;
+	anchor.download = filename;
+	anchor.rel = "noopener";
+	document.body.appendChild(anchor);
+	anchor.click();
+	anchor.remove();
+	URL.revokeObjectURL(url);
+}
+//#endregion
+//#region src/pages/ActivityLog.tsx
+var PAGE_SIZE = 20;
+/** Format a nanosecond duration as "1h 04m" / "12m 30s" / "45s". */
+function formatDuration(ns) {
+	const totalSeconds = Number(ns / 1000000000n);
+	const hours = Math.floor(totalSeconds / 3600);
+	const minutes = Math.floor(totalSeconds % 3600 / 60);
+	const seconds = totalSeconds % 60;
+	if (hours > 0) return `${hours}h ${String(minutes).padStart(2, "0")}m`;
+	if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
+	return `${seconds}s`;
+}
+function formatWhen(timestamp) {
+	const date = new Date(Number(timestamp / 1000000n));
+	if (Number.isNaN(date.getTime())) return "—";
+	return date.toLocaleString(void 0, {
+		dateStyle: "medium",
+		timeStyle: "short"
+	});
+}
+/** A session's page visits, loaded on demand when its row is opened. */
+function SessionDetail({ session }) {
+	const { t } = useI18n();
+	const visits = useActivitySessionPageVisits(session.id);
+	if (visits.isLoading) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadingState, {
+		label: t("activity.loading"),
+		ocid: "activity.detail.loading_state"
+	});
+	if (visits.isError) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ErrorState, {
+		title: t("activity.error.title"),
+		message: t("activity.error.body"),
+		onRetry: () => void visits.refetch(),
+		ocid: "activity.detail.error_state"
+	});
+	const rows = visits.data ?? [];
+	if (rows.length === 0) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
+		title: t("activity.detail.empty"),
+		ocid: "activity.detail.empty_state"
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+		className: "divide-y divide-border",
+		"data-ocid": "activity.detail.list",
+		children: rows.map((visit, index) => {
+			const pageKey = `activity.page.${visit.pageName}`;
+			const pageLabel = t(pageKey);
+			return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+				"data-ocid": `activity.detail.item.${index + 1}`,
+				className: "flex flex-wrap items-center justify-between gap-2 py-2 text-sm",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "min-w-0",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "font-medium text-foreground",
+						children: pageLabel === pageKey ? visit.pageName : pageLabel
+					}), visit.recordLabel && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "ml-2 text-muted-foreground",
+						children: visit.recordLabel
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "text-muted-foreground",
+					children: [
+						formatWhen(visit.startedAt),
+						" · ",
+						formatDuration(visit.durationNs)
+					]
+				})]
+			}, visit.id.toString());
+		})
+	});
+}
+function ActivityLogPage() {
+	const { t } = useI18n();
+	const { actor } = useActor(createActor);
+	const [person, setPerson] = (0, import_react.useState)("");
+	const [role, setRole] = (0, import_react.useState)("");
+	const [fromDay, setFromDay] = (0, import_react.useState)("");
+	const [toDay, setToDay] = (0, import_react.useState)("");
+	const [offset, setOffset] = (0, import_react.useState)(0);
+	const [openId, setOpenId] = (0, import_react.useState)(null);
+	const online = useActivityOnlineNow();
+	const sessions = useActivitySessions({
+		person,
+		role,
+		fromDay,
+		toDay
+	}, offset);
+	const exportCsv = useExportActivitySessionsCsv();
+	const total = Number(sessions.data?.total ?? 0n);
+	const rows = sessions.data?.sessions ?? [];
+	const hasFilters = !!(person || role || fromDay || toDay);
+	const roleOptions = (0, import_react.useMemo)(() => [
+		"admin",
+		"managingPartner",
+		"storeManager",
+		"trainingManager",
+		"kitchenManager",
+		"serviceManager",
+		"leadership",
+		"visitingManager",
+		"trainer",
+		"kiosk",
+		"integration"
+	], []);
+	const resetFilters = () => {
+		setPerson("");
+		setRole("");
+		setFromDay("");
+		setToDay("");
+		setOffset(0);
+	};
+	const onDownload = () => {
+		const filter = {
+			role: role ? role : void 0,
+			fromDay: fromDay ? inputValueToDateOnly(fromDay) ?? void 0 : void 0,
+			toDay: toDay ? inputValueToDateOnly(toDay) ?? void 0 : void 0
+		};
+		exportCsv.mutateAsync(filter).then(async (csvRows) => {
+			const visitsBySession = await Promise.all(csvRows.map(async (row) => {
+				const session = rows.find((candidate) => candidate.displayName === row.displayName && candidate.signedInAt === row.signedInAt);
+				if (!session) return [];
+				return actor ? actor.listActivitySessionPageVisits(session.id) : [];
+			}));
+			const headers = [
+				t("activity.csv.person"),
+				t("activity.csv.role"),
+				t("activity.csv.signedIn"),
+				t("activity.csv.signedOut"),
+				t("activity.csv.total"),
+				t("activity.csv.pages"),
+				t("activity.csv.pageName"),
+				t("activity.csv.pageRecord"),
+				t("activity.csv.pageStarted"),
+				t("activity.csv.pageDuration")
+			];
+			const body = [];
+			csvRows.forEach((row, index) => {
+				const sessionCells = [
+					row.displayName,
+					roleLabel(row.role),
+					formatWhen(row.signedInAt),
+					row.signedOutAt !== void 0 ? formatWhen(row.signedOutAt) : "",
+					formatDuration(row.totalDurationNs),
+					row.pageCount.toString()
+				];
+				const visits = visitsBySession[index] ?? [];
+				if (visits.length === 0) {
+					body.push([
+						...sessionCells,
+						"",
+						"",
+						"",
+						""
+					]);
+					return;
+				}
+				for (const visit of visits) {
+					const pageKey = `activity.page.${visit.pageName}`;
+					const pageLabel = t(pageKey);
+					body.push([
+						...sessionCells,
+						pageLabel === pageKey ? visit.pageName : pageLabel,
+						visit.recordLabel ?? "",
+						formatWhen(visit.startedAt),
+						formatDuration(visit.durationNs)
+					]);
+				}
+			});
+			downloadCsv(buildCsv(headers, body), "activity-log.csv");
+		});
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-6",
+		"data-ocid": "activity.page",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PageHeader, {
+				title: t("activity.title"),
+				subtitle: t("activity.subtitle"),
+				action: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					type: "button",
+					className: "touch-target",
+					"data-ocid": "activity.download_button",
+					onClick: onDownload,
+					disabled: exportCsv.isPending,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Download, {
+						className: "mr-2 h-4 w-4",
+						"aria-hidden": "true"
+					}), t("activity.download")]
+				})
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "rounded-lg border border-border bg-card p-4 md:p-5",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+					className: "font-display text-lg font-semibold uppercase tracking-wide text-foreground",
+					children: t("activity.online.title")
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "mt-3",
+					children: online.isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadingState, {
+						label: t("activity.loading"),
+						ocid: "activity.online.loading_state"
+					}) : online.isError ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ErrorState, {
+						title: t("activity.error.title"),
+						message: t("activity.error.body"),
+						onRetry: () => void online.refetch(),
+						ocid: "activity.online.error_state"
+					}) : (online.data ?? []).length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
+						title: t("activity.online.empty"),
+						ocid: "activity.online.empty_state"
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+						className: "grid gap-2 sm:grid-cols-2 lg:grid-cols-3",
+						"data-ocid": "activity.online.list",
+						children: (online.data ?? []).map((user, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+							"data-ocid": `activity.online.item.${index + 1}`,
+							className: "flex items-center justify-between gap-2 rounded-md border border-border bg-background px-3 py-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "min-w-0",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "block truncate font-medium text-foreground",
+									children: user.displayName
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "block truncate text-xs text-muted-foreground",
+									children: roleLabel(user.role)
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "shrink-0 rounded-full bg-success/15 px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide text-success",
+								children: t("activity.online.badge")
+							})]
+						}, user.principal.toText()))
+					})
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "rounded-lg border border-border bg-card p-4 md:p-5",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid gap-3 sm:grid-cols-2 lg:grid-cols-4",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+								htmlFor: "activity-person",
+								children: t("activity.filter.person")
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: "activity-person",
+								value: person,
+								"data-ocid": "activity.filter.person_input",
+								className: "touch-target",
+								placeholder: t("activity.filter.personPlaceholder"),
+								onChange: (event) => {
+									setPerson(event.target.value);
+									setOffset(0);
+								}
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+								htmlFor: "activity-role",
+								children: t("activity.filter.role")
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("select", {
+								id: "activity-role",
+								value: role,
+								"data-ocid": "activity.filter.role_select",
+								className: "touch-target w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground",
+								onChange: (event) => {
+									setRole(event.target.value);
+									setOffset(0);
+								},
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "",
+									children: t("activity.filter.allRoles")
+								}), roleOptions.map((value) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value,
+									children: roleLabel(value)
+								}, value))]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+								htmlFor: "activity-from",
+								children: t("activity.filter.from")
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: "activity-from",
+								type: "date",
+								value: fromDay,
+								"data-ocid": "activity.filter.from_input",
+								className: "touch-target",
+								onChange: (event) => {
+									setFromDay(event.target.value);
+									setOffset(0);
+								}
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+								htmlFor: "activity-to",
+								children: t("activity.filter.to")
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: "activity-to",
+								type: "date",
+								value: toDay,
+								"data-ocid": "activity.filter.to_input",
+								className: "touch-target",
+								onChange: (event) => {
+									setToDay(event.target.value);
+									setOffset(0);
+								}
+							})]
+						})
+					]
+				}), hasFilters && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					type: "button",
+					variant: "ghost",
+					className: "touch-target mt-3",
+					"data-ocid": "activity.filter.clear_button",
+					onClick: resetFilters,
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
+						className: "mr-2 h-4 w-4",
+						"aria-hidden": "true"
+					}), t("activity.filter.clear")]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "rounded-lg border border-border bg-card p-4 md:p-5",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+						className: "font-display text-lg font-semibold uppercase tracking-wide text-foreground",
+						children: t("activity.sessions.title")
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "mt-3",
+						children: sessions.isLoading ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadingState, {
+							label: t("activity.loading"),
+							ocid: "activity.sessions.loading_state"
+						}) : sessions.isError ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ErrorState, {
+							title: t("activity.error.title"),
+							message: t("activity.error.body"),
+							onRetry: () => void sessions.refetch(),
+							ocid: "activity.sessions.error_state"
+						}) : rows.length === 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
+							title: t("activity.sessions.empty"),
+							ocid: "activity.sessions.empty_state"
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+							className: "divide-y divide-border",
+							"data-ocid": "activity.sessions.list",
+							children: rows.map((session, index) => {
+								const key = session.id.toString();
+								const open = openId === key;
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+									"data-ocid": `activity.sessions.item.${index + 1}`,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+										type: "button",
+										"aria-expanded": open,
+										"data-ocid": `activity.sessions.row.${index + 1}`,
+										onClick: () => setOpenId(open ? null : key),
+										className: cn("touch-target flex w-full flex-wrap items-center justify-between gap-x-4 gap-y-1 rounded-md px-2 py-3 text-left transition-colors hover:bg-muted", open && "bg-muted"),
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "min-w-0",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "block truncate font-medium text-foreground",
+												children: session.displayName
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												className: "block text-xs text-muted-foreground",
+												children: roleLabel(session.role)
+											})]
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+											className: "flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground",
+											children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+													t("activity.sessions.signedIn"),
+													":",
+													" ",
+													formatWhen(session.signedInAt)
+												] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [
+													t("activity.sessions.signedOut"),
+													":",
+													" ",
+													session.signedOutAt !== void 0 ? formatWhen(session.signedOutAt) : t("activity.sessions.stillOpen")
+												] }),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+													className: "font-medium text-foreground",
+													children: formatDuration(session.totalDurationNs)
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("activity.sessions.pages", { count: Number(session.pageCount) }) })
+											]
+										})]
+									}), open && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+										className: "px-2 pb-3",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SessionDetail, { session })
+									})]
+								}, key);
+							})
+						})
+					}),
+					total > PAGE_SIZE && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "mt-4 flex items-center justify-between gap-2",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+								type: "button",
+								variant: "outline",
+								className: "touch-target",
+								"data-ocid": "activity.pagination_prev",
+								disabled: offset === 0,
+								onClick: () => setOffset((current) => Math.max(0, current - PAGE_SIZE)),
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronLeft, {
+									className: "mr-1 h-4 w-4",
+									"aria-hidden": "true"
+								}), t("activity.pagination.prev")]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "text-sm text-muted-foreground",
+								children: t("activity.pagination.status", {
+									from: offset + 1,
+									to: Math.min(offset + PAGE_SIZE, total),
+									total
+								})
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+								type: "button",
+								variant: "outline",
+								className: "touch-target",
+								"data-ocid": "activity.pagination_next",
+								disabled: offset + PAGE_SIZE >= total,
+								onClick: () => setOffset((current) => current + PAGE_SIZE),
+								children: [t("activity.pagination.next"), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChevronRight, {
+									className: "ml-1 h-4 w-4",
+									"aria-hidden": "true"
+								})]
+							})
+						]
+					})
+				]
+			})
+		]
+	});
 }
 /*! ExcelJS 19-10-2023 */
 /*!
@@ -103452,6 +105002,7 @@ function AdminPage() {
 	const access = useAccessState();
 	const viewerRole = access.kind === "granted" ? access.grant.role : void 0;
 	const canSeeCrews = viewerRole === Role.admin || viewerRole === Role.managingPartner || viewerRole === Role.storeManager;
+	const canSeeActivityLog = canViewActivityLog(viewerRole);
 	useSeedWhenEmpty(positions.isSuccess, (positions.data?.length ?? 0) === 0);
 	const realSettingsTabs = [
 		"positions",
@@ -103501,6 +105052,10 @@ function AdminPage() {
 		...showRealSettings ? [{
 			key: "access",
 			label: t("admin.section.access")
+		}] : [],
+		...canSeeActivityLog ? [{
+			key: "activityLog",
+			label: t("admin.section.activityLog")
 		}] : []
 	];
 	const activeTab = !showRealSettings && realSettingsTabs.includes(tab) ? "store" : tab;
@@ -103534,7 +105089,8 @@ function AdminPage() {
 			activeTab === "uniforms" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(UniformsPage, {}),
 			activeTab === "openingQuestions" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OpeningQuestionsPanel, {}),
 			activeTab === "crews" && canSeeCrews && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CrewsPanel, {}),
-			activeTab === "access" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AccessPanel, {})
+			activeTab === "access" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AccessPanel, {}),
+			activeTab === "activityLog" && canSeeActivityLog && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ActivityLogPage, {})
 		]
 	});
 }
@@ -104364,7 +105920,7 @@ function DuplicateList({ matches }) {
 * One pending kiosk submission under review: duplicate check, position, crew,
 * orientation session, start date, and the manager's drawn signature.
 */
-function PendingSignupCard({ signup, positions, crews, sessions, timeZone }) {
+function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canApprove }) {
 	const { t } = useI18n();
 	const { data: duplicates, isLoading: duplicatesLoading } = useSignupDuplicates(signup.id);
 	const approve = useApproveSignup();
@@ -104546,177 +106102,180 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone }) {
 					children: t("approvals.signup.duplicates.loading")
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DuplicateList, { matches: duplicates ?? [] })
 			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "mt-4 grid gap-4 md:grid-cols-2",
-				children: [
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "space-y-1.5",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-							htmlFor: `main-${key}`,
-							children: t("approvals.signup.main.label")
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
-							value: mainPositionId,
-							onValueChange: setMainPositionId,
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
-								id: `main-${key}`,
-								"data-ocid": "approvals.signup.main.select",
-								className: "touch-target w-full",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("approvals.signup.main.placeholder") })
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectContent, { children: positions.map((position) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
-								value: position.id.toString(),
-								children: position.name
-							}, position.id.toString())) })]
-						})]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "space-y-1.5",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-							htmlFor: `second-${key}`,
-							children: t("approvals.signup.second.label")
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
-							value: secondPositionId,
-							onValueChange: setSecondPositionId,
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
-								id: `second-${key}`,
-								"data-ocid": "approvals.signup.second.select",
-								className: "touch-target w-full",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("approvals.signup.second.none") })
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectContent, { children: positions.filter((position) => position.id.toString() !== mainPositionId).map((position) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
-								value: position.id.toString(),
-								children: position.name
-							}, position.id.toString())) })]
-						})]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "space-y-1.5",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-								htmlFor: `crew-${key}`,
-								children: t("approvals.signup.crew.label")
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
-								value: crewId || NO_CREW,
-								onValueChange: (value) => {
-									setCrewTouched(true);
-									setCrewId(value === NO_CREW ? "" : value);
+			canApprove && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mt-4 grid gap-4 md:grid-cols-2",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+								htmlFor: `main-${key}`,
+								children: t("approvals.signup.main.label")
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+								value: mainPositionId,
+								onValueChange: setMainPositionId,
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+									id: `main-${key}`,
+									"data-ocid": "approvals.signup.main.select",
+									className: "touch-target w-full",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("approvals.signup.main.placeholder") })
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectContent, { children: positions.map((position) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+									value: position.id.toString(),
+									children: position.name
+								}, position.id.toString())) })]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+								htmlFor: `second-${key}`,
+								children: t("approvals.signup.second.label")
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+								value: secondPositionId,
+								onValueChange: setSecondPositionId,
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+									id: `second-${key}`,
+									"data-ocid": "approvals.signup.second.select",
+									className: "touch-target w-full",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("approvals.signup.second.none") })
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectContent, { children: positions.filter((position) => position.id.toString() !== mainPositionId).map((position) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+									value: position.id.toString(),
+									children: position.name
+								}, position.id.toString())) })]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+									htmlFor: `crew-${key}`,
+									children: t("approvals.signup.crew.label")
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+									value: crewId || NO_CREW,
+									onValueChange: (value) => {
+										setCrewTouched(true);
+										setCrewId(value === NO_CREW ? "" : value);
+									},
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+										id: `crew-${key}`,
+										"data-ocid": "approvals.signup.crew.select",
+										className: "touch-target w-full",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("approvals.signup.crew.none") })
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+										value: NO_CREW,
+										children: t("approvals.signup.crew.none")
+									}), crews.map((crew) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectItem, {
+										value: crew.id.toString(),
+										children: [
+											crew.name,
+											" ·",
+											" ",
+											crew.roadieCount === 1n ? t("approvals.signup.crew.roadies.one") : t("approvals.signup.crew.roadies", { count: crew.roadieCount.toString() })
+										]
+									}, crew.id.toString()))] })]
+								}),
+								fewestCrewId && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-muted-foreground",
+									children: t("approvals.signup.crew.default")
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+									htmlFor: `orientation-${key}`,
+									children: t("approvals.signup.orientation.label")
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+									value: orientationId || suggestedOrientation,
+									onValueChange: setOrientationId,
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+										id: `orientation-${key}`,
+										"data-ocid": "approvals.signup.orientation.select",
+										className: "touch-target w-full",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("approvals.signup.orientation.placeholder") })
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectContent, { children: sessions.map((session) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectItem, {
+										value: session.id.toString(),
+										children: [
+											session.name,
+											" ·",
+											" ",
+											formatTimestamp(session.start, timeZone)
+										]
+									}, session.id.toString())) })]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-muted-foreground",
+									children: t("approvals.signup.orientation.hint")
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+								htmlFor: `start-${key}`,
+								children: t("approvals.signup.start.label")
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `start-${key}`,
+								type: "date",
+								value: startDate,
+								onChange: (event) => {
+									setStartDateTouched(true);
+									setStartDate(event.target.value);
 								},
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
-									id: `crew-${key}`,
-									"data-ocid": "approvals.signup.crew.select",
-									className: "touch-target w-full",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("approvals.signup.crew.none") })
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
-									value: NO_CREW,
-									children: t("approvals.signup.crew.none")
-								}), crews.map((crew) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectItem, {
-									value: crew.id.toString(),
-									children: [
-										crew.name,
-										" ·",
-										" ",
-										crew.roadieCount === 1n ? t("approvals.signup.crew.roadies.one") : t("approvals.signup.crew.roadies", { count: crew.roadieCount.toString() })
-									]
-								}, crew.id.toString()))] })]
-							}),
-							fewestCrewId && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-								className: "text-xs text-muted-foreground",
-								children: t("approvals.signup.crew.default")
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "space-y-1.5",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-								htmlFor: `orientation-${key}`,
-								children: t("approvals.signup.orientation.label")
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
-								value: orientationId || suggestedOrientation,
-								onValueChange: setOrientationId,
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
-									id: `orientation-${key}`,
-									"data-ocid": "approvals.signup.orientation.select",
-									className: "touch-target w-full",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("approvals.signup.orientation.placeholder") })
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectContent, { children: sessions.map((session) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectItem, {
-									value: session.id.toString(),
-									children: [
-										session.name,
-										" · ",
-										formatTimestamp(session.start, timeZone)
-									]
-								}, session.id.toString())) })]
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-								className: "text-xs text-muted-foreground",
-								children: t("approvals.signup.orientation.hint")
-							})
-						]
-					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "space-y-1.5",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-							htmlFor: `start-${key}`,
-							children: t("approvals.signup.start.label")
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-							id: `start-${key}`,
-							type: "date",
-							value: startDate,
-							onChange: (event) => {
-								setStartDateTouched(true);
-								setStartDate(event.target.value);
-							},
-							"data-ocid": "approvals.signup.start.input",
-							className: "touch-target"
-						})]
+								"data-ocid": "approvals.signup.start.input",
+								className: "touch-target"
+							})]
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					className: "mt-4",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ManagerSignaturePad, {
+						value: signature,
+						onChange: setSignature
 					})
-				]
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-				className: "mt-4",
-				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ManagerSignaturePad, {
-					value: signature,
-					onChange: setSignature
+				}),
+				ageBlocked && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					role: "alert",
+					"data-ocid": "approvals.signup.minor.error",
+					className: "mt-3 text-sm text-destructive",
+					children: t("approvals.signup.minor.blocked")
+				}),
+				error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					role: "alert",
+					"data-ocid": "approvals.signup.error_state",
+					className: "mt-3 text-sm text-destructive",
+					children: error
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "mt-4 flex flex-wrap justify-end gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+						type: "button",
+						variant: "outline",
+						className: "touch-target",
+						"data-ocid": "approvals.signup.reject_button",
+						disabled: reject.isPending || approve.isPending,
+						onClick: () => setRejectOpen(true),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
+							className: "mr-2 h-4 w-4",
+							"aria-hidden": "true"
+						}), t("approvals.action.reject")]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+						type: "button",
+						className: "touch-target",
+						"data-ocid": "approvals.signup.approve_button",
+						disabled: approve.isPending || ageBlocked,
+						onClick: submit,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserCheck, {
+							className: "mr-2 h-4 w-4",
+							"aria-hidden": "true"
+						}), t("approvals.signup.action.approve")]
+					})]
 				})
-			}),
-			ageBlocked && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				role: "alert",
-				"data-ocid": "approvals.signup.minor.error",
-				className: "mt-3 text-sm text-destructive",
-				children: t("approvals.signup.minor.blocked")
-			}),
-			error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				role: "alert",
-				"data-ocid": "approvals.signup.error_state",
-				className: "mt-3 text-sm text-destructive",
-				children: error
-			}),
-			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-				className: "mt-4 flex flex-wrap justify-end gap-2",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
-					type: "button",
-					variant: "outline",
-					className: "touch-target",
-					"data-ocid": "approvals.signup.reject_button",
-					disabled: reject.isPending || approve.isPending,
-					onClick: () => setRejectOpen(true),
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
-						className: "mr-2 h-4 w-4",
-						"aria-hidden": "true"
-					}), t("approvals.action.reject")]
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
-					type: "button",
-					className: "touch-target",
-					"data-ocid": "approvals.signup.approve_button",
-					disabled: approve.isPending || ageBlocked,
-					onClick: submit,
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(UserCheck, {
-						className: "mr-2 h-4 w-4",
-						"aria-hidden": "true"
-					}), t("approvals.signup.action.approve")]
-				})]
-			}),
+			] }),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RejectConfirmDialog, {
 				open: rejectOpen,
 				pending: reject.isPending,
@@ -104727,7 +106286,7 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone }) {
 	});
 }
 /** The pending kiosk submissions queue with its loading, error, and empty states. */
-function PendingSignupList({ signups, positions, crews, sessions, timeZone, isLoading, isError, onRetry }) {
+function PendingSignupList({ signups, positions, crews, sessions, timeZone, canApprove, isLoading, isError, onRetry }) {
 	const { t } = useI18n();
 	if (isLoading) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadingState, { label: t("approvals.signup.loading") });
 	if (isError) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ErrorState, {
@@ -104743,7 +106302,8 @@ function PendingSignupList({ signups, positions, crews, sessions, timeZone, isLo
 			positions,
 			crews,
 			sessions,
-			timeZone
+			timeZone,
+			canApprove
 		}, signup.id.toString()))
 	});
 }
@@ -104757,7 +106317,9 @@ function PendingSignupList({ signups, positions, crews, sessions, timeZone, isLo
 function ApprovalsPage() {
 	const { t } = useI18n();
 	const access = useAccessState();
-	const isAdmin = canAdmin(access.kind === "granted" ? access.grant.role : void 0);
+	const role = access.kind === "granted" ? access.grant.role : void 0;
+	const isAdmin = canAdmin(role);
+	const canApprove = canApproveSignups(role);
 	const { data: storeInfo } = useStoreInfo();
 	const timeZone = storeInfo?.timeZone || "America/Chicago";
 	const { data: pending, isLoading, isError, refetch } = usePendingUsers(isAdmin);
@@ -104786,6 +106348,7 @@ function ApprovalsPage() {
 					crews: crews ?? [],
 					sessions,
 					timeZone,
+					canApprove,
 					isLoading: signupsLoading,
 					isError: signupsError,
 					onRetry: () => void refetchSignups()
@@ -105381,8 +106944,8 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 };
 //#endregion
 //#region src/pages/Dashboard.tsx
-var KpiTiles = (0, import_react.lazy)(() => __vitePreload(() => import("./KpiTiles-CjNCf-I6.js").then((m) => ({ default: m.KpiTiles })), []));
-var OpeningTimeline = (0, import_react.lazy)(() => __vitePreload(() => import("./OpeningTimeline-BzhPLbQ2.js").then((m) => ({ default: m.OpeningTimelineView })), []));
+var KpiTiles = (0, import_react.lazy)(() => __vitePreload(() => import("./KpiTiles-kTjYn2_v.js").then((m) => ({ default: m.KpiTiles })), []));
+var OpeningTimeline = (0, import_react.lazy)(() => __vitePreload(() => import("./OpeningTimeline-CRpaGg_a.js").then((m) => ({ default: m.OpeningTimelineView })), []));
 var KPI_SKELETON_TILES = [
 	"hired",
 	"needed",
@@ -105561,7 +107124,7 @@ function DashboardAlerts({ paperworkNames, alerts }) {
 	const role = access.kind === "granted" ? access.grant.role : void 0;
 	const { data: demoState } = useDemoState();
 	const demoEnabled = demoState?.enabled ?? false;
-	const mayApproveSignups = canApproveSignups(role);
+	const mayApproveSignups = canViewApprovals(role);
 	const { data: pendingSignups } = usePendingSignups(mayApproveSignups);
 	const maySeeAbsent = canSeeAbsentAlerts(role);
 	const { data: absentAlerts } = useAbsentAlerts(maySeeAbsent);
@@ -105578,9 +107141,10 @@ function DashboardAlerts({ paperworkNames, alerts }) {
 	const paperwork = paperworkNames.length;
 	const needsApproval = mayReadQuestions ? Number(questionAlerts?.needsMyApproval ?? 0) : 0;
 	const newActivity = mayReadQuestions ? Number(questionAlerts?.newSuggestionsOrReplies ?? 0) : 0;
+	const unreviewed = mayReadQuestions ? Number(questionAlerts?.unreviewedSuggestions ?? 0) : 0;
 	const decisionsDue = mayReadQuestions && isAdminRole(realRole) ? Number(questionAlerts?.decisionsDue ?? 0) : 0;
 	const readyForFinal = mayReadQuestions && canFinalizeOpeningQuestions(realRole) ? Number(questionAlerts?.readyForFinal ?? 0) : 0;
-	if (!(newHires > 0 || absent > 0 || atRisk > 0 || paperwork > 0 || needsApproval > 0 || newActivity > 0 || decisionsDue > 0 || readyForFinal > 0 || openAlerts.length > 0)) return null;
+	if (!(newHires > 0 || absent > 0 || atRisk > 0 || paperwork > 0 || needsApproval > 0 || newActivity > 0 || unreviewed > 0 || decisionsDue > 0 || readyForFinal > 0 || openAlerts.length > 0)) return null;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 		"data-ocid": "dashboard.alerts",
 		className: "space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-4",
@@ -105628,6 +107192,12 @@ function DashboardAlerts({ paperworkNames, alerts }) {
 				count: newActivity,
 				label: t("dashboard.alerts.oqNewActivity", { count: newActivity }),
 				ocid: "dashboard.alerts.oqNewActivity"
+			}),
+			unreviewed > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AttentionRow, {
+				to: "/opening-questions",
+				count: unreviewed,
+				label: t("dashboard.alerts.oqUnreviewed", { count: unreviewed }),
+				ocid: "dashboard.alerts.oqUnreviewed"
 			}),
 			decisionsDue > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AttentionRow, {
 				to: "/opening-questions",
@@ -110708,6 +112278,77 @@ function KioskContactStep({ value, onChange, errors }) {
 	});
 }
 //#endregion
+//#region src/components/kiosk/KioskSelect.tsx
+/** Sentinel value for the "Other" choice in the candy and drink lists. */
+var KIOSK_OTHER = "__other__";
+/**
+* A kiosk dropdown whose open list is capped at about half the screen, scrolls
+* on its own, flips above the field when there is no room below, and can carry
+* a sticky search box that filters the options as the person types.
+*/
+function KioskSelect({ id, value, onValueChange, placeholder, options, otherLabel, searchable = false, searchPlaceholder, invalid, ocid }) {
+	const t = useKioskCopy();
+	const [open, setOpen] = (0, import_react.useState)(false);
+	const [query, setQuery] = (0, import_react.useState)("");
+	const needle = query.trim().toLowerCase();
+	const filtered = (0, import_react.useMemo)(() => needle ? options.filter((option) => option.toLowerCase().includes(needle)) : options, [options, needle]);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+		value: value || void 0,
+		onValueChange,
+		open,
+		onOpenChange: (next) => {
+			setOpen(next);
+			if (!next) setQuery("");
+		},
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+			id,
+			"data-ocid": ocid,
+			"aria-invalid": invalid,
+			className: "touch-target w-full",
+			children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder })
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, {
+			autoHeightViewport: true,
+			className: "max-h-[50vh] w-[var(--radix-select-trigger-width)] min-w-[var(--radix-select-trigger-width)] overscroll-contain [touch-action:pan-y]",
+			onPointerDownOutside: (event) => {
+				if (event.target?.closest("[data-kiosk-select-search]")) event.preventDefault();
+			},
+			children: [
+				searchable && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					"data-kiosk-select-search": "",
+					className: "sticky top-0 z-10 border-b border-border bg-popover p-2",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+						type: "search",
+						value: query,
+						placeholder: searchPlaceholder ?? t("field.searchPlaceholder"),
+						"aria-label": searchPlaceholder ?? t("field.searchPlaceholder"),
+						autoComplete: "off",
+						"data-ocid": `${ocid}.search_input`,
+						onChange: (event) => setQuery(event.target.value),
+						onKeyDown: (event) => {
+							if (event.key === "Enter") event.preventDefault();
+						},
+						className: "touch-target"
+					})
+				}),
+				filtered.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+					value: option,
+					children: option
+				}, option)),
+				searchable && filtered.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					"data-ocid": `${ocid}.empty_state`,
+					className: "px-2 py-3 text-sm text-muted-foreground",
+					children: t("field.noMatches")
+				}),
+				otherLabel && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+					value: "__other__",
+					className: cn("mt-1 border-t border-border pt-2 font-medium", filtered.length === 0 && "mt-0"),
+					children: otherLabel
+				})
+			]
+		})]
+	});
+}
+//#endregion
 //#region src/components/roadie/constants.ts
 /** Archive reasons offered when moving a roadie out of the roster. */
 var ARCHIVE_REASONS = [
@@ -110799,15 +112440,115 @@ var HAT_SIZES = [
 ];
 //#endregion
 //#region src/components/kiosk/KioskDetailsStep.tsx
+/** Popular candies, alphabetical, with "Other" always last. */
+var CANDY_OPTIONS = [
+	"3 Musketeers",
+	"Almond Joy",
+	"Baby Ruth",
+	"Butterfinger",
+	"Candy Corn",
+	"Dots",
+	"Heath",
+	"Hershey's Milk Chocolate",
+	"Hershey's Kisses",
+	"Jolly Ranchers",
+	"Junior Mints",
+	"Kit Kat",
+	"Laffy Taffy",
+	"Lemonheads",
+	"Life Savers",
+	"M&M's",
+	"Peanut M&M's",
+	"Mike and Ike",
+	"Milk Duds",
+	"Milky Way",
+	"Mounds",
+	"Nerds",
+	"Payday",
+	"Peppermint Patty",
+	"Pixy Stix",
+	"Reese's Peanut Butter Cups",
+	"Reese's Pieces",
+	"Rolo",
+	"Skittles",
+	"Snickers",
+	"Sour Patch Kids",
+	"Starburst",
+	"Swedish Fish",
+	"Sweet Tarts",
+	"Take 5",
+	"Tootsie Roll",
+	"Twix",
+	"Twizzlers",
+	"Warheads",
+	"Whoppers",
+	"York Peppermint Pattie"
+];
+/** Sentinel value for the "Other" candy choice. */
+var CANDY_OTHER = KIOSK_OTHER;
+/** Popular drinks, alphabetical, with "Other" always last. */
+var DRINK_OPTIONS = [
+	"5-hour Energy",
+	"A&W Root Beer",
+	"Alani Nu",
+	"Arizona Iced Tea",
+	"Bang",
+	"Barq's Root Beer",
+	"Body Armor",
+	"Bubly",
+	"C4 Energy",
+	"Celsius",
+	"Coca-Cola",
+	"Coffee",
+	"Coke Zero",
+	"Diet Coke",
+	"Diet Dr Pepper",
+	"Dr Pepper",
+	"Fanta",
+	"Gatorade",
+	"Ghost Energy",
+	"Ginger Ale",
+	"Hot Chocolate",
+	"Iced Coffee",
+	"Kool-Aid",
+	"La Croix",
+	"Lemonade",
+	"Liquid I.V.",
+	"Milk",
+	"Monster",
+	"Monster Ultra",
+	"Mountain Dew",
+	"Mug Root Beer",
+	"Orange Juice",
+	"Pepsi",
+	"Powerade",
+	"Prime",
+	"Red Bull",
+	"Reign",
+	"Rockstar",
+	"Smoothie",
+	"Sparkling Water",
+	"Sprite",
+	"Starbucks Frappuccino",
+	"Sweet Tea",
+	"Unsweet Tea",
+	"Vitamin Water",
+	"Water"
+];
+/** Sentinel value for the "Other" drink choice. */
+var DRINK_OTHER = KIOSK_OTHER;
 var EMPTY_DETAILS = {
-	name: "",
+	firstName: "",
+	lastName: "",
 	preferredName: "",
 	hometown: "",
 	hobbies: "",
 	favoriteMovie: "",
 	favoriteSnack: "",
+	candyChoice: "",
 	favoriteTeam: "",
 	favoriteDrink: "",
+	drinkChoice: "",
 	favoriteColor: "",
 	funFact: "",
 	goalHere: "",
@@ -110820,6 +112561,7 @@ var EMPTY_DETAILS = {
 /** Details step: identity, personality and role preferences. */
 function KioskDetailsStep({ value, onChange, errors }) {
 	const t = useKioskCopy();
+	const { data: positions } = usePositions();
 	const set = (key, next) => {
 		onChange({
 			...value,
@@ -110845,16 +112587,31 @@ function KioskDetailsStep({ value, onChange, errors }) {
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
 						id: "kiosk-name",
-						label: t("field.name"),
+						label: t("field.firstName"),
 						required: true,
-						error: errors.name,
+						error: errors.firstName,
 						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
 							id: "kiosk-name",
 							"data-ocid": "kiosk.name.input",
-							value: value.name,
-							autoComplete: "off",
-							"aria-invalid": !!errors.name,
-							onChange: (e) => set("name", e.target.value),
+							value: value.firstName,
+							autoComplete: "given-name",
+							"aria-invalid": !!errors.firstName,
+							onChange: (e) => set("firstName", e.target.value),
+							className: "touch-target"
+						})
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
+						id: "kiosk-last-name",
+						label: t("field.lastName"),
+						required: true,
+						error: errors.lastName,
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+							id: "kiosk-last-name",
+							"data-ocid": "kiosk.last_name.input",
+							value: value.lastName,
+							autoComplete: "family-name",
+							"aria-invalid": !!errors.lastName,
+							onChange: (e) => set("lastName", e.target.value),
 							className: "touch-target"
 						})
 					}),
@@ -110888,15 +112645,14 @@ function KioskDetailsStep({ value, onChange, errors }) {
 						label: t("field.position"),
 						required: true,
 						error: errors.positionAppliedFor,
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskSelect, {
 							id: "kiosk-position",
-							"data-ocid": "kiosk.position.input",
+							ocid: "kiosk.position.select",
 							value: value.positionAppliedFor,
+							onValueChange: (next) => set("positionAppliedFor", next),
 							placeholder: t("field.positionPlaceholder"),
-							autoComplete: "off",
-							"aria-invalid": !!errors.positionAppliedFor,
-							onChange: (e) => set("positionAppliedFor", e.target.value),
-							className: "touch-target"
+							options: (positions ?? []).map((position) => position.name),
+							invalid: !!errors.positionAppliedFor
 						})
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
@@ -110992,18 +112748,40 @@ function KioskDetailsStep({ value, onChange, errors }) {
 							onChange: (e) => set("hobbies", e.target.value)
 						})
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(KioskField, {
 						id: "kiosk-snack",
 						label: t("field.favoriteSnack"),
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Textarea, {
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskSelect, {
 							id: "kiosk-snack",
-							"data-ocid": "kiosk.favorite_snack.textarea",
+							ocid: "kiosk.favorite_snack.select",
+							value: value.candyChoice,
+							onValueChange: (next) => {
+								if (next === CANDY_OTHER) onChange({
+									...value,
+									candyChoice: next,
+									favoriteSnack: ""
+								});
+								else onChange({
+									...value,
+									candyChoice: next,
+									favoriteSnack: next
+								});
+							},
+							placeholder: t("field.selectPlaceholder"),
+							options: CANDY_OPTIONS,
+							otherLabel: t("field.candyOther"),
+							searchable: true,
+							searchPlaceholder: t("field.searchPlaceholder")
+						}), value.candyChoice === CANDY_OTHER && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+							id: "kiosk-snack-other",
+							"data-ocid": "kiosk.favorite_snack_other.input",
 							value: value.favoriteSnack,
-							placeholder: t("field.favoriteSnackPlaceholder"),
-							rows: 2,
+							placeholder: t("field.favoriteSnackOtherPlaceholder"),
 							autoComplete: "off",
-							onChange: (e) => set("favoriteSnack", e.target.value)
-						})
+							"aria-label": t("field.favoriteSnackOther"),
+							onChange: (e) => set("favoriteSnack", e.target.value),
+							className: "touch-target mt-2"
+						})]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
 						id: "kiosk-team",
@@ -111018,18 +112796,40 @@ function KioskDetailsStep({ value, onChange, errors }) {
 							onChange: (e) => set("favoriteTeam", e.target.value)
 						})
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(KioskField, {
 						id: "kiosk-drink",
 						label: t("field.favoriteDrink"),
-						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Textarea, {
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskSelect, {
 							id: "kiosk-drink",
-							"data-ocid": "kiosk.favorite_drink.textarea",
+							ocid: "kiosk.favorite_drink.select",
+							value: value.drinkChoice,
+							onValueChange: (next) => {
+								if (next === DRINK_OTHER) onChange({
+									...value,
+									drinkChoice: next,
+									favoriteDrink: ""
+								});
+								else onChange({
+									...value,
+									drinkChoice: next,
+									favoriteDrink: next
+								});
+							},
+							placeholder: t("field.selectPlaceholder"),
+							options: DRINK_OPTIONS,
+							otherLabel: t("field.drinkOther"),
+							searchable: true,
+							searchPlaceholder: t("field.searchPlaceholder")
+						}), value.drinkChoice === DRINK_OTHER && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+							id: "kiosk-drink-other",
+							"data-ocid": "kiosk.favorite_drink_other.input",
 							value: value.favoriteDrink,
-							placeholder: t("field.favoriteDrinkPlaceholder"),
-							rows: 2,
+							placeholder: t("field.favoriteDrinkOtherPlaceholder"),
 							autoComplete: "off",
-							onChange: (e) => set("favoriteDrink", e.target.value)
-						})
+							"aria-label": t("field.favoriteDrinkOther"),
+							onChange: (e) => set("favoriteDrink", e.target.value),
+							className: "touch-target mt-2"
+						})]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
 						id: "kiosk-color",
@@ -111538,10 +113338,11 @@ function KioskProgress({ steps, current, label }) {
 /** Review step: a read-only summary of everything the roadie entered. */
 function KioskReviewStep({ details, contact, availability, hasPhoto, hasSignature }) {
 	const t = useKioskCopy();
+	const fullName = [details.firstName.trim(), details.lastName.trim()].filter(Boolean).join(" ");
 	const rows = [
 		{
 			label: t("field.name"),
-			value: details.name
+			value: fullName
 		},
 		{
 			label: t("field.preferredName"),
@@ -111987,7 +113788,7 @@ function ageInYears(dateOfBirth, now) {
 function toProfile(details) {
 	const shifts = Number.parseInt(details.shiftsWantedPerWeek, 10);
 	return {
-		name: details.name.trim(),
+		name: [details.firstName.trim(), details.lastName.trim()].filter(Boolean).join(" "),
 		preferredName: details.preferredName.trim() || void 0,
 		hometown: details.hometown.trim() || void 0,
 		hobbies: details.hobbies.trim() || void 0,
@@ -112101,8 +113902,17 @@ function KioskWelcomeScreen({ onStart }) {
 				size: "lg",
 				"data-ocid": "kiosk.start_button",
 				onClick: onStart,
-				className: "touch-target h-14 w-full max-w-sm rounded-full px-8 font-display text-base font-semibold uppercase tracking-wider",
-				children: [t("welcome.start"), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, {
+				className: "touch-target h-auto min-h-14 w-full max-w-sm rounded-full px-8 py-3 font-display font-semibold uppercase tracking-wider",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					className: "flex flex-col items-center leading-tight",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "text-base",
+						children: t("welcome.legendaryMain")
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "text-xs font-medium normal-case tracking-normal opacity-90",
+						children: t("welcome.legendarySub")
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ArrowRight, {
 					className: "h-5 w-5",
 					"aria-hidden": "true"
 				})]
@@ -112217,7 +114027,8 @@ function KioskPage() {
 	const validateStep = (index) => {
 		const next = {};
 		if (index === 1) {
-			if (!details.name.trim()) next.name = t("error.nameRequired");
+			if (!details.firstName.trim()) next.firstName = t("error.firstNameRequired");
+			if (!details.lastName.trim()) next.lastName = t("error.lastNameRequired");
 			if (!details.positionAppliedFor.trim()) next.positionAppliedFor = t("error.positionRequired");
 			if (details.shiftsWantedPerWeek.trim() !== "") {
 				const shifts = Number.parseInt(details.shiftsWantedPerWeek, 10);
@@ -113647,17 +115458,200 @@ function LengthHint({ value, max, ocid }) {
 		})]
 	});
 }
+/** The copy key for a review choice's label. */
+function choiceLabelKey(choice) {
+	return choice === "support" ? "oq.review.support" : "oq.review.dontSupport";
+}
+/** The copy key for a closed suggestion's outcome. */
+function closureLabelKey(closure) {
+	return closure === SuggestionClosure.incorporated ? "oq.review.incorporated" : "oq.review.notAdopted";
+}
+/**
+* The review status of one suggestion: which assigned managers have reviewed
+* it with their Support / Don't support choice (or as Worked in) and which are
+* still pending. Renders nothing when the question has no assigned managers.
+*/
+function ReviewStatus({ reviewers, pendingCount, workedIn }) {
+	const { t } = useI18n();
+	if (reviewers.length === 0) return null;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		"data-ocid": "oq.review.status",
+		className: "mt-2 space-y-1 rounded-md border border-border bg-card/60 p-2",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex flex-wrap items-center justify-between gap-2",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				className: "font-display text-[11px] font-semibold uppercase tracking-wider text-muted-foreground",
+				children: t("oq.review.title")
+			}), pendingCount > 0n && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				"data-ocid": "oq.review.pending_count",
+				className: "rounded-full bg-destructive/10 px-2 py-0.5 font-display text-[11px] font-semibold uppercase tracking-wider tabular-nums text-destructive",
+				children: t("oq.review.pendingCount", { count: Number(pendingCount) })
+			})]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+			className: "space-y-1",
+			children: reviewers.map((reviewer) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+				"data-ocid": "oq.review.reviewer",
+				className: "flex flex-wrap items-center gap-1.5 text-xs",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "font-medium text-foreground",
+						children: reviewer.displayName
+					}),
+					reviewer.reviewed && reviewer.choice ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: cn("inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-semibold", reviewer.choice === "support" ? "bg-success/10 text-success" : "bg-destructive/10 text-destructive"),
+						children: [reviewer.choice === "support" ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThumbsUp, {
+							className: "h-3 w-3",
+							"aria-hidden": "true"
+						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThumbsDown, {
+							className: "h-3 w-3",
+							"aria-hidden": "true"
+						}), t(choiceLabelKey(reviewer.choice))]
+					}) : workedIn ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+						className: "inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-semibold text-success",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
+							className: "h-3 w-3",
+							"aria-hidden": "true"
+						}), t("oq.review.workedIn")]
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						"data-ocid": "oq.review.pending",
+						className: "rounded-full bg-muted px-2 py-0.5 font-medium text-muted-foreground",
+						children: t("oq.review.pending", { name: reviewer.displayName })
+					}),
+					reviewer.reviewed && reviewer.comment && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "w-full whitespace-pre-wrap break-words text-muted-foreground",
+						children: reviewer.comment
+					}),
+					reviewer.reviewed && reviewer.reviewedAt !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						className: "w-full text-[11px] text-muted-foreground",
+						children: formatTimestamp(reviewer.reviewedAt)
+					})
+				]
+			}, reviewer.manager.toText()))
+		})]
+	});
+}
+/**
+* The caller's own review form on a pending suggestion: a required Support /
+* Don't support choice and a required comment, saving through the review
+* endpoint. A manager who already reviewed sees their saved choice and comment
+* prefilled and can update them. A missing choice or comment shows a clear
+* inline message instead of saving.
+*/
+function ReviewForm({ suggestionId, myReview, isPending, onSubmit }) {
+	const { t } = useI18n();
+	const [choice, setChoice] = (0, import_react.useState)(myReview?.choice ?? null);
+	const [comment, setComment] = (0, import_react.useState)(myReview?.comment ?? "");
+	const [error, setError] = (0, import_react.useState)(null);
+	const tooLong = comment.length > OQ_LIMITS.comment;
+	const editing = myReview?.reviewed === true;
+	const submit = () => {
+		if (!choice) {
+			setError(t("oq.review.missingChoice"));
+			return;
+		}
+		if (!comment.trim()) {
+			setError(t("oq.review.missingComment"));
+			return;
+		}
+		if (tooLong) return;
+		setError(null);
+		onSubmit(suggestionId, choice, comment.trim());
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		"data-ocid": "oq.review.form",
+		className: "mt-2 space-y-2 rounded-md border border-primary/30 bg-primary/5 p-3",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "font-display text-[11px] font-semibold uppercase tracking-wider text-primary",
+				children: t("oq.review.formTitle")
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "text-xs text-muted-foreground",
+				children: t("oq.review.formHint")
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				role: "radiogroup",
+				"aria-label": t("oq.review.choiceLabel"),
+				className: "flex flex-wrap gap-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					type: "button",
+					size: "sm",
+					variant: choice === "support" ? "default" : "outline",
+					"aria-pressed": choice === "support",
+					className: "touch-target",
+					"data-ocid": "oq.review.support_button",
+					onClick: () => {
+						setChoice(ReviewChoice.support);
+						setError(null);
+					},
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThumbsUp, {
+						className: "h-4 w-4",
+						"aria-hidden": "true"
+					}), t("oq.review.support")]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					type: "button",
+					size: "sm",
+					variant: choice === "dontSupport" ? "default" : "outline",
+					"aria-pressed": choice === "dontSupport",
+					className: "touch-target",
+					"data-ocid": "oq.review.dont_support_button",
+					onClick: () => {
+						setChoice(ReviewChoice.dontSupport);
+						setError(null);
+					},
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThumbsDown, {
+						className: "h-4 w-4",
+						"aria-hidden": "true"
+					}), t("oq.review.dontSupport")]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Textarea, {
+				value: comment,
+				maxLength: OQ_LIMITS.comment,
+				onChange: (e) => {
+					setComment(e.target.value);
+					setError(null);
+				},
+				placeholder: t("oq.review.commentPlaceholder"),
+				"aria-label": t("oq.review.commentLabel"),
+				"data-ocid": "oq.review.comment_input",
+				className: "min-h-16"
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(LengthHint, {
+				value: comment,
+				max: OQ_LIMITS.comment,
+				ocid: "oq.review.comment"
+			}),
+			error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				"data-ocid": "oq.review.error_state",
+				role: "alert",
+				className: "text-xs font-medium text-destructive",
+				children: error
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+				type: "button",
+				size: "sm",
+				className: "touch-target",
+				"data-ocid": "oq.review.submit_button",
+				disabled: isPending || tooLong,
+				onClick: submit,
+				children: isPending ? t("oq.review.saving") : editing ? t("oq.review.update") : t("oq.review.submit")
+			})
+		]
+	});
+}
 /**
 * The discussion block for a question: the suggestions with their 48-hour
-* discussion windows and replies, plus the plain comments. The caller owns the
-* mutations and passes them in, so this block stays presentational and can be
-* reused by the page and the admin panel.
+* discussion windows, manager reviews, replies and the plain comments. The
+* caller owns the mutations and passes them in, so this block stays
+* presentational and can be reused by the page and the admin panel.
 *
-* Replies are accepted only while a suggestion is still pending: once it is
-* accepted or declined the reply box is replaced by a clear message. Every
-* field shows and enforces its character cap.
+* A pending suggestion carries the assigned managers' review status, the
+* caller's own review form when they are an assigned manager, a Worked in
+* action, and Accept / Decline. Once closed it shows its outcome. Replies are
+* accepted only while a suggestion is still pending.
 */
-function DiscussionBlock({ suggestions, comments, canPost, onReply, onComment, onDecide, canDecide, canAccept = true, isPending, isLoading, isError, onRetry, className, ocid }) {
+function DiscussionBlock({ suggestions, comments, canPost, onReply, onComment, onDecide, onReview, onWorkedIn, canDecide, canAccept = true, canReview = false, canWorkIn = false, myPrincipal, reviewStatusFor, isPending, isLoading, isError, onRetry, className, ocid }) {
 	const { t } = useI18n();
 	const [comment, setComment] = (0, import_react.useState)("");
 	const [replyTo, setReplyTo] = (0, import_react.useState)(null);
@@ -113717,7 +115711,10 @@ function DiscussionBlock({ suggestions, comments, canPost, onReply, onComment, o
 				children: suggestions.map((suggestion) => {
 					const open = isDiscussionOpen(suggestion.discussionEndsAt);
 					const pending = suggestion.state === SuggestionState.open;
+					const workedIn = suggestion.workedInAt !== void 0;
 					const replies = comments.filter((c) => c.suggestionId === suggestion.id);
+					const status = reviewStatusFor?.(suggestion.id) ?? null;
+					const myReview = myPrincipal ? status?.reviewers.find((r) => r.manager.toText() === myPrincipal) : void 0;
 					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
 						className: "rounded-lg border border-border bg-muted/40 p-3",
 						children: [
@@ -113727,6 +115724,7 @@ function DiscussionBlock({ suggestions, comments, canPost, onReply, onComment, o
 									className: "font-display text-xs font-semibold uppercase tracking-wider text-muted-foreground",
 									children: t("oq.discussion.suggestion")
 								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									"data-ocid": "oq.discussion.state",
 									className: cn("rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wider", suggestion.state === SuggestionState.accepted ? "bg-accent text-accent-foreground" : suggestion.state === SuggestionState.declined ? "bg-muted text-muted-foreground" : open ? "bg-primary/10 text-primary" : "bg-muted text-muted-foreground"),
 									children: suggestion.state === SuggestionState.accepted ? t("oq.discussion.accepted") : suggestion.state === SuggestionState.declined ? t("oq.discussion.declined") : open ? t("oq.discussion.openFor", { time: discussionTimeLeft(suggestion.discussionEndsAt) }) : t("oq.discussion.closed")
 								})]
@@ -113738,6 +115736,28 @@ function DiscussionBlock({ suggestions, comments, canPost, onReply, onComment, o
 							suggestion.note && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 								className: "mt-1 whitespace-pre-wrap break-words text-sm text-muted-foreground",
 								children: suggestion.note
+							}),
+							!pending && suggestion.closure && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "mt-2 flex flex-wrap items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+									"data-ocid": "oq.discussion.closure",
+									className: "inline-flex items-center gap-1.5 rounded-full bg-card px-2.5 py-1 font-display text-[11px] font-semibold uppercase tracking-wider text-foreground",
+									children: [suggestion.closure === SuggestionClosure.incorporated ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
+										className: "h-3 w-3 text-success",
+										"aria-hidden": "true"
+									}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(X, {
+										className: "h-3 w-3 text-destructive",
+										"aria-hidden": "true"
+									}), t(closureLabelKey(suggestion.closure))]
+								}), suggestion.decidedAt !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-[11px] text-muted-foreground",
+									children: formatTimestamp(suggestion.decidedAt)
+								})]
+							}),
+							status && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ReviewStatus, {
+								reviewers: status.reviewers,
+								pendingCount: status.pendingCount,
+								workedIn
 							}),
 							replies.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
 								className: "mt-2 space-y-1 border-l-2 border-border pl-3",
@@ -113806,6 +115826,31 @@ function DiscussionBlock({ suggestions, comments, canPost, onReply, onComment, o
 								"data-ocid": "oq.discussion.reply_closed",
 								className: "mt-2 text-xs text-muted-foreground",
 								children: t("oq.discussion.replyClosed")
+							}),
+							canReview && pending && onReview && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ReviewForm, {
+								suggestionId: suggestion.id,
+								myReview,
+								isPending: isPending === true,
+								onSubmit: onReview
+							}),
+							canWorkIn && pending && onWorkedIn && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "mt-2 space-y-1",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+									type: "button",
+									size: "sm",
+									variant: "outline",
+									className: "touch-target",
+									"data-ocid": "oq.review.worked_in_button",
+									disabled: isPending,
+									onClick: () => onWorkedIn(suggestion.id),
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
+										className: "h-4 w-4",
+										"aria-hidden": "true"
+									}), t("oq.review.workedInButton")]
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-muted-foreground",
+									children: t("oq.review.workedInHint")
+								})]
 							}),
 							canDecide && pending && onDecide && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "mt-2 flex flex-wrap items-center gap-2",
@@ -114322,11 +116367,22 @@ function PrintSheet({ questions, storeNumber, location, onClose }) {
 * hides the reply box and explains why once a suggestion is decided. Accept is
 * refused on a Final question (the backend allows declining one), so the block
 * gates Accept alone on `isFinal`.
+*
+* The review status for each suggestion comes from the question list's
+* `suggestionReviews`, so the block shows who has reviewed and who is still
+* pending without a second read.
 */
-function QuestionDiscussion({ view, isPending, canDecide, onReply, onComment, onDecide }) {
+function QuestionDiscussion({ view, isPending, canDecide, canReview = false, canWorkIn = false, myPrincipal, onReply, onComment, onDecide, onReview, onWorkedIn }) {
 	const { t } = useI18n();
 	const [open, setOpen] = (0, import_react.useState)(false);
 	const discussion = useOpeningQuestionDiscussion(view.question.id, open);
+	const reviewStatusFor = (0, import_react.useCallback)((suggestionId) => {
+		const summary = view.suggestionReviews.find((s) => s.suggestionId === suggestionId);
+		return summary ? {
+			reviewers: summary.reviewers,
+			pendingCount: summary.pendingCount
+		} : null;
+	}, [view.suggestionReviews]);
 	const count = Number(view.commentCount + view.replyCount);
 	const label = open ? t("oq.discussion.hide") : t("oq.discussion.show", { count });
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -114350,13 +116406,19 @@ function QuestionDiscussion({ view, isPending, canDecide, onReply, onComment, on
 			canPost: true,
 			canDecide,
 			canAccept: !view.isFinal,
+			canReview,
+			canWorkIn,
+			myPrincipal,
+			reviewStatusFor,
 			isPending,
 			isLoading: discussion.isLoading,
 			isError: discussion.isError,
 			onRetry: () => void discussion.refetch(),
 			onReply,
 			onComment,
-			onDecide
+			onDecide,
+			onReview,
+			onWorkedIn
 		})]
 	});
 }
@@ -114372,6 +116434,8 @@ function kindLabelKey(kind) {
 		case "reopened": return "oq.history.kind.reopened";
 		case "suggestionAccepted": return "oq.history.kind.suggestionAccepted";
 		case "suggestionDeclined": return "oq.history.kind.suggestionDeclined";
+		case "suggestionReviewed": return "oq.history.kind.suggestionReviewed";
+		case "suggestionWorkedIn": return "oq.history.kind.suggestionWorkedIn";
 		default: return "oq.history.kind.answerEdited";
 	}
 }
@@ -114379,10 +116443,12 @@ function kindLabelKey(kind) {
 function kindAccent(kind) {
 	switch (kind) {
 		case "approved":
-		case "suggestionAccepted": return "bg-success";
+		case "suggestionAccepted":
+		case "suggestionWorkedIn": return "bg-success";
 		case "approvalWithdrawn":
 		case "suggestionDeclined": return "bg-destructive";
-		case "markedFinal": return "bg-primary";
+		case "markedFinal":
+		case "suggestionReviewed": return "bg-primary";
 		case "reopened": return "bg-muted-foreground";
 		default: return "bg-foreground/40";
 	}
@@ -115521,7 +117587,8 @@ function initialTab(requested, isOwner) {
 function OpeningQuestionsPage() {
 	const { t } = useI18n();
 	const demo = useDemo();
-	const role = useRealAccessGrant()?.role;
+	const realGrant = useRealAccessGrant();
+	const role = realGrant?.role;
 	const isAdmin = isAdminRole(role);
 	const isOwner = isOpeningQuestionsOwner(role);
 	const viewerRole = role;
@@ -115612,7 +117679,9 @@ function OpeningQuestionsPage() {
 	const replySuggestion = useReplyToOpeningQuestionSuggestion();
 	const postComment = usePostOpeningQuestionComment();
 	const decideSuggestion = useDecideOpeningQuestionSuggestion();
-	const anyPending = saveAnswer.isPending || approve.isPending || withdraw.isPending || markFinal.isPending || markFinalBatch.isPending || reopen.isPending || postSuggestion.isPending || replySuggestion.isPending || postComment.isPending || decideSuggestion.isPending;
+	const reviewSuggestion = useReviewOpeningQuestionSuggestion();
+	const workedInSuggestion = useMarkOpeningQuestionSuggestionWorkedIn();
+	const anyPending = saveAnswer.isPending || approve.isPending || withdraw.isPending || markFinal.isPending || markFinalBatch.isPending || reopen.isPending || postSuggestion.isPending || replySuggestion.isPending || postComment.isPending || decideSuggestion.isPending || reviewSuggestion.isPending || workedInSuggestion.isPending;
 	const storeNumber = storeInfo?.storeNumber ?? "";
 	const location = storeInfo?.locationName ?? "";
 	const myPendingQuestions = (0, import_react.useMemo)(() => (myQuestionsList.data ?? []).filter((view) => !view.myApproved && !view.isFinal && ownsOpeningQuestionArea(viewerRole, view.question.area)), [myQuestionsList.data, viewerRole]);
@@ -115716,6 +117785,7 @@ function OpeningQuestionsPage() {
 					marked: result.markedCount.toString(),
 					skipped: result.skippedCount.toString()
 				}));
+				if (result.skippedCount > 0n) ue(t("oq.review.batchBlocked", { count: result.skippedCount.toString() }));
 			},
 			onError: () => ue.error(t("oq.batch.error"))
 		});
@@ -115932,6 +118002,7 @@ function OpeningQuestionsPage() {
 				viewerRole,
 				canFinalize,
 				isPending: anyPending,
+				myPrincipal: realGrant?.principal.toText(),
 				filterActive: hasFilters(filter),
 				batchMode,
 				selected,
@@ -116005,6 +118076,22 @@ function OpeningQuestionsPage() {
 					accept
 				}, {
 					onSuccess: () => ue.success(t("oq.card.decisionRecorded")),
+					onError: () => ue.error(t("oq.card.actionError"))
+				}),
+				onReview: (id, suggestionId, choice, comment) => reviewSuggestion.mutate({
+					id,
+					suggestionId,
+					choice,
+					comment
+				}, {
+					onSuccess: () => ue.success(t("oq.review.saved")),
+					onError: () => ue.error(t("oq.review.error"))
+				}),
+				onWorkedIn: (id, suggestionId) => workedInSuggestion.mutate({
+					id,
+					suggestionId
+				}, {
+					onSuccess: () => ue.success(t("oq.review.workedInToast")),
 					onError: () => ue.error(t("oq.card.actionError"))
 				})
 			}),
@@ -116663,18 +118750,25 @@ function QuestionCard({ view, ...actions }) {
 							disabled: actions.isPending,
 							onClick: () => actions.onReopen(q.id),
 							children: t("oq.card.reopen")
-						})] }) : actions.canFinalize && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
-							type: "button",
-							variant: "outline",
-							size: "sm",
-							className: "touch-target",
-							"data-ocid": "oq.question.mark_final_button",
-							disabled: actions.isPending,
-							onClick: () => actions.onMarkFinal(q.id),
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
-								className: "h-4 w-4",
-								"aria-hidden": "true"
-							}), t("oq.card.markFinal")]
+						})] }) : actions.canFinalize && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-col items-start gap-1",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+								type: "button",
+								variant: "outline",
+								size: "sm",
+								className: "touch-target",
+								"data-ocid": "oq.question.mark_final_button",
+								disabled: actions.isPending || view.blocksFinal,
+								onClick: () => actions.onMarkFinal(q.id),
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
+									className: "h-4 w-4",
+									"aria-hidden": "true"
+								}), t("oq.card.markFinal")]
+							}), view.blocksFinal && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								"data-ocid": "oq.question.blocks_final",
+								className: "text-xs text-muted-foreground",
+								children: t("oq.review.blocksFinal", { count: view.suggestionReviews.reduce((sum, s) => sum + s.pendingCount, 0n).toString() })
+							})]
 						})
 					}),
 					suggesting ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -116744,9 +118838,14 @@ function QuestionCard({ view, ...actions }) {
 						view,
 						isPending: actions.isPending,
 						canDecide: actions.isAdmin,
+						canReview: ownsQuestion,
+						canWorkIn: actions.isAdmin || ownsQuestion,
+						myPrincipal: actions.myPrincipal,
 						onReply: (suggestionId, text) => actions.onReply(q.id, suggestionId, text),
 						onComment: (text) => actions.onComment(q.id, text),
-						onDecide: (suggestionId, accept) => actions.onDecide(q.id, suggestionId, accept)
+						onDecide: (suggestionId, accept) => actions.onDecide(q.id, suggestionId, accept),
+						onReview: (suggestionId, choice, comment) => actions.onReview(q.id, suggestionId, choice, comment),
+						onWorkedIn: (suggestionId) => actions.onWorkedIn(q.id, suggestionId)
 					}),
 					openSuggestion && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 						className: "text-xs text-muted-foreground",
@@ -117191,12 +119290,12 @@ function OrientationRoadieRow({ row, index, canManage, canPresent, canOverride, 
 				})]
 			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "flex shrink-0 flex-col items-end gap-2",
-				children: row.present ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+				children: row.present ? canManage && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
 					type: "button",
 					variant: "outline",
 					className: "touch-target",
 					"data-ocid": `orientation.roadie.undo_button.${index + 1}`,
-					disabled: !canManage || presentPending,
+					disabled: presentPending,
 					onClick: () => onUndoPresent(row.roadieId),
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Undo2, {
 						className: "mr-2 h-4 w-4",
@@ -117209,11 +119308,11 @@ function OrientationRoadieRow({ row, index, canManage, canPresent, canOverride, 
 						className: "h-4 w-4",
 						"aria-hidden": "true"
 					}), c.paperworkIncomplete]
-				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+				}) : canPresent && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
 					type: "button",
 					className: "touch-target min-w-[7rem]",
 					"data-ocid": `orientation.roadie.present_button.${index + 1}`,
-					disabled: !canPresent || presentPending,
+					disabled: presentPending,
 					onClick: () => onMarkPresent(row.roadieId),
 					children: [presentPending ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
 						className: "mr-2 h-4 w-4 animate-spin",
@@ -118007,7 +120106,7 @@ function OrientationPage() {
 	const role = access.kind === "granted" ? access.grant.role : void 0;
 	const canManage = canArchive(role);
 	const mayView = canOrientation(role);
-	const canPresent = mayView;
+	const canPresent = canManageCheckIns(role);
 	const { data: storeInfo } = useStoreInfo();
 	const timeZone = storeInfo?.timeZone || "America/Chicago";
 	const { data: schedule } = useSchedule();
@@ -123355,7 +125454,8 @@ function OpeningQuestionsAlertCard() {
 	const needsApproval = Number(data.needsMyApproval);
 	const newActivity = Number(data.newSuggestionsOrReplies);
 	const decisionsDue = realRole === Role.admin ? Number(data.decisionsDue) : 0;
-	const total = needsApproval + newActivity + decisionsDue;
+	const unreviewed = Number(data.unreviewedSuggestions);
+	const total = needsApproval + newActivity + decisionsDue + unreviewed;
 	if (total === 0) return null;
 	const rows = [
 		{
@@ -123368,6 +125468,12 @@ function OpeningQuestionsAlertCard() {
 			key: "activity",
 			count: newActivity,
 			label: t("oq.today.newActivity", { count: newActivity }),
+			icon: MessageSquare
+		},
+		{
+			key: "unreviewed",
+			count: unreviewed,
+			label: t("oq.today.unreviewed", { count: unreviewed }),
 			icon: MessageSquare
 		},
 		{
@@ -124259,19 +126365,19 @@ function GuardedDashboard() {
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DashboardPage, {})
 	});
 }
-/** The Admin page, blocked for roles that cannot use it. */
+/** The Admin page, blocked for roles that cannot view it (Leadership reads it read-only). */
 function GuardedAdmin() {
 	const role = useRole();
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RouteGuard, {
-		allowed: canAdmin(role),
+		allowed: canViewAdmin(role),
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AdminPage, {})
 	});
 }
-/** The approvals queue, blocked for roles that cannot use it. */
+/** The approvals queue, blocked for roles that cannot view it (Leadership reads it read-only). */
 function GuardedApprovals() {
 	const role = useRole();
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RouteGuard, {
-		allowed: canApproveSignups(role),
+		allowed: canViewApprovals(role),
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ApprovalsPage, {})
 	});
 }

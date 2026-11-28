@@ -1,5 +1,6 @@
 import Map "mo:core/Map";
 import Principal "mo:core/Principal";
+import Time "mo:core/Time";
 import Common "../types/common";
 import Store "../types/store";
 import Roadie "../types/roadie";
@@ -8,6 +9,7 @@ import Access "../types/access";
 import Phase23 "../types/phase23";
 import OpeningQuestions "../types/openingquestions";
 import CrewEvents "../types/crewevents";
+import Activity "../types/activity";
 import OqlTypes "../types/oql";
 import Auth "auth";
 import OpeningQuestionsLib "openingquestions";
@@ -25,14 +27,10 @@ import CoverageLib "coverage";
 /// so a row the rule refuses never reaches the caller.
 module {
   /// The roles that may read the roster-wide manager tables: Admin, Managing
-  /// Partner, Store Manager, Training Manager, Kitchen Manager, Service
-  /// Manager.
+  /// Partner, Store Manager, Training Manager, Kitchen Manager, Service Manager
+  /// or the read-only Leadership viewer.
   func isManagerReader(role : Common.Role) : Bool {
-    Auth.roleHasAdminRights(role)
-      or role == #storeManager
-      or role == #trainingManager
-      or role == #kitchenManager
-      or role == #serviceManager;
+    Auth.roleCanReadManagerTables(role);
   };
 
   /// The roles that may read the roster at all (any role except Kiosk and
@@ -103,7 +101,8 @@ module {
   };
 
   /// True when the caller's real role may review sign-ups (Admin, Managing
-  /// Partner, Store Manager, Kitchen Manager, Service Manager).
+  /// Partner, Store Manager, Kitchen Manager, Service Manager or the read-only
+  /// Leadership viewer).
   public func canSeeSignups(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -111,13 +110,13 @@ module {
   ) : Bool {
     ignore demoState;
     switch (realRole(accessGrants, caller)) {
-      case (?role) { Auth.roleHasFourAreaAccess(role) };
+      case (?role) { Auth.roleHasFourAreaAccess(role) or Auth.isReadOnlyViewer(role) };
       case null { false };
     };
   };
 
   /// True when the caller's real role may read attendance and alerts (Admin,
-  /// Managing Partner, Store Manager).
+  /// Managing Partner, Store Manager or the read-only Leadership viewer).
   public func canSeeAttendance(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -125,13 +124,14 @@ module {
   ) : Bool {
     ignore demoState;
     switch (realRole(accessGrants, caller)) {
-      case (?role) { Auth.roleHasAdminRights(role) or role == #storeManager };
+      case (?role) { Auth.roleHasAdminRights(role) or role == #storeManager or Auth.isReadOnlyViewer(role) };
       case null { false };
     };
   };
 
   /// True when the caller's real role may read orientation sessions (Admin,
-  /// Managing Partner, Store Manager, Training Manager, Visiting Manager).
+  /// Managing Partner, Store Manager, Training Manager, Visiting Manager or the
+  /// read-only Leadership viewer).
   public func canSeeOrientation(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -143,7 +143,8 @@ module {
         Auth.roleHasAdminRights(role)
           or role == #storeManager
           or role == #trainingManager
-          or role == #visitingManager;
+          or role == #visitingManager
+          or Auth.isReadOnlyViewer(role);
       };
       case null { false };
     };
@@ -403,10 +404,24 @@ module {
 
   /// Build one opening question row without a role check. `readyForFinal` uses
   /// the Opening Questions domain rule: not final and every live owner approved.
+  /// The suggestion counts describe the review/closure/reminder state: open
+  /// suggestions, closed as incorporated (Accept or Worked in) or not adopted
+  /// (Decline), open suggestions still awaiting an assigned manager's review
+  /// (which block Final), and suggestions still unreviewed by an assigned
+  /// manager 48 hours after they were posted.
   public func openingQuestionRow(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     question : OpeningQuestions.OpeningQuestion,
   ) : OqlTypes.OpeningQuestionRow {
+    let now = Time.now();
+    let windowNs : Int = 172_800_000_000_000;
+    let openSuggestions = question.suggestions.filter(func(s) = s.state == #open);
+    let pendingReview = openSuggestions.filter(func(s) =
+      OpeningQuestionsLib.suggestionBlocksFinal(accessGrants, question, s)
+    ).size();
+    let unreviewedReminder = openSuggestions.filter(func(s) =
+      s.createdAt + windowNs <= now and OpeningQuestionsLib.suggestionBlocksFinal(accessGrants, question, s)
+    ).size();
     {
       id = question.id;
       owner = question.id.toText();
@@ -422,6 +437,11 @@ module {
       final = question.finalizedBy != null;
       readyForFinal = OpeningQuestionsLib.isReadyForFinal(accessGrants, question);
       approvalCount = question.approvals.size();
+      openSuggestionCount = openSuggestions.size();
+      incorporatedCount = question.suggestions.filter(func(s) = s.closure == ?#incorporated).size();
+      notAdoptedCount = question.suggestions.filter(func(s) = s.closure == ?#notAdopted).size();
+      pendingReviewCount = pendingReview;
+      unreviewedReminderCount = unreviewedReminder;
     };
   };
 
@@ -525,6 +545,21 @@ module {
       shiftCapacity = cov.shiftCapacity;
       shortShifts = cov.shortShifts;
       stillToHire = cov.stillToHire;
+    };
+  };
+
+  /// Build one activity-session row without a role check. The `owner` column is
+  /// the session id as text; the entity's rule allows only the Managing Partner.
+  public func activitySessionRow(session : Activity.ActivitySession) : OqlTypes.ActivitySessionRow {
+    {
+      id = session.id;
+      owner = session.id.toText();
+      displayName = session.displayName;
+      role = roleText(session.role);
+      signedInAt = session.signedInAt;
+      signedOutAt = session.signedOutAt;
+      totalDurationNs = session.totalDurationNs;
+      pageCount = session.pageCount;
     };
   };
 

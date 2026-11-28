@@ -42,6 +42,7 @@ export interface AlertSummary {
     decisionsDue: bigint;
     newSuggestionsOrReplies: bigint;
     readyForFinal: bigint;
+    unreviewedSuggestions: bigint;
     needsMyApproval: bigint;
 }
 export interface Approval {
@@ -223,6 +224,14 @@ export interface CrewSummary {
     roadieCount: bigint;
     isDemo: boolean;
     leaderPrincipal?: Principal;
+}
+export interface CsvRow {
+    displayName: string;
+    role: string;
+    signedOutAt?: Timestamp;
+    totalDurationNs: bigint;
+    signedInAt: Timestamp;
+    pageCount: bigint;
 }
 export interface DailyEmailStatus {
     lastSentAt?: Timestamp;
@@ -582,6 +591,13 @@ export interface NudgeAlert {
     sentAt: Timestamp;
     senderName: string;
 }
+export interface OnlineUserView {
+    principal: Principal;
+    displayName: string;
+    role: Role;
+    lastHeartbeatAt: Timestamp;
+    signedInAt: Timestamp;
+}
 export interface OpeningQuestion {
     id: QuestionId;
     suggestions: Array<Suggestion>;
@@ -653,6 +669,14 @@ export interface OverviewRow {
 export interface OwnerView {
     principal: Principal;
     displayName: string;
+}
+export type PageVisitId = bigint;
+export interface PageVisitView {
+    id: PageVisitId;
+    startedAt: Timestamp;
+    recordLabel?: string;
+    pageName: string;
+    durationNs: bigint;
 }
 export interface PaperworkItemDate {
     itemId: string;
@@ -742,12 +766,14 @@ export interface QuestionView {
     question: OpeningQuestion;
     owners: Array<OwnerView>;
     inputApprovals: Array<OwnerView>;
+    suggestionReviews: Array<SuggestionReviewSummary>;
     openSuggestionCount: bigint;
     readyForFinal: boolean;
     isFinal: boolean;
     replyCount: bigint;
     commentCount: bigint;
     finalizedByName?: string;
+    blocksFinal: boolean;
 }
 export interface Result {
     hasMore: boolean;
@@ -834,6 +860,27 @@ export interface SectionProgress {
     answered: bigint;
     sectionTitle: string;
     sectionOrder: bigint;
+}
+export interface SessionFilter {
+    principal?: Principal;
+    toDay?: DateOnly;
+    role?: Role;
+    fromDay?: DateOnly;
+}
+export type SessionId = bigint;
+export interface SessionPage {
+    total: bigint;
+    sessions: Array<SessionView>;
+}
+export interface SessionView {
+    id: SessionId;
+    principal: Principal;
+    displayName: string;
+    role: Role;
+    signedOutAt?: Timestamp;
+    totalDurationNs: bigint;
+    signedInAt: Timestamp;
+    pageCount: bigint;
 }
 export interface ShiftBoard {
     eventId: EventId;
@@ -993,15 +1040,40 @@ export interface StoreTemplateFile {
 export interface Suggestion {
     id: SuggestionId;
     discussionEndsAt: Timestamp;
+    reviews: Array<SuggestionReview>;
     note: string;
     createdAt: Timestamp;
     author: Principal;
+    closure?: SuggestionClosure;
     state: SuggestionState;
     proposedAnswer: string;
+    workedInAt?: Timestamp;
+    workedInBy?: Principal;
     decidedAt?: Timestamp;
     decidedBy?: Principal;
 }
 export type SuggestionId = bigint;
+export interface SuggestionReview {
+    reviewedAt: Timestamp;
+    comment: string;
+    choice: ReviewChoice;
+    reviewer: Principal;
+}
+export interface SuggestionReviewStatus {
+    manager: Principal;
+    pending: boolean;
+    displayName: string;
+    reviewedAt?: Timestamp;
+    comment?: string;
+    choice?: ReviewChoice;
+    reviewed: boolean;
+}
+export interface SuggestionReviewSummary {
+    pendingCount: bigint;
+    suggestionId: SuggestionId;
+    reviewers: Array<SuggestionReviewStatus>;
+    blocksFinal: boolean;
+}
 export type TemplateLoadResult = {
     __kind__: "ok";
     ok: TemplatePreview;
@@ -1236,8 +1308,10 @@ export enum QuestionChangeKind {
     markedFinal = "markedFinal",
     approved = "approved",
     approvalWithdrawn = "approvalWithdrawn",
+    suggestionReviewed = "suggestionReviewed",
     suggestionAccepted = "suggestionAccepted",
-    suggestionDeclined = "suggestionDeclined"
+    suggestionDeclined = "suggestionDeclined",
+    suggestionWorkedIn = "suggestionWorkedIn"
 }
 export enum QuestionTab {
     all = "all",
@@ -1246,6 +1320,10 @@ export enum QuestionTab {
     decisionDue = "decisionDue",
     readyForFinal = "readyForFinal",
     needsMyApproval = "needsMyApproval"
+}
+export enum ReviewChoice {
+    support = "support",
+    dontSupport = "dontSupport"
 }
 export enum RoadieStage {
     hired = "hired",
@@ -1284,6 +1362,10 @@ export enum RosterState {
 export enum Shift {
     am = "am",
     pm = "pm"
+}
+export enum SuggestionClosure {
+    incorporated = "incorporated",
+    notAdopted = "notAdopted"
 }
 export enum SuggestionState {
     open = "open",
@@ -1325,6 +1407,10 @@ export interface backendInterface {
      * / Acknowledge an alert (Admin/Store Manager only).
      */
     acknowledgeAlert(id: AlertId): Promise<void>;
+    /**
+     * / Record a heartbeat for the caller's open session and page visit.
+     */
+    activityHeartbeat(sessionId: SessionId, pageVisitId: PageVisitId): Promise<void>;
     /**
      * / Add a trainer note (Trainer, Training Manager, Kitchen Manager, Service
      * / Manager, Store Manager, Managing Partner or Admin). A Trainer may add only
@@ -1485,6 +1571,14 @@ export interface backendInterface {
      */
     downloadStoreTemplate(): Promise<StoreTemplateFile>;
     /**
+     * / End a page visit, storing its duration.
+     */
+    endActivityPageView(sessionId: SessionId, pageVisitId: PageVisitId): Promise<void>;
+    /**
+     * / Sign the caller out: end the open page visit and close the session.
+     */
+    endActivitySession(sessionId: SessionId): Promise<void>;
+    /**
      * / Re-seed the store when it has no positions yet. Idempotent; returns true
      * / when a seed was applied, false when the store already had positions.
      */
@@ -1495,6 +1589,10 @@ export interface backendInterface {
      */
     excuseAbsentAlert(id: AlertId, reason: string): Promise<void>;
     execute(qJson: string): Promise<Result>;
+    /**
+     * / The CSV rows for the filtered sessions, newest first. Managing Partner only.
+     */
+    exportActivitySessionsCsv(filter: SessionFilter): Promise<Array<CsvRow>>;
     /**
      * / Find duplicate cards matching a submission (Admin/Store Manager only).
      * / Each match names the matched roadie and their main position.
@@ -1725,6 +1823,19 @@ export interface backendInterface {
      */
     listAccessGrants(): Promise<Array<AccessGrant>>;
     /**
+     * / The people currently online (active in the last 3 minutes). Managing
+     * / Partner only.
+     */
+    listActivityOnlineNow(): Promise<Array<OnlineUserView>>;
+    /**
+     * / One session's page visits, oldest first. Managing Partner only.
+     */
+    listActivitySessionPageVisits(sessionId: SessionId): Promise<Array<PageVisitView>>;
+    /**
+     * / The filtered sessions list, newest first, paginated. Managing Partner only.
+     */
+    listActivitySessions(filter: SessionFilter, offset: bigint, limit: bigint): Promise<SessionPage>;
+    /**
      * / List alerts (Admin/Store Manager only).
      */
     listAlerts(): Promise<Array<Alert>>;
@@ -1848,6 +1959,11 @@ export interface backendInterface {
      */
     markOpeningQuestionFinal(id: QuestionId): Promise<void>;
     /**
+     * / Close a suggestion as incorporated by working the change into the answer
+     * / (assigned managers only). The answer text is not changed here.
+     */
+    markOpeningQuestionSuggestionWorkedIn(id: QuestionId, suggestionId: SuggestionId): Promise<void>;
+    /**
      * / Mark several questions final at once (Managing Partner only). Returns how
      * / many were marked final and how many were skipped because they were no
      * / longer ready.
@@ -1880,7 +1996,9 @@ export interface backendInterface {
      */
     postOpeningQuestionComment(id: QuestionId, text: string): Promise<void>;
     /**
-     * / Post a suggested change, opening a 48-hour discussion.
+     * / Post a suggested change, opening a 48-hour discussion. Emails each
+     * / assigned manager (except the poster) with the question, suggestion and a
+     * / link.
      */
     postOpeningQuestionSuggestion(id: QuestionId, proposedAnswer: string, note: string): Promise<void>;
     /**
@@ -1941,6 +2059,11 @@ export interface backendInterface {
      * / Re-sign a roadie's availability (Admin/Store Manager only).
      */
     resignAvailability(id: RoadieId, signature: SignatureRef): Promise<void>;
+    /**
+     * / Record the caller's own Support / Don't support review of a suggestion
+     * / (assigned managers only).
+     */
+    reviewOpeningQuestionSuggestion(id: QuestionId, suggestionId: SuggestionId, choice: ReviewChoice, comment: string): Promise<void>;
     /**
      * / Save one roadie's answer, reason and follow-up note for an event.
      */
@@ -2048,6 +2171,14 @@ export interface backendInterface {
      * / the real clock.
      */
     setPretendDate(pretendDate: PretendDate | null): Promise<DemoActionResult>;
+    /**
+     * / Start a page visit within a session and return its id.
+     */
+    startActivityPageView(sessionId: SessionId, pageName: string, recordLabel: string | null): Promise<PageVisitId>;
+    /**
+     * / Start a session for the signed-in caller and return its id.
+     */
+    startActivitySession(): Promise<SessionId>;
     /**
      * / Submit a new sign-up from the kiosk (Kiosk, Store Manager or Admin only).
      */

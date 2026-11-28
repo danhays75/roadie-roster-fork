@@ -25,6 +25,7 @@ import Access "types/access";
 import Phase23 "types/phase23";
 import OpeningQuestions "types/openingquestions";
 import CrewEvents "types/crewevents";
+import Activity "types/activity";
 
 import StoreApi "mixins/store-api";
 import RoadieApi "mixins/roadie-api";
@@ -39,8 +40,10 @@ import DemoApi "mixins/demo-api";
 import OpeningQuestionsApi "mixins/openingquestions-api";
 import CrewEventsApi "mixins/crewevents-api";
 import CoverageApi "mixins/coverage-api";
+import ActivityApi "mixins/activity-api";
 import ApiDocMixin "mixins/api-doc";
 import OpeningQuestionsLib "lib/openingquestions";
+import ActivityLib "lib/activity";
 import Clock "lib/clock";
 import OqlLib "lib/oql";
 import OqlTypes "types/oql";
@@ -108,6 +111,15 @@ actor {
   // per event and roadie. No events are built in.
   let crewEvents : Map.Map<Common.CrewEventId, CrewEvents.CrewEvent>;
   let eventInvites : Map.Map<Text, CrewEvents.EventInvite>;
+
+  // Activity Log storage: one session per sign-in and one page visit per page
+  // opened, plus their id counters. Only the Managing Partner may read them.
+  let activitySessions : Map.Map<Activity.SessionId, Activity.ActivitySession>;
+  let activityPageVisits : Map.Map<Activity.PageVisitId, Activity.ActivityPageVisit>;
+  let activityCounters : {
+    var nextActivitySessionId : Nat;
+    var nextActivityPageVisitId : Nat;
+  };
 
   let counters : {
     var nextRoadieId : Nat;
@@ -196,6 +208,9 @@ actor {
   include CoverageApi(accessGrants, demoState, roadies, positions);
   include KioskApi(accessGrants, kioskPin, demoState);
 
+  // --- Activity Log ---
+  include ActivityApi(accessGrants, activitySessions, activityPageVisits, activityCounters);
+
   // --- Demo mode ---
   include DemoApi(
     accessGrants,
@@ -269,7 +284,19 @@ actor {
       #nanoseconds(delayNs.toNat()),
       func() : async () {
         // Arm the next day's timer first, so a trapping send cannot stop it.
-        armDailyEmailTimer<system>();
+  armDailyEmailTimer<system>();
+
+  // --- Daily Activity Log retention timer ---
+  // Drops activity entries older than 180 days. Re-armed after every run and on
+  // every upgrade (the actor body runs on each install and upgrade), so the
+  // prune keeps firing on a daily cadence.
+  func armActivityRetentionTimer<system>() : () {
+    ignore Timer.recurringTimer<system>(#hours(24), func() : async () {
+      ActivityLib.pruneOld(activitySessions, activityPageVisits, Time.now());
+    });
+  };
+  armActivityRetentionTimer<system>();
+
         await OpeningQuestionsLib.runDailyEmail(
           accessGrants,
           demoState,
@@ -511,6 +538,11 @@ actor {
           final = false;
           readyForFinal = false;
           approvalCount = 0;
+          openSuggestionCount = 0;
+          incorporatedCount = 0;
+          notAdoptedCount = 0;
+          pendingReviewCount = 0;
+          unreviewedReminderCount = 0;
         })
         .payload("id", func q = q.id)
         .payload("owner", func q = q.owner)
@@ -521,6 +553,11 @@ actor {
         .payload("final", func q = q.final)
         .payload("readyForFinal", func q = q.readyForFinal)
         .payload("approvalCount", func q = q.approvalCount)
+        .payload("openSuggestionCount", func q = q.openSuggestionCount)
+        .payload("incorporatedCount", func q = q.incorporatedCount)
+        .payload("notAdoptedCount", func q = q.notAdoptedCount)
+        .payload("pendingReviewCount", func q = q.pendingReviewCount)
+        .payload("unreviewedReminderCount", func q = q.unreviewedReminderCount)
         .ownedByWith("owner", func (subject, _) = OqlLib.canSeeOpeningQuestions(accessGrants, demoState, subject))
         .controllerOrScoped()
         .build(),
@@ -667,6 +704,35 @@ actor {
         .payload("accessEndsAt", func r = r.accessEndsAt)
         .ownedByWith("owner", func (subject, owner) = owner == #text(subject.toText()))
         .scopedPerUser()
+        .build(),
+      // Activity sessions: readable only by the Managing Partner (real,
+      // non-expired role). The owner column is the session id as text.
+      Entity.manual<OqlTypes.ActivitySessionRow>(
+        "activitySession",
+        func () = activitySessions.values().map(func(s) = OqlLib.activitySessionRow(s)),
+        "ActivitySessionRow",
+        "id",
+      )
+        .sample({
+          id = 0;
+          owner = "";
+          displayName = "";
+          role = "admin";
+          signedInAt = 0;
+          signedOutAt = ?0;
+          totalDurationNs = 0;
+          pageCount = 0;
+        })
+        .payload("id", func s = s.id)
+        .payload("owner", func s = s.owner)
+        .payload("displayName", func s = s.displayName)
+        .payload("role", func s = s.role)
+        .payload("signedInAt", func s = s.signedInAt)
+        .payload("signedOutAt", func s = s.signedOutAt)
+        .payload("totalDurationNs", func s = s.totalDurationNs)
+        .payload("pageCount", func s = s.pageCount)
+        .ownedByWith("owner", func (subject, _) = ActivityLib.canReadActivityLog(accessGrants, subject))
+        .controllerOrScoped()
         .build(),
     ];
   });

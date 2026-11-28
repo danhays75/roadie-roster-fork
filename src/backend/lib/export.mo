@@ -47,7 +47,7 @@ module {
     counters : Counters,
     caller : Principal,
   ) : Export.ExportData {
-    Auth.requireManager(accessGrants, demoState, caller);
+    Auth.requireManagerReader(accessGrants, demoState, caller);
     if (Auth.demoActive(demoState)) {
       ignore ChangeLog.recordDemo(changeLog, counters, caller, "buildFullExport", null, true, "Built the Full export");
     } else {

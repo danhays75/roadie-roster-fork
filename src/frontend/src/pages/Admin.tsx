@@ -8,11 +8,12 @@ import { PositionsPanel } from "@/components/admin/PositionsPanel";
 import { SchedulePanel } from "@/components/admin/SchedulePanel";
 import { StoreInfoPanel } from "@/components/admin/StoreInfoPanel";
 import { TemplatePanel } from "@/components/admin/TemplatePanel";
-import { useAccessState } from "@/hooks/useAccess";
+import { canViewActivityLog, useAccessState } from "@/hooks/useAccess";
 import { useDemo } from "@/hooks/useDemo";
 import { useI18n } from "@/hooks/useI18n";
 import { usePositions } from "@/hooks/useQueries";
 import { useSeedWhenEmpty } from "@/hooks/useSeeding";
+import ActivityLogPage from "@/pages/ActivityLog";
 import UniformsPage from "@/pages/Uniforms";
 import { useState } from "react";
 
@@ -25,7 +26,8 @@ type AdminTab =
   | "template"
   | "crews"
   | "uniforms"
-  | "openingQuestions";
+  | "openingQuestions"
+  | "activityLog";
 
 export default function AdminPage() {
   const { t } = useI18n();
@@ -41,6 +43,10 @@ export default function AdminPage() {
     viewerRole === Role.admin ||
     viewerRole === Role.managingPartner ||
     viewerRole === Role.storeManager;
+
+  // The Activity Log is Managing-Partner only; the backend refuses every other
+  // role, so the tab is hidden for everyone else.
+  const canSeeActivityLog = canViewActivityLog(viewerRole);
 
   // Seed the store once when it has no positions yet so the admin page shows
   // the seeded positions, schedule, store info, checklists and retention.
@@ -80,6 +86,9 @@ export default function AdminPage() {
       : []),
     ...(showRealSettings
       ? [{ key: "access" as const, label: t("admin.section.access") }]
+      : []),
+    ...(canSeeActivityLog
+      ? [{ key: "activityLog" as const, label: t("admin.section.activityLog") }]
       : []),
   ];
 
@@ -124,6 +133,7 @@ export default function AdminPage() {
       {activeTab === "openingQuestions" && <OpeningQuestionsPanel />}
       {activeTab === "crews" && canSeeCrews && <CrewsPanel />}
       {activeTab === "access" && <AccessPanel />}
+      {activeTab === "activityLog" && canSeeActivityLog && <ActivityLogPage />}
     </div>
   );
 }

@@ -20,8 +20,12 @@ export function KioskReviewStep({
 }) {
   const t = useKioskCopy();
 
+  const fullName = [details.firstName.trim(), details.lastName.trim()]
+    .filter(Boolean)
+    .join(" ");
+
   const rows: Array<{ label: string; value: string }> = [
-    { label: t("field.name"), value: details.name },
+    { label: t("field.name"), value: fullName },
     {
       label: t("field.preferredName"),
       value: details.preferredName || t("common.none"),

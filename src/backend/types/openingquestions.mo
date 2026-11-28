@@ -24,11 +24,39 @@ module {
     #dan;
   };
 
-  /// The state of a suggested change.
+  /// The state of a suggested change. `#open` is still under review; `#accepted`
+  /// means it was closed as incorporated (by Accept or by Worked in) and
+  /// `#declined` means it was closed as not adopted (by Decline). The answer
+  /// text itself only ever changes through Edit answer, never through Accept.
   public type SuggestionState = {
     #open;
     #accepted;
     #declined;
+  };
+
+  /// How a suggestion was closed. `#incorporated` covers Accept and Worked in
+  /// (the change was worked into the answer); `#notAdopted` covers Decline.
+  public type SuggestionClosure = {
+    #incorporated;
+    #notAdopted;
+  };
+
+  /// An assigned manager's review choice on a suggestion: Support or Don't
+  /// support. A review always carries one of these plus a comment.
+  public type ReviewChoice = {
+    #support;
+    #dontSupport;
+  };
+
+  /// One assigned manager's review of a suggestion: which manager reviewed it,
+  /// their Support / Don't support choice, their review comment text, and when
+  /// they reviewed. A manager reviews once and may update their own review
+  /// later, so there is at most one review per manager per suggestion.
+  public type SuggestionReview = {
+    reviewer : Principal;
+    choice : ReviewChoice;
+    comment : Text;
+    reviewedAt : Common.Timestamp;
   };
 
   /// One owner's approval of a question.
@@ -38,6 +66,13 @@ module {
   };
 
   /// A suggested change to a question's answer, with a 48-hour discussion.
+  /// `reviews` holds each assigned manager's Support / Don't support review;
+  /// `workedInBy` / `workedInAt` record a manager closing the suggestion as
+  /// incorporated by editing the answer (Worked in). `closure` is null while
+  /// the suggestion is open and set once it is closed as incorporated or not
+  /// adopted. `state` keeps its existing meaning: `#open` while under review,
+  /// `#accepted` when closed as incorporated, `#declined` when closed as not
+  /// adopted.
   public type Suggestion = {
     id : SuggestionId;
     author : Principal;
@@ -48,6 +83,50 @@ module {
     state : SuggestionState;
     decidedBy : ?Principal;
     decidedAt : ?Common.Timestamp;
+    reviews : [SuggestionReview];
+    workedInBy : ?Principal;
+    workedInAt : ?Common.Timestamp;
+    closure : ?SuggestionClosure;
+  };
+
+  /// One assigned manager's review status on a suggestion, as the app shows it:
+  /// the manager, their display name, whether they have reviewed, and their
+  /// choice and comment when they have. `pending` is true while the manager has
+  /// not reviewed.
+  public type SuggestionReviewStatus = {
+    manager : Principal;
+    displayName : Text;
+    reviewed : Bool;
+    choice : ?ReviewChoice;
+    comment : ?Text;
+    reviewedAt : ?Common.Timestamp;
+    pending : Bool;
+  };
+
+  /// The derived review status of one suggestion: every assigned manager with
+  /// their review or pending state, whether any assigned manager is still
+  /// pending, and whether the suggestion still blocks Final (it is open and at
+  /// least one assigned manager has not reviewed it).
+  public type SuggestionReviewSummary = {
+    suggestionId : SuggestionId;
+    reviewers : [SuggestionReviewStatus];
+    pendingCount : Nat;
+    blocksFinal : Bool;
+  };
+
+  /// One suggestion still unreviewed by an assigned manager 48 hours after it
+  /// was posted, for that manager's daily email and for Decision due. Carries
+  /// the question number and text, the suggestion id and text, who suggested
+  /// it, and when it was posted.
+  public type UnreviewedSuggestion = {
+    questionId : QuestionId;
+    questionNumber : Nat;
+    questionText : Text;
+    suggestionId : SuggestionId;
+    suggestionText : Text;
+    author : Principal;
+    authorName : Text;
+    postedAt : Common.Timestamp;
   };
 
   /// A comment on a question, or a reply in a suggestion's discussion when
@@ -69,6 +148,8 @@ module {
     #reopened;
     #suggestionAccepted;
     #suggestionDeclined;
+    #suggestionReviewed;
+    #suggestionWorkedIn;
   };
 
   /// One entry in a question's history: which question it belongs to, when it
@@ -192,6 +273,11 @@ module {
   /// The list view carries only discussion counts (`commentCount`,
   /// `replyCount`); the full suggestions and comments load separately through
   /// `getOpeningQuestionDiscussion` when a card is opened.
+  /// `suggestionReviews` carries each suggestion's derived review status (who
+  /// has reviewed, who is still pending, and whether it blocks Final) so the
+  /// card can show review progress without loading the full discussion.
+  /// `blocksFinal` is true while any open suggestion still has an assigned
+  /// manager who has not reviewed it.
   public type QuestionView = {
     question : OpeningQuestion;
     owners : [OwnerView];
@@ -211,6 +297,11 @@ module {
     /// The number of replies across the question's suggestions (comments with a
     /// `suggestionId`).
     replyCount : Nat;
+    /// Each suggestion's derived review status, in stored order.
+    suggestionReviews : [SuggestionReviewSummary];
+    /// True while an open suggestion still has an assigned manager who has not
+    /// reviewed it, so the question cannot be marked Final.
+    blocksFinal : Bool;
   };
 
   /// The progress summary shown on the page. `final` counts only questions the
@@ -279,12 +370,16 @@ module {
   };
 
   /// The caller's Opening Questions alerts and counts. `readyForFinal` is
-  /// non-zero only for the Managing Partner.
+  /// non-zero only for the Managing Partner. `unreviewedSuggestions` is the
+  /// number of suggestions still unreviewed by the caller 48 hours after they
+  /// were posted (the caller's own reminder count for the daily email and
+  /// Decision due).
   public type AlertSummary = {
     needsMyApproval : Nat;
     newSuggestionsOrReplies : Nat;
     decisionsDue : Nat;
     readyForFinal : Nat;
+    unreviewedSuggestions : Nat;
   };
 
   // --- Import file shape ---

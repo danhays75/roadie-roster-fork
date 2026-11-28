@@ -67,9 +67,23 @@ mixin (
     OQLib.reopen(accessGrants, demoState, openingQuestions, changeLog, counters, logCounters, caller, id);
   };
 
-  /// Post a suggested change, opening a 48-hour discussion.
+  /// Post a suggested change, opening a 48-hour discussion. Emails each
+  /// assigned manager (except the poster) with the question, suggestion and a
+  /// link.
   public shared ({ caller }) func postOpeningQuestionSuggestion(id : OQ.QuestionId, proposedAnswer : Text, note : Text) : async () {
-    OQLib.postSuggestion(accessGrants, demoState, openingQuestions, changeLog, counters, logCounters, caller, id, proposedAnswer, note);
+    await OQLib.postSuggestion(accessGrants, demoState, openingQuestions, storeInfo, changeLog, counters, logCounters, caller, id, proposedAnswer, note);
+  };
+
+  /// Record the caller's own Support / Don't support review of a suggestion
+  /// (assigned managers only).
+  public shared ({ caller }) func reviewOpeningQuestionSuggestion(id : OQ.QuestionId, suggestionId : OQ.SuggestionId, choice : OQ.ReviewChoice, comment : Text) : async () {
+    OQLib.reviewSuggestion(accessGrants, demoState, openingQuestions, changeLog, counters, logCounters, caller, id, suggestionId, choice, comment);
+  };
+
+  /// Close a suggestion as incorporated by working the change into the answer
+  /// (assigned managers only). The answer text is not changed here.
+  public shared ({ caller }) func markOpeningQuestionSuggestionWorkedIn(id : OQ.QuestionId, suggestionId : OQ.SuggestionId) : async () {
+    OQLib.markSuggestionWorkedIn(accessGrants, demoState, openingQuestions, changeLog, counters, logCounters, caller, id, suggestionId);
   };
 
   /// Reply in a suggestion's discussion.

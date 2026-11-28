@@ -75,7 +75,12 @@ module {
   };
 
   /// One opening question row: id, section, area, question, answer, Final,
-  /// ready for final and approvals.
+  /// ready for final, approvals, and the suggestion review/closure/reminder
+  /// data: how many suggestions are open, how many are closed as incorporated
+  /// (Accept or Worked in) or not adopted (Decline), how many open suggestions
+  /// still have an assigned manager who has not reviewed them (so the question
+  /// cannot be marked Final), and how many suggestions are still unreviewed by
+  /// an assigned manager 48 hours after they were posted.
   public type OpeningQuestionRow = {
     id : Nat;
     owner : Text;
@@ -86,6 +91,11 @@ module {
     final : Bool;
     readyForFinal : Bool;
     approvalCount : Nat;
+    openSuggestionCount : Nat;
+    incorporatedCount : Nat;
+    notAdoptedCount : Nat;
+    pendingReviewCount : Nat;
+    unreviewedReminderCount : Nat;
   };
 
   /// One crew event row: event, start, place and cancelled.
@@ -142,6 +152,20 @@ module {
     registered : Bool;
     approved : Bool;
     accessEndsAt : ?Common.Timestamp;
+  };
+
+  /// One activity-session row: the person, their role at sign-in, sign-in and
+  /// sign-out times, total time and number of pages viewed. Readable only by the
+  /// Managing Partner.
+  public type ActivitySessionRow = {
+    id : Nat;
+    owner : Text;
+    displayName : Text;
+    role : Text;
+    signedInAt : Common.Timestamp;
+    signedOutAt : ?Common.Timestamp;
+    totalDurationNs : Int;
+    pageCount : Nat;
   };
 
   /// One shift-coverage row per position: the position, its house, whether a

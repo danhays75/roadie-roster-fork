@@ -17,13 +17,13 @@ import { useDashboardCopy } from "@/components/dashboard/copy";
 import { usePaperworkIncompleteMap } from "@/components/roadie/RoadieTile";
 import { Button } from "@/components/ui/button";
 import {
-  canApproveSignups,
   canArchive,
   canCoverage,
   canEvents,
   canFinalizeOpeningQuestions,
   canOpeningQuestions,
   canSeeAbsentAlerts,
+  canViewApprovals,
   isAdminRole,
   useAccessState,
   useDemoAwareStoreInfo,
@@ -305,7 +305,7 @@ function DashboardAlerts({
 
   // New hires and absent roadies follow demo mode exactly as their own pages do,
   // so their reads run while demo mode is on and show demo data.
-  const mayApproveSignups = canApproveSignups(role);
+  const mayApproveSignups = canViewApprovals(role);
   const { data: pendingSignups } = usePendingSignups(mayApproveSignups);
   const maySeeAbsent = canSeeAbsentAlerts(role);
   const { data: absentAlerts } = useAbsentAlerts(maySeeAbsent);
@@ -339,6 +339,9 @@ function DashboardAlerts({
   const newActivity = mayReadQuestions
     ? Number(questionAlerts?.newSuggestionsOrReplies ?? 0)
     : 0;
+  const unreviewed = mayReadQuestions
+    ? Number(questionAlerts?.unreviewedSuggestions ?? 0)
+    : 0;
   const decisionsDue =
     mayReadQuestions && isAdminRole(realRole)
       ? Number(questionAlerts?.decisionsDue ?? 0)
@@ -355,6 +358,7 @@ function DashboardAlerts({
     paperwork > 0 ||
     needsApproval > 0 ||
     newActivity > 0 ||
+    unreviewed > 0 ||
     decisionsDue > 0 ||
     readyForFinal > 0 ||
     openAlerts.length > 0;
@@ -424,6 +428,15 @@ function DashboardAlerts({
           count={newActivity}
           label={t("dashboard.alerts.oqNewActivity", { count: newActivity })}
           ocid="dashboard.alerts.oqNewActivity"
+        />
+      )}
+
+      {unreviewed > 0 && (
+        <AttentionRow
+          to="/opening-questions"
+          count={unreviewed}
+          label={t("dashboard.alerts.oqUnreviewed", { count: unreviewed })}
+          ocid="dashboard.alerts.oqUnreviewed"
         />
       )}
 

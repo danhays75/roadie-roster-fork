@@ -101,8 +101,11 @@ function ageInYears(dateOfBirth: string, now: Date): number | null {
 /** Build the backend `RoadieProfile` from the collected details. */
 function toProfile(details: KioskDetails): RoadieProfile {
   const shifts = Number.parseInt(details.shiftsWantedPerWeek, 10);
+  const fullName = [details.firstName.trim(), details.lastName.trim()]
+    .filter(Boolean)
+    .join(" ");
   return {
-    name: details.name.trim(),
+    name: fullName,
     preferredName: details.preferredName.trim() || undefined,
     hometown: details.hometown.trim() || undefined,
     hobbies: details.hobbies.trim() || undefined,
@@ -217,9 +220,14 @@ function KioskWelcomeScreen({ onStart }: { onStart: () => void }) {
         size="lg"
         data-ocid="kiosk.start_button"
         onClick={onStart}
-        className="touch-target h-14 w-full max-w-sm rounded-full px-8 font-display text-base font-semibold uppercase tracking-wider"
+        className="touch-target h-auto min-h-14 w-full max-w-sm rounded-full px-8 py-3 font-display font-semibold uppercase tracking-wider"
       >
-        {t("welcome.start")}
+        <span className="flex flex-col items-center leading-tight">
+          <span className="text-base">{t("welcome.legendaryMain")}</span>
+          <span className="text-xs font-medium normal-case tracking-normal opacity-90">
+            {t("welcome.legendarySub")}
+          </span>
+        </span>
         <ArrowRight className="h-5 w-5" aria-hidden="true" />
       </Button>
 
@@ -361,7 +369,9 @@ export default function KioskPage() {
   const validateStep = (index: number): boolean => {
     const next: Record<string, string> = {};
     if (index === 1) {
-      if (!details.name.trim()) next.name = t("error.nameRequired");
+      if (!details.firstName.trim())
+        next.firstName = t("error.firstNameRequired");
+      if (!details.lastName.trim()) next.lastName = t("error.lastNameRequired");
       if (!details.positionAppliedFor.trim())
         next.positionAppliedFor = t("error.positionRequired");
       if (details.shiftsWantedPerWeek.trim() !== "") {

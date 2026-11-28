@@ -14,6 +14,7 @@ import {
   type CrewEventSummary,
   type CrewId,
   type CrewSummary,
+  type CsvRow,
   type DailyEmailStatus,
   type DateOnly,
   type DateTime,
@@ -41,8 +42,11 @@ import {
   type MyCrewView,
   type MyGroupView,
   type NudgeAlert,
+  type OnlineUserView,
   type OrientationSessionOption,
   type OrientationSessionView,
+  type PageVisitId,
+  type PageVisitView,
   type PaySetup,
   type PhotoRef,
   type Position,
@@ -56,9 +60,14 @@ import {
   type QuestionTab,
   type QuestionView,
   type RetentionSettings,
+  type ReviewChoice,
   type RoadieId,
   type Role,
   type ScheduleEvent,
+  type SessionFilter,
+  type SessionId,
+  type SessionPage,
+  type SessionView,
   type Shift,
   type ShiftBoard,
   type ShiftBoardView,
@@ -82,6 +91,7 @@ import {
   type UpcomingEventView,
   createActor,
 } from "@/backend";
+import { inputValueToDateOnly } from "@/lib/format";
 import { useActor } from "@caffeineai/core-infrastructure";
 import type { Principal } from "@icp-sdk/core/principal";
 import {
@@ -2478,6 +2488,58 @@ export function useDecideOpeningQuestionSuggestion() {
   });
 }
 
+/**
+ * Record the caller's own Support / Don't support review of a suggestion
+ * (assigned managers only). The backend refuses a missing choice or comment.
+ */
+export function useReviewOpeningQuestionSuggestion() {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      id: QuestionId;
+      suggestionId: SuggestionId;
+      choice: ReviewChoice;
+      comment: string;
+    }) => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.reviewOpeningQuestionSuggestion(
+        args.id,
+        args.suggestionId,
+        args.choice,
+        args.comment,
+      );
+    },
+    onSuccess: () => {
+      invalidateOpeningQuestions(queryClient);
+    },
+  });
+}
+
+/**
+ * Close a suggestion as incorporated after the answer was edited (assigned
+ * managers only). The answer text is not changed here.
+ */
+export function useMarkOpeningQuestionSuggestionWorkedIn() {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      id: QuestionId;
+      suggestionId: SuggestionId;
+    }) => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.markOpeningQuestionSuggestionWorkedIn(
+        args.id,
+        args.suggestionId,
+      );
+    },
+    onSuccess: () => {
+      invalidateOpeningQuestions(queryClient);
+    },
+  });
+}
+
 /** Import a JSON question file with preview and validation (Admin only). */
 export function useImportOpeningQuestions() {
   const { actor } = useActor(createActor);
@@ -3102,3 +3164,115 @@ export function useMarkEventAttendance() {
     },
   });
 }
+
+/**
+ * Who is online right now: signed-in users whose last heartbeat is within the
+ * backend's 3-minute window. Managing-Partner only; the backend refuses every
+ * other role, so the read is gated by `enabled`.
+ */
+export function useActivityOnlineNow(enabled = true) {
+  const { actor, isFetching } = useActor(createActor);
+  return useQuery({
+    queryKey: ["activityOnlineNow"],
+    queryFn: async (): Promise<OnlineUserView[]> => {
+      if (!actor) return [];
+      return actor.listActivityOnlineNow();
+    },
+    enabled: enabled && !!actor && !isFetching,
+    refetchInterval: 30_000,
+  });
+}
+
+/**
+ * A page of activity sessions, newest first, filtered by person, role and date
+ * range. The filter and offset are part of the query key so each page and
+ * filter combination caches separately. `person` is a name search string; the
+ * backend `SessionFilter` only narrows by principal, so the typed name is
+ * resolved to a principal from the sessions already loaded (the unfiltered
+ * first page) before the backend call. The date fields are `YYYY-MM-DD` input
+ * values converted to `DateOnly`.
+ */
+export function useActivitySessions(
+  filter: { person: string; role: string; fromDay: string; toDay: string },
+  offset: number,
+  limit = 20,
+  enabled = true,
+) {
+  const { actor, isFetching } = useActor(createActor);
+  const personQuery = filter.person.trim().toLowerCase();
+  const backendFilter: SessionFilter = {
+    role: filter.role ? (filter.role as Role) : undefined,
+    fromDay: filter.fromDay
+      ? (inputValueToDateOnly(filter.fromDay) ?? undefined)
+      : undefined,
+    toDay: filter.toDay
+      ? (inputValueToDateOnly(filter.toDay) ?? undefined)
+      : undefined,
+  };
+  return useQuery({
+    queryKey: [
+      "activitySessions",
+      filter.person,
+      filter.role,
+      filter.fromDay,
+      filter.toDay,
+      String(offset),
+      String(limit),
+    ],
+    queryFn: async (): Promise<SessionPage> => {
+      if (!actor) return { total: 0n, sessions: [] };
+      const resolvedFilter: SessionFilter = { ...backendFilter };
+      if (personQuery) {
+        // Resolve the typed name to a principal using the unfiltered sessions
+        // (the backend filter cannot search by name). A name that matches no
+        // known session yields no principal, so the list is empty rather than
+        // showing everyone.
+        const all = await actor.listActivitySessions({}, 0n, 10_000n);
+        const match = all.sessions.find((session) =>
+          session.displayName.toLowerCase().includes(personQuery),
+        );
+        if (!match) return { total: 0n, sessions: [] };
+        resolvedFilter.principal = match.principal;
+      }
+      return actor.listActivitySessions(
+        resolvedFilter,
+        BigInt(offset),
+        BigInt(limit),
+      );
+    },
+    enabled: enabled && !!actor && !isFetching,
+  });
+}
+
+/** The page visits of one session, loaded when its row is opened. */
+export function useActivitySessionPageVisits(
+  sessionId: SessionId | null,
+  enabled = true,
+) {
+  const { actor, isFetching } = useActor(createActor);
+  return useQuery({
+    queryKey: ["activitySessionPageVisits", sessionId?.toString() ?? ""],
+    queryFn: async (): Promise<PageVisitView[]> => {
+      if (!actor || sessionId === null) return [];
+      return actor.listActivitySessionPageVisits(sessionId);
+    },
+    enabled: enabled && !!actor && !isFetching && sessionId !== null,
+  });
+}
+
+/**
+ * Download the filtered sessions as CSV rows. A mutation rather than a query so
+ * the download runs only on the user's tap, never on mount.
+ */
+export function useExportActivitySessionsCsv() {
+  const { actor } = useActor(createActor);
+  return useMutation({
+    mutationFn: async (filter: SessionFilter): Promise<CsvRow[]> => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.exportActivitySessionsCsv(filter);
+    },
+  });
+}
+
+/** Re-exported so the Activity Log page can type its visit ids. */
+export type { PageVisitId, SessionId, SessionView };

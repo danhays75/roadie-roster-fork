@@ -45,6 +45,7 @@ export interface AlertSummary {
   'decisionsDue' : bigint,
   'newSuggestionsOrReplies' : bigint,
   'readyForFinal' : bigint,
+  'unreviewedSuggestions' : bigint,
   'needsMyApproval' : bigint,
 }
 export interface Approval { 'at' : Timestamp, 'principal' : Principal }
@@ -208,6 +209,14 @@ export interface CrewSummary {
   'roadieCount' : bigint,
   'isDemo' : boolean,
   'leaderPrincipal' : [] | [Principal],
+}
+export interface CsvRow {
+  'displayName' : string,
+  'role' : string,
+  'signedOutAt' : [] | [Timestamp],
+  'totalDurationNs' : bigint,
+  'signedInAt' : Timestamp,
+  'pageCount' : bigint,
 }
 export interface DailyEmailStatus {
   'lastSentAt' : [] | [Timestamp],
@@ -540,6 +549,13 @@ export interface NudgeAlert {
   'sentAt' : Timestamp,
   'senderName' : string,
 }
+export interface OnlineUserView {
+  'principal' : Principal,
+  'displayName' : string,
+  'role' : Role,
+  'lastHeartbeatAt' : Timestamp,
+  'signedInAt' : Timestamp,
+}
 export interface OpeningQuestion {
   'id' : QuestionId,
   'suggestions' : Array<Suggestion>,
@@ -609,6 +625,14 @@ export interface OverviewRow {
   'totalPar' : bigint,
 }
 export interface OwnerView { 'principal' : Principal, 'displayName' : string }
+export type PageVisitId = bigint;
+export interface PageVisitView {
+  'id' : PageVisitId,
+  'startedAt' : Timestamp,
+  'recordLabel' : [] | [string],
+  'pageName' : string,
+  'durationNs' : bigint,
+}
 export interface PaperworkItemDate { 'itemId' : string, 'date' : DateOnly }
 export type PaperworkStatus = { 'incomplete' : null } |
   { 'complete' : null };
@@ -676,8 +700,10 @@ export type QuestionChangeKind = { 'reopened' : null } |
   { 'markedFinal' : null } |
   { 'approved' : null } |
   { 'approvalWithdrawn' : null } |
+  { 'suggestionReviewed' : null } |
   { 'suggestionAccepted' : null } |
-  { 'suggestionDeclined' : null };
+  { 'suggestionDeclined' : null } |
+  { 'suggestionWorkedIn' : null };
 export interface QuestionDiscussion {
   'suggestions' : Array<Suggestion>,
   'questionId' : QuestionId,
@@ -713,12 +739,14 @@ export interface QuestionView {
   'question' : OpeningQuestion,
   'owners' : Array<OwnerView>,
   'inputApprovals' : Array<OwnerView>,
+  'suggestionReviews' : Array<SuggestionReviewSummary>,
   'openSuggestionCount' : bigint,
   'readyForFinal' : boolean,
   'isFinal' : boolean,
   'replyCount' : bigint,
   'commentCount' : bigint,
   'finalizedByName' : [] | [string],
+  'blocksFinal' : boolean,
 }
 export interface Result { 'hasMore' : boolean, 'rows' : Array<Array<Cell>> }
 export type Result__1 = { 'ok' : null } |
@@ -729,6 +757,8 @@ export interface RetentionSettings {
   'archivedPhotoDays' : bigint,
   'changeLogDays' : bigint,
 }
+export type ReviewChoice = { 'support' : null } |
+  { 'dontSupport' : null };
 export interface Roadie {
   'id' : RoadieId,
   'status' : RoadieStatus,
@@ -823,6 +853,27 @@ export interface SectionProgress {
   'answered' : bigint,
   'sectionTitle' : string,
   'sectionOrder' : bigint,
+}
+export interface SessionFilter {
+  'principal' : [] | [Principal],
+  'toDay' : [] | [DateOnly],
+  'role' : [] | [Role],
+  'fromDay' : [] | [DateOnly],
+}
+export type SessionId = bigint;
+export interface SessionPage {
+  'total' : bigint,
+  'sessions' : Array<SessionView>,
+}
+export interface SessionView {
+  'id' : SessionId,
+  'principal' : Principal,
+  'displayName' : string,
+  'role' : Role,
+  'signedOutAt' : [] | [Timestamp],
+  'totalDurationNs' : bigint,
+  'signedInAt' : Timestamp,
+  'pageCount' : bigint,
 }
 export type Shift = { 'am' : null } |
   { 'pm' : null };
@@ -969,15 +1020,42 @@ export interface StoreTemplateFile {
 export interface Suggestion {
   'id' : SuggestionId,
   'discussionEndsAt' : Timestamp,
+  'reviews' : Array<SuggestionReview>,
   'note' : string,
   'createdAt' : Timestamp,
   'author' : Principal,
+  'closure' : [] | [SuggestionClosure],
   'state' : SuggestionState,
   'proposedAnswer' : string,
+  'workedInAt' : [] | [Timestamp],
+  'workedInBy' : [] | [Principal],
   'decidedAt' : [] | [Timestamp],
   'decidedBy' : [] | [Principal],
 }
+export type SuggestionClosure = { 'incorporated' : null } |
+  { 'notAdopted' : null };
 export type SuggestionId = bigint;
+export interface SuggestionReview {
+  'reviewedAt' : Timestamp,
+  'comment' : string,
+  'choice' : ReviewChoice,
+  'reviewer' : Principal,
+}
+export interface SuggestionReviewStatus {
+  'manager' : Principal,
+  'pending' : boolean,
+  'displayName' : string,
+  'reviewedAt' : [] | [Timestamp],
+  'comment' : [] | [string],
+  'choice' : [] | [ReviewChoice],
+  'reviewed' : boolean,
+}
+export interface SuggestionReviewSummary {
+  'pendingCount' : bigint,
+  'suggestionId' : SuggestionId,
+  'reviewers' : Array<SuggestionReviewStatus>,
+  'blocksFinal' : boolean,
+}
 export type SuggestionState = { 'open' : null } |
   { 'accepted' : null } |
   { 'declined' : null };
@@ -1180,6 +1258,10 @@ export interface _SERVICE {
    */
   'acknowledgeAlert' : ActorMethod<[AlertId], undefined>,
   /**
+   * / Record a heartbeat for the caller's open session and page visit.
+   */
+  'activityHeartbeat' : ActorMethod<[SessionId, PageVisitId], undefined>,
+  /**
    * / Add a trainer note (Trainer, Training Manager, Kitchen Manager, Service
    * / Manager, Store Manager, Managing Partner or Admin). A Trainer may add only
    * / for a roadie in their own stations. Refuses a blank note, a field over
@@ -1351,6 +1433,14 @@ export interface _SERVICE {
    */
   'downloadStoreTemplate' : ActorMethod<[], StoreTemplateFile>,
   /**
+   * / End a page visit, storing its duration.
+   */
+  'endActivityPageView' : ActorMethod<[SessionId, PageVisitId], undefined>,
+  /**
+   * / Sign the caller out: end the open page visit and close the session.
+   */
+  'endActivitySession' : ActorMethod<[SessionId], undefined>,
+  /**
    * / Re-seed the store when it has no positions yet. Idempotent; returns true
    * / when a seed was applied, false when the store already had positions.
    */
@@ -1361,6 +1451,10 @@ export interface _SERVICE {
    */
   'excuseAbsentAlert' : ActorMethod<[AlertId, string], undefined>,
   'execute' : ActorMethod<[string], Result>,
+  /**
+   * / The CSV rows for the filtered sessions, newest first. Managing Partner only.
+   */
+  'exportActivitySessionsCsv' : ActorMethod<[SessionFilter], Array<CsvRow>>,
   /**
    * / Find duplicate cards matching a submission (Admin/Store Manager only).
    * / Each match names the matched roadie and their main position.
@@ -1609,6 +1703,25 @@ export interface _SERVICE {
    */
   'listAccessGrants' : ActorMethod<[], Array<AccessGrant>>,
   /**
+   * / The people currently online (active in the last 3 minutes). Managing
+   * / Partner only.
+   */
+  'listActivityOnlineNow' : ActorMethod<[], Array<OnlineUserView>>,
+  /**
+   * / One session's page visits, oldest first. Managing Partner only.
+   */
+  'listActivitySessionPageVisits' : ActorMethod<
+    [SessionId],
+    Array<PageVisitView>
+  >,
+  /**
+   * / The filtered sessions list, newest first, paginated. Managing Partner only.
+   */
+  'listActivitySessions' : ActorMethod<
+    [SessionFilter, bigint, bigint],
+    SessionPage
+  >,
+  /**
    * / List alerts (Admin/Store Manager only).
    */
   'listAlerts' : ActorMethod<[], Array<Alert>>,
@@ -1738,6 +1851,14 @@ export interface _SERVICE {
    */
   'markOpeningQuestionFinal' : ActorMethod<[QuestionId], undefined>,
   /**
+   * / Close a suggestion as incorporated by working the change into the answer
+   * / (assigned managers only). The answer text is not changed here.
+   */
+  'markOpeningQuestionSuggestionWorkedIn' : ActorMethod<
+    [QuestionId, SuggestionId],
+    undefined
+  >,
+  /**
    * / Mark several questions final at once (Managing Partner only). Returns how
    * / many were marked final and how many were skipped because they were no
    * / longer ready.
@@ -1773,7 +1894,9 @@ export interface _SERVICE {
    */
   'postOpeningQuestionComment' : ActorMethod<[QuestionId, string], undefined>,
   /**
-   * / Post a suggested change, opening a 48-hour discussion.
+   * / Post a suggested change, opening a 48-hour discussion. Emails each
+   * / assigned manager (except the poster) with the question, suggestion and a
+   * / link.
    */
   'postOpeningQuestionSuggestion' : ActorMethod<
     [QuestionId, string, string],
@@ -1843,6 +1966,14 @@ export interface _SERVICE {
    * / Re-sign a roadie's availability (Admin/Store Manager only).
    */
   'resignAvailability' : ActorMethod<[RoadieId, SignatureRef], undefined>,
+  /**
+   * / Record the caller's own Support / Don't support review of a suggestion
+   * / (assigned managers only).
+   */
+  'reviewOpeningQuestionSuggestion' : ActorMethod<
+    [QuestionId, SuggestionId, ReviewChoice, string],
+    undefined
+  >,
   /**
    * / Save one roadie's answer, reason and follow-up note for an event.
    */
@@ -1965,6 +2096,17 @@ export interface _SERVICE {
    * / the real clock.
    */
   'setPretendDate' : ActorMethod<[[] | [PretendDate]], DemoActionResult>,
+  /**
+   * / Start a page visit within a session and return its id.
+   */
+  'startActivityPageView' : ActorMethod<
+    [SessionId, string, [] | [string]],
+    PageVisitId
+  >,
+  /**
+   * / Start a session for the signed-in caller and return its id.
+   */
+  'startActivitySession' : ActorMethod<[], SessionId>,
   /**
    * / Submit a new sign-up from the kiosk (Kiosk, Store Manager or Admin only).
    */

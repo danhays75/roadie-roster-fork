@@ -204,10 +204,40 @@ type SuggestionState =
    declined;
    open;
  };
+type SuggestionReviewSummary = 
+ record {
+   blocksFinal: bool;
+   pendingCount: nat;
+   reviewers: vec SuggestionReviewStatus;
+   suggestionId: SuggestionId;
+ };
+type SuggestionReviewStatus = 
+ record {
+   choice: opt ReviewChoice;
+   comment: opt text;
+   displayName: text;
+   manager: principal;
+   pending: bool;
+   reviewed: bool;
+   reviewedAt: opt Timestamp;
+ };
+type SuggestionReview = 
+ record {
+   choice: ReviewChoice;
+   comment: text;
+   reviewedAt: Timestamp;
+   reviewer: principal;
+ };
 type SuggestionId = nat;
+type SuggestionClosure = 
+ variant {
+   incorporated;
+   notAdopted;
+ };
 type Suggestion = 
  record {
    author: principal;
+   closure: opt SuggestionClosure;
    createdAt: Timestamp;
    decidedAt: opt Timestamp;
    decidedBy: opt principal;
@@ -215,7 +245,10 @@ type Suggestion =
    id: SuggestionId;
    note: text;
    proposedAnswer: text;
+   reviews: vec SuggestionReview;
    state: SuggestionState;
+   workedInAt: opt Timestamp;
+   workedInBy: opt principal;
  };
 type StoreTemplateFile = 
  record {
@@ -386,6 +419,30 @@ type Shift =
    am;
    pm;
  };
+type SessionView = 
+ record {
+   displayName: text;
+   id: SessionId;
+   pageCount: nat;
+   "principal": principal;
+   role: Role;
+   signedInAt: Timestamp;
+   signedOutAt: opt Timestamp;
+   totalDurationNs: int;
+ };
+type SessionPage = 
+ record {
+   sessions: vec SessionView;
+   total: nat;
+ };
+type SessionId = nat;
+type SessionFilter = 
+ record {
+   fromDay: opt DateOnly;
+   "principal": opt principal;
+   role: opt Role;
+   toDay: opt DateOnly;
+ };
 type SectionProgress = 
  record {
    answered: nat;
@@ -498,6 +555,11 @@ type Roadie =
    startDate: opt DateOnly;
    status: RoadieStatus;
  };
+type ReviewChoice = 
+ variant {
+   dontSupport;
+   support;
+ };
 type RetentionSettings = 
  record {
    archivedContactSetDays: nat;
@@ -517,6 +579,7 @@ type Result =
  };
 type QuestionView = 
  record {
+   blocksFinal: bool;
    commentCount: nat;
    decisionDue: bool;
    finalizedByAdmin: bool;
@@ -531,6 +594,7 @@ type QuestionView =
    question: OpeningQuestion;
    readyForFinal: bool;
    replyCount: nat;
+   suggestionReviews: vec SuggestionReviewSummary;
  };
 type QuestionTab = 
  variant {
@@ -573,6 +637,8 @@ type QuestionChangeKind =
    reopened;
    suggestionAccepted;
    suggestionDeclined;
+   suggestionReviewed;
+   suggestionWorkedIn;
  };
 type QuestionArea = 
  variant {
@@ -658,6 +724,15 @@ type PaperworkItemDate =
    date: DateOnly;
    itemId: text;
  };
+type PageVisitView = 
+ record {
+   durationNs: int;
+   id: PageVisitId;
+   pageName: text;
+   recordLabel: opt text;
+   startedAt: Timestamp;
+ };
+type PageVisitId = nat;
 type OwnerView = 
  record {
    displayName: text;
@@ -742,6 +817,14 @@ type OpeningQuestion =
    suggestions: vec Suggestion;
    updatedAt: Timestamp;
    updatedBy: principal;
+ };
+type OnlineUserView = 
+ record {
+   displayName: text;
+   lastHeartbeatAt: Timestamp;
+   "principal": principal;
+   role: Role;
+   signedInAt: Timestamp;
  };
 type NudgeAlert = 
  record {
@@ -1153,6 +1236,15 @@ type DailyEmailStatus =
    lastRecipientCount: nat;
    lastSentAt: opt Timestamp;
  };
+type CsvRow = 
+ record {
+   displayName: text;
+   pageCount: nat;
+   role: text;
+   signedInAt: Timestamp;
+   signedOutAt: opt Timestamp;
+   totalDurationNs: int;
+ };
 type CrewSummary = 
  record {
    id: CrewId;
@@ -1360,6 +1452,7 @@ type AlertSummary =
    needsMyApproval: nat;
    newSuggestionsOrReplies: nat;
    readyForFinal: nat;
+   unreviewedSuggestions: nat;
  };
 type AlertId = nat;
 type Alert = 
@@ -1415,6 +1508,8 @@ service : {
   accessEndForDay: (day: DateOnly) -> (Timestamp) query;
   /// Acknowledge an alert (Admin/Store Manager only).
   acknowledgeAlert: (id: AlertId) -> ();
+  /// Record a heartbeat for the caller's open session and page visit.
+  activityHeartbeat: (sessionId: SessionId, pageVisitId: PageVisitId) -> ();
   /// Add a trainer note (Trainer, Training Manager, Kitchen Manager, Service
   /// Manager, Store Manager, Managing Partner or Admin). A Trainer may add only
   /// for a roadie in their own stations. Refuses a blank note, a field over
@@ -1514,6 +1609,10 @@ service : {
   dismissGroupChangeNotice: (id: nat) -> ();
   /// Build the downloadable store template file (Admin only).
   downloadStoreTemplate: () -> (StoreTemplateFile) query;
+  /// End a page visit, storing its duration.
+  endActivityPageView: (sessionId: SessionId, pageVisitId: PageVisitId) -> ();
+  /// Sign the caller out: end the open page visit and close the session.
+  endActivitySession: (sessionId: SessionId) -> ();
   /// Re-seed the store when it has no positions yet. Idempotent; returns true
   /// when a seed was applied, false when the store already had positions.
   ensureSeeded: () -> (bool);
@@ -1521,6 +1620,8 @@ service : {
   /// Training Manager).
   excuseAbsentAlert: (id: AlertId, reason: text) -> ();
   execute: (qJson: text) -> (Result) query;
+  /// The CSV rows for the filtered sessions, newest first. Managing Partner only.
+  exportActivitySessionsCsv: (filter: SessionFilter) -> (vec CsvRow) query;
   /// Find duplicate cards matching a submission (Admin/Store Manager only).
   /// Each match names the matched roadie and their main position.
   findDuplicates: (id: SignupId) -> (vec DuplicateMatch) query;
@@ -1663,6 +1764,15 @@ service : {
   listAbsentAlerts: () -> (vec AbsentAlertView) query;
   /// List all access grants (Admin only).
   listAccessGrants: () -> (vec AccessGrant) query;
+  /// The people currently online (active in the last 3 minutes). Managing
+  /// Partner only.
+  listActivityOnlineNow: () -> (vec OnlineUserView) query;
+  /// One session's page visits, oldest first. Managing Partner only.
+  listActivitySessionPageVisits: (sessionId: SessionId) ->
+   (vec PageVisitView) query;
+  /// The filtered sessions list, newest first, paginated. Managing Partner only.
+  listActivitySessions: (filter: SessionFilter, offset: nat, limit: nat) ->
+   (SessionPage) query;
   /// List alerts (Admin/Store Manager only).
   listAlerts: () -> (vec Alert) query;
   /// List the at-risk roadies (2+ can't-go answers or attended-no marks across
@@ -1736,6 +1846,10 @@ service : {
    EventAttendance) -> ();
   /// Mark a question final (Managing Partner only, works anytime).
   markOpeningQuestionFinal: (id: QuestionId) -> ();
+  /// Close a suggestion as incorporated by working the change into the answer
+  /// (assigned managers only). The answer text is not changed here.
+  markOpeningQuestionSuggestionWorkedIn: (id: QuestionId, suggestionId:
+   SuggestionId) -> ();
   /// Mark several questions final at once (Managing Partner only). Returns how
   /// many were marked final and how many were skipped because they were no
   /// longer ready.
@@ -1758,7 +1872,9 @@ service : {
   moveRoadieToSession: (roadieId: RoadieId, eventId: EventId) -> ();
   /// Post a comment on a question.
   postOpeningQuestionComment: (id: QuestionId, "text": text) -> ();
-  /// Post a suggested change, opening a 48-hour discussion.
+  /// Post a suggested change, opening a 48-hour discussion. Emails each
+  /// assigned manager (except the poster) with the question, suggestion and a
+  /// link.
   postOpeningQuestionSuggestion: (id: QuestionId, proposedAnswer: text, note:
    text) -> ();
   /// Record attendance for a roadie (Admin/Store Manager only).
@@ -1801,6 +1917,10 @@ service : {
   requestAccess: () -> (bool);
   /// Re-sign a roadie's availability (Admin/Store Manager only).
   resignAvailability: (id: RoadieId, signature: SignatureRef) -> ();
+  /// Record the caller's own Support / Don't support review of a suggestion
+  /// (assigned managers only).
+  reviewOpeningQuestionSuggestion: (id: QuestionId, suggestionId:
+   SuggestionId, choice: ReviewChoice, comment: text) -> ();
   /// Save one roadie's answer, reason and follow-up note for an event.
   saveEventAnswer: (eventId: CrewEventId, roadieId: RoadieId, answer:
    EventAnswer, reason: opt text, followUpNote: opt text) -> ();
@@ -1877,6 +1997,11 @@ service : {
   /// Set or clear the pretend "now" used while demo mode is on. Null restores
   /// the real clock.
   setPretendDate: (pretendDate: opt PretendDate) -> (DemoActionResult);
+  /// Start a page visit within a session and return its id.
+  startActivityPageView: (sessionId: SessionId, pageName: text, recordLabel:
+   opt text) -> (PageVisitId);
+  /// Start a session for the signed-in caller and return its id.
+  startActivitySession: () -> (SessionId);
   /// Submit a new sign-up from the kiosk (Kiosk, Store Manager or Admin only).
   submitSignup: (profile: RoadieProfile, photo: opt PhotoRef, signature:
    opt SignatureRef, contactSet: ContactSet) -> (SignupId);

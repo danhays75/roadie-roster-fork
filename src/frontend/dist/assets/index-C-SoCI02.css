@@ -1415,6 +1415,9 @@ video {
 .mr-2 {
   margin-right: 0.5rem;
 }
+.mt-0 {
+  margin-top: 0px;
+}
 .mt-0\.5 {
   margin-top: 0.125rem;
 }
@@ -1587,6 +1590,9 @@ video {
 .max-h-72 {
   max-height: 18rem;
 }
+.max-h-\[50vh\] {
+  max-height: 50vh;
+}
 .max-h-\[85vh\] {
   max-height: 85vh;
 }
@@ -1694,6 +1700,9 @@ video {
 }
 .w-\[calc\(100vw-2rem\)\] {
   width: calc(100vw - 2rem);
+}
+.w-\[var\(--radix-select-trigger-width\)\] {
+  width: var(--radix-select-trigger-width);
 }
 .w-auto {
   width: auto;
@@ -2093,6 +2102,9 @@ video {
 .overflow-x-hidden {
   overflow-x: hidden;
 }
+.overscroll-contain {
+  overscroll-behavior: contain;
+}
 .truncate {
   overflow: hidden;
   text-overflow: ellipsis;
@@ -2339,6 +2351,9 @@ video {
 .bg-success\/10 {
   background-color: oklch(var(--success) / 0.1);
 }
+.bg-success\/15 {
+  background-color: oklch(var(--success) / 0.15);
+}
 .bg-transparent {
   background-color: transparent;
 }
@@ -2474,6 +2489,9 @@ video {
 }
 .pb-2 {
   padding-bottom: 0.5rem;
+}
+.pb-3 {
+  padding-bottom: 0.75rem;
 }
 .pb-4 {
   padding-bottom: 1rem;
@@ -2763,6 +2781,9 @@ video {
 }
 .opacity-80 {
   opacity: 0.8;
+}
+.opacity-90 {
+  opacity: 0.9;
 }
 .shadow {
   --tw-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
@@ -3125,6 +3146,9 @@ video {
     background: white;
     border: 1px dashed oklch(0.8 0.01 92);
   }
+.\[touch-action\:pan-y\] {
+  touch-action: pan-y;
+}
 
 /* ---------------------------------------------------------------------------
    Fonts — Oswald (display, uppercase) + Inter (body).
@@ -3813,6 +3837,10 @@ video {
 
   .md\:grid-cols-3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .md\:p-5 {
+    padding: 1.25rem;
   }
 
   .md\:p-6 {

@@ -69,7 +69,7 @@ module {
     signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
     caller : Principal,
   ) : [Signup.SignupSubmission] {
-    Auth.requireSignupApprover(accessGrants, demoState, caller);
+    Auth.requireSignupApproverReader(accessGrants, demoState, caller);
     signups.values()
       .filter(func(s) = s.isDemo == Auth.demoActive(demoState) and s.status == #pending)
       .map(func(s) = { s with photo = null })
@@ -84,7 +84,7 @@ module {
     caller : Principal,
     id : Common.SignupId,
   ) : ?Signup.SignupSubmission {
-    Auth.requireSignupApprover(accessGrants, demoState, caller);
+    Auth.requireSignupApproverReader(accessGrants, demoState, caller);
     switch (signups.get(id)) {
       case (?s) {
         if (s.isDemo != Auth.demoActive(demoState)) {
@@ -105,7 +105,7 @@ module {
     caller : Principal,
     id : Common.SignupId,
   ) : ?Common.PhotoRef {
-    Auth.requireSignupApprover(accessGrants, demoState, caller);
+    Auth.requireSignupApproverReader(accessGrants, demoState, caller);
     switch (signups.get(id)) {
       case (?s) {
         if (s.isDemo != Auth.demoActive(demoState)) {
@@ -129,7 +129,7 @@ module {
     caller : Principal,
     id : Common.SignupId,
   ) : [Signup.DuplicateMatch] {
-    Auth.requireSignupApprover(accessGrants, demoState, caller);
+    Auth.requireSignupApproverReader(accessGrants, demoState, caller);
     let submission = signups.get(id) ?? Runtime.trap("Signup not found");
     if (submission.isDemo != Auth.demoActive(demoState)) {
       Runtime.trap("Signup not found");

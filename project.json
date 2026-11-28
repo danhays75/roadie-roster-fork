@@ -1,19 +1,20 @@
 {
-  "overview": "A hiring and orientation roster for a restaurant, now with People Matrix data, a shift coverage estimate and a matching Excel download.",
+  "overview": "A hiring and onboarding roster for a restaurant opening team, with roadie cards, paperwork tracking, orientation, training groups and crew events.",
   "features": [
-    "Record the date each paperwork item is ticked, plus paid dates and a pay setup choice",
-    "Check a roadie in from their card or from My crew",
-    "Set a weekday lunch par and a 14-shift coverage grid per position",
-    "See a Coverage tab and Dashboard summary of shifts needed, capacity and still to hire",
-    "Download a People Matrix workbook laid out like the brand form"
+    "Track roadies from sign-up through paperwork, orientation and certification",
+    "Collectible roadie and leader cards with photos and About Me details",
+    "Orientation sessions, shift boards and training groups",
+    "Crew events with answers and attendance",
+    "Opening Questions review with approvals and history",
+    "A Managing Partner-only Activity Log of sign-ins, page views and time spent"
   ],
-  "category": "staffing-roster",
+  "category": "team-management",
   "tags": [
-    "restaurant",
-    "hiring",
     "roster",
-    "coverage",
-    "excel"
+    "hiring",
+    "onboarding",
+    "restaurant",
+    "activity-log"
   ],
-  "last_updated": "2026-11-25T19:40:09.257Z"
+  "last_updated": "2026-11-28T21:01:46.731Z"
 }

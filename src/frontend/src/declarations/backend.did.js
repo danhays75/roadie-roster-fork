@@ -44,6 +44,8 @@ export const Result__1 = IDL.Variant({ 'ok' : IDL.Null, 'err' : Error });
 export const DateOnly = IDL.Int;
 export const Timestamp = IDL.Int;
 export const AlertId = IDL.Nat;
+export const SessionId = IDL.Nat;
+export const PageVisitId = IDL.Nat;
 export const RoadieId = IDL.Nat;
 export const Shift = IDL.Variant({ 'am' : IDL.Null, 'pm' : IDL.Null });
 export const TrainerNote = IDL.Record({
@@ -298,6 +300,20 @@ export const Cell = IDL.Record({ 'value' : Value, 'name' : IDL.Text });
 export const Result = IDL.Record({
   'hasMore' : IDL.Bool,
   'rows' : IDL.Vec(IDL.Vec(Cell)),
+});
+export const SessionFilter = IDL.Record({
+  'principal' : IDL.Opt(IDL.Principal),
+  'toDay' : IDL.Opt(DateOnly),
+  'role' : IDL.Opt(Role),
+  'fromDay' : IDL.Opt(DateOnly),
+});
+export const CsvRow = IDL.Record({
+  'displayName' : IDL.Text,
+  'role' : IDL.Text,
+  'signedOutAt' : IDL.Opt(Timestamp),
+  'totalDurationNs' : IDL.Int,
+  'signedInAt' : Timestamp,
+  'pageCount' : IDL.Nat,
 });
 export const DuplicateMatch = IDL.Record({
   'matchedOn' : IDL.Text,
@@ -586,11 +602,26 @@ export const AlertSummary = IDL.Record({
   'decisionsDue' : IDL.Nat,
   'newSuggestionsOrReplies' : IDL.Nat,
   'readyForFinal' : IDL.Nat,
+  'unreviewedSuggestions' : IDL.Nat,
   'needsMyApproval' : IDL.Nat,
 });
 export const DailyEmailStatus = IDL.Record({
   'lastSentAt' : IDL.Opt(Timestamp),
   'lastRecipientCount' : IDL.Nat,
+});
+export const ReviewChoice = IDL.Variant({
+  'support' : IDL.Null,
+  'dontSupport' : IDL.Null,
+});
+export const SuggestionReview = IDL.Record({
+  'reviewedAt' : Timestamp,
+  'comment' : IDL.Text,
+  'choice' : ReviewChoice,
+  'reviewer' : IDL.Principal,
+});
+export const SuggestionClosure = IDL.Variant({
+  'incorporated' : IDL.Null,
+  'notAdopted' : IDL.Null,
 });
 export const SuggestionState = IDL.Variant({
   'open' : IDL.Null,
@@ -600,11 +631,15 @@ export const SuggestionState = IDL.Variant({
 export const Suggestion = IDL.Record({
   'id' : SuggestionId,
   'discussionEndsAt' : Timestamp,
+  'reviews' : IDL.Vec(SuggestionReview),
   'note' : IDL.Text,
   'createdAt' : Timestamp,
   'author' : IDL.Principal,
+  'closure' : IDL.Opt(SuggestionClosure),
   'state' : SuggestionState,
   'proposedAnswer' : IDL.Text,
+  'workedInAt' : IDL.Opt(Timestamp),
+  'workedInBy' : IDL.Opt(IDL.Principal),
   'decidedAt' : IDL.Opt(Timestamp),
   'decidedBy' : IDL.Opt(IDL.Principal),
 });
@@ -633,8 +668,10 @@ export const QuestionChangeKind = IDL.Variant({
   'markedFinal' : IDL.Null,
   'approved' : IDL.Null,
   'approvalWithdrawn' : IDL.Null,
+  'suggestionReviewed' : IDL.Null,
   'suggestionAccepted' : IDL.Null,
   'suggestionDeclined' : IDL.Null,
+  'suggestionWorkedIn' : IDL.Null,
 });
 export const QuestionHistoryEntry = IDL.Record({
   'at' : Timestamp,
@@ -985,6 +1022,34 @@ export const ImportValidation = IDL.Variant({
   'ok' : ImportPreview,
   'err' : ImportError,
 });
+export const OnlineUserView = IDL.Record({
+  'principal' : IDL.Principal,
+  'displayName' : IDL.Text,
+  'role' : Role,
+  'lastHeartbeatAt' : Timestamp,
+  'signedInAt' : Timestamp,
+});
+export const PageVisitView = IDL.Record({
+  'id' : PageVisitId,
+  'startedAt' : Timestamp,
+  'recordLabel' : IDL.Opt(IDL.Text),
+  'pageName' : IDL.Text,
+  'durationNs' : IDL.Int,
+});
+export const SessionView = IDL.Record({
+  'id' : SessionId,
+  'principal' : IDL.Principal,
+  'displayName' : IDL.Text,
+  'role' : Role,
+  'signedOutAt' : IDL.Opt(Timestamp),
+  'totalDurationNs' : IDL.Int,
+  'signedInAt' : Timestamp,
+  'pageCount' : IDL.Nat,
+});
+export const SessionPage = IDL.Record({
+  'total' : IDL.Nat,
+  'sessions' : IDL.Vec(SessionView),
+});
 export const Alert = IDL.Record({
   'id' : AlertId,
   'createdAt' : Timestamp,
@@ -1128,6 +1193,21 @@ export const OpeningQuestion = IDL.Record({
   'comments' : IDL.Vec(Comment),
   'approvals' : IDL.Vec(Approval),
 });
+export const SuggestionReviewStatus = IDL.Record({
+  'manager' : IDL.Principal,
+  'pending' : IDL.Bool,
+  'displayName' : IDL.Text,
+  'reviewedAt' : IDL.Opt(Timestamp),
+  'comment' : IDL.Opt(IDL.Text),
+  'choice' : IDL.Opt(ReviewChoice),
+  'reviewed' : IDL.Bool,
+});
+export const SuggestionReviewSummary = IDL.Record({
+  'pendingCount' : IDL.Nat,
+  'suggestionId' : SuggestionId,
+  'reviewers' : IDL.Vec(SuggestionReviewStatus),
+  'blocksFinal' : IDL.Bool,
+});
 export const QuestionView = IDL.Record({
   'myApproved' : IDL.Bool,
   'decisionDue' : IDL.Bool,
@@ -1137,12 +1217,14 @@ export const QuestionView = IDL.Record({
   'question' : OpeningQuestion,
   'owners' : IDL.Vec(OwnerView),
   'inputApprovals' : IDL.Vec(OwnerView),
+  'suggestionReviews' : IDL.Vec(SuggestionReviewSummary),
   'openSuggestionCount' : IDL.Nat,
   'readyForFinal' : IDL.Bool,
   'isFinal' : IDL.Bool,
   'replyCount' : IDL.Nat,
   'commentCount' : IDL.Nat,
   'finalizedByName' : IDL.Opt(IDL.Text),
+  'blocksFinal' : IDL.Bool,
 });
 export const OrientationSessionOption = IDL.Record({
   'end' : IDL.Opt(DateTime),
@@ -1261,6 +1343,7 @@ export const idlService = IDL.Service({
   '_internet_identity_sign_in_start' : IDL.Func([], [IDL.Vec(IDL.Nat8)], []),
   'accessEndForDay' : IDL.Func([DateOnly], [Timestamp], ['query']),
   'acknowledgeAlert' : IDL.Func([AlertId], [], []),
+  'activityHeartbeat' : IDL.Func([SessionId, PageVisitId], [], []),
   'addTrainerNote' : IDL.Func([TrainerNote], [IDL.Nat], []),
   'adjustBuildTo' : IDL.Func([PositionId, IDL.Int, IDL.Int], [], []),
   'adminCount' : IDL.Func([], [IDL.Nat], ['query']),
@@ -1311,9 +1394,16 @@ export const idlService = IDL.Service({
   'deleteScheduleEvent' : IDL.Func([EventId], [], []),
   'dismissGroupChangeNotice' : IDL.Func([IDL.Nat], [], []),
   'downloadStoreTemplate' : IDL.Func([], [StoreTemplateFile], ['query']),
+  'endActivityPageView' : IDL.Func([SessionId, PageVisitId], [], []),
+  'endActivitySession' : IDL.Func([SessionId], [], []),
   'ensureSeeded' : IDL.Func([], [IDL.Bool], []),
   'excuseAbsentAlert' : IDL.Func([AlertId, IDL.Text], [], []),
   'execute' : IDL.Func([IDL.Text], [Result], ['query']),
+  'exportActivitySessionsCsv' : IDL.Func(
+      [SessionFilter],
+      [IDL.Vec(CsvRow)],
+      ['query'],
+    ),
   'findDuplicates' : IDL.Func([SignupId], [IDL.Vec(DuplicateMatch)], ['query']),
   'getApiDoc' : IDL.Func([], [IDL.Text], ['query']),
   'getCallerUserRole' : IDL.Func([], [UserRole], ['query']),
@@ -1415,6 +1505,17 @@ export const idlService = IDL.Service({
   'isMinor' : IDL.Func([RoadieId], [IDL.Bool], ['query']),
   'listAbsentAlerts' : IDL.Func([], [IDL.Vec(AbsentAlertView)], ['query']),
   'listAccessGrants' : IDL.Func([], [IDL.Vec(AccessGrant)], ['query']),
+  'listActivityOnlineNow' : IDL.Func([], [IDL.Vec(OnlineUserView)], ['query']),
+  'listActivitySessionPageVisits' : IDL.Func(
+      [SessionId],
+      [IDL.Vec(PageVisitView)],
+      ['query'],
+    ),
+  'listActivitySessions' : IDL.Func(
+      [SessionFilter, IDL.Nat, IDL.Nat],
+      [SessionPage],
+      ['query'],
+    ),
   'listAlerts' : IDL.Func([], [IDL.Vec(Alert)], ['query']),
   'listAtRiskRoadies' : IDL.Func([], [IDL.Vec(AtRiskRoadie)], ['query']),
   'listAttendanceForEvent' : IDL.Func(
@@ -1473,6 +1574,11 @@ export const idlService = IDL.Service({
       [],
     ),
   'markOpeningQuestionFinal' : IDL.Func([QuestionId], [], []),
+  'markOpeningQuestionSuggestionWorkedIn' : IDL.Func(
+      [QuestionId, SuggestionId],
+      [],
+      [],
+    ),
   'markOpeningQuestionsFinal' : IDL.Func(
       [IDL.Vec(QuestionId)],
       [BatchFinalResult],
@@ -1513,6 +1619,11 @@ export const idlService = IDL.Service({
     ),
   'requestAccess' : IDL.Func([], [IDL.Bool], []),
   'resignAvailability' : IDL.Func([RoadieId, SignatureRef], [], []),
+  'reviewOpeningQuestionSuggestion' : IDL.Func(
+      [QuestionId, SuggestionId, ReviewChoice, IDL.Text],
+      [],
+      [],
+    ),
   'saveEventAnswer' : IDL.Func(
       [
         CrewEventId,
@@ -1564,6 +1675,12 @@ export const idlService = IDL.Service({
     ),
   'setPaySetup' : IDL.Func([RoadieId, PaySetup], [], []),
   'setPretendDate' : IDL.Func([IDL.Opt(PretendDate)], [DemoActionResult], []),
+  'startActivityPageView' : IDL.Func(
+      [SessionId, IDL.Text, IDL.Opt(IDL.Text)],
+      [PageVisitId],
+      [],
+    ),
+  'startActivitySession' : IDL.Func([], [SessionId], []),
   'submitSignup' : IDL.Func(
       [RoadieProfile, IDL.Opt(PhotoRef), IDL.Opt(SignatureRef), ContactSet],
       [SignupId],
@@ -1637,6 +1754,8 @@ export const idlFactory = ({ IDL }) => {
   const DateOnly = IDL.Int;
   const Timestamp = IDL.Int;
   const AlertId = IDL.Nat;
+  const SessionId = IDL.Nat;
+  const PageVisitId = IDL.Nat;
   const RoadieId = IDL.Nat;
   const Shift = IDL.Variant({ 'am' : IDL.Null, 'pm' : IDL.Null });
   const TrainerNote = IDL.Record({
@@ -1891,6 +2010,20 @@ export const idlFactory = ({ IDL }) => {
   const Result = IDL.Record({
     'hasMore' : IDL.Bool,
     'rows' : IDL.Vec(IDL.Vec(Cell)),
+  });
+  const SessionFilter = IDL.Record({
+    'principal' : IDL.Opt(IDL.Principal),
+    'toDay' : IDL.Opt(DateOnly),
+    'role' : IDL.Opt(Role),
+    'fromDay' : IDL.Opt(DateOnly),
+  });
+  const CsvRow = IDL.Record({
+    'displayName' : IDL.Text,
+    'role' : IDL.Text,
+    'signedOutAt' : IDL.Opt(Timestamp),
+    'totalDurationNs' : IDL.Int,
+    'signedInAt' : Timestamp,
+    'pageCount' : IDL.Nat,
   });
   const DuplicateMatch = IDL.Record({
     'matchedOn' : IDL.Text,
@@ -2173,11 +2306,26 @@ export const idlFactory = ({ IDL }) => {
     'decisionsDue' : IDL.Nat,
     'newSuggestionsOrReplies' : IDL.Nat,
     'readyForFinal' : IDL.Nat,
+    'unreviewedSuggestions' : IDL.Nat,
     'needsMyApproval' : IDL.Nat,
   });
   const DailyEmailStatus = IDL.Record({
     'lastSentAt' : IDL.Opt(Timestamp),
     'lastRecipientCount' : IDL.Nat,
+  });
+  const ReviewChoice = IDL.Variant({
+    'support' : IDL.Null,
+    'dontSupport' : IDL.Null,
+  });
+  const SuggestionReview = IDL.Record({
+    'reviewedAt' : Timestamp,
+    'comment' : IDL.Text,
+    'choice' : ReviewChoice,
+    'reviewer' : IDL.Principal,
+  });
+  const SuggestionClosure = IDL.Variant({
+    'incorporated' : IDL.Null,
+    'notAdopted' : IDL.Null,
   });
   const SuggestionState = IDL.Variant({
     'open' : IDL.Null,
@@ -2187,11 +2335,15 @@ export const idlFactory = ({ IDL }) => {
   const Suggestion = IDL.Record({
     'id' : SuggestionId,
     'discussionEndsAt' : Timestamp,
+    'reviews' : IDL.Vec(SuggestionReview),
     'note' : IDL.Text,
     'createdAt' : Timestamp,
     'author' : IDL.Principal,
+    'closure' : IDL.Opt(SuggestionClosure),
     'state' : SuggestionState,
     'proposedAnswer' : IDL.Text,
+    'workedInAt' : IDL.Opt(Timestamp),
+    'workedInBy' : IDL.Opt(IDL.Principal),
     'decidedAt' : IDL.Opt(Timestamp),
     'decidedBy' : IDL.Opt(IDL.Principal),
   });
@@ -2220,8 +2372,10 @@ export const idlFactory = ({ IDL }) => {
     'markedFinal' : IDL.Null,
     'approved' : IDL.Null,
     'approvalWithdrawn' : IDL.Null,
+    'suggestionReviewed' : IDL.Null,
     'suggestionAccepted' : IDL.Null,
     'suggestionDeclined' : IDL.Null,
+    'suggestionWorkedIn' : IDL.Null,
   });
   const QuestionHistoryEntry = IDL.Record({
     'at' : Timestamp,
@@ -2569,6 +2723,34 @@ export const idlFactory = ({ IDL }) => {
     'ok' : ImportPreview,
     'err' : ImportError,
   });
+  const OnlineUserView = IDL.Record({
+    'principal' : IDL.Principal,
+    'displayName' : IDL.Text,
+    'role' : Role,
+    'lastHeartbeatAt' : Timestamp,
+    'signedInAt' : Timestamp,
+  });
+  const PageVisitView = IDL.Record({
+    'id' : PageVisitId,
+    'startedAt' : Timestamp,
+    'recordLabel' : IDL.Opt(IDL.Text),
+    'pageName' : IDL.Text,
+    'durationNs' : IDL.Int,
+  });
+  const SessionView = IDL.Record({
+    'id' : SessionId,
+    'principal' : IDL.Principal,
+    'displayName' : IDL.Text,
+    'role' : Role,
+    'signedOutAt' : IDL.Opt(Timestamp),
+    'totalDurationNs' : IDL.Int,
+    'signedInAt' : Timestamp,
+    'pageCount' : IDL.Nat,
+  });
+  const SessionPage = IDL.Record({
+    'total' : IDL.Nat,
+    'sessions' : IDL.Vec(SessionView),
+  });
   const Alert = IDL.Record({
     'id' : AlertId,
     'createdAt' : Timestamp,
@@ -2712,6 +2894,21 @@ export const idlFactory = ({ IDL }) => {
     'comments' : IDL.Vec(Comment),
     'approvals' : IDL.Vec(Approval),
   });
+  const SuggestionReviewStatus = IDL.Record({
+    'manager' : IDL.Principal,
+    'pending' : IDL.Bool,
+    'displayName' : IDL.Text,
+    'reviewedAt' : IDL.Opt(Timestamp),
+    'comment' : IDL.Opt(IDL.Text),
+    'choice' : IDL.Opt(ReviewChoice),
+    'reviewed' : IDL.Bool,
+  });
+  const SuggestionReviewSummary = IDL.Record({
+    'pendingCount' : IDL.Nat,
+    'suggestionId' : SuggestionId,
+    'reviewers' : IDL.Vec(SuggestionReviewStatus),
+    'blocksFinal' : IDL.Bool,
+  });
   const QuestionView = IDL.Record({
     'myApproved' : IDL.Bool,
     'decisionDue' : IDL.Bool,
@@ -2721,12 +2918,14 @@ export const idlFactory = ({ IDL }) => {
     'question' : OpeningQuestion,
     'owners' : IDL.Vec(OwnerView),
     'inputApprovals' : IDL.Vec(OwnerView),
+    'suggestionReviews' : IDL.Vec(SuggestionReviewSummary),
     'openSuggestionCount' : IDL.Nat,
     'readyForFinal' : IDL.Bool,
     'isFinal' : IDL.Bool,
     'replyCount' : IDL.Nat,
     'commentCount' : IDL.Nat,
     'finalizedByName' : IDL.Opt(IDL.Text),
+    'blocksFinal' : IDL.Bool,
   });
   const OrientationSessionOption = IDL.Record({
     'end' : IDL.Opt(DateTime),
@@ -2845,6 +3044,7 @@ export const idlFactory = ({ IDL }) => {
     '_internet_identity_sign_in_start' : IDL.Func([], [IDL.Vec(IDL.Nat8)], []),
     'accessEndForDay' : IDL.Func([DateOnly], [Timestamp], ['query']),
     'acknowledgeAlert' : IDL.Func([AlertId], [], []),
+    'activityHeartbeat' : IDL.Func([SessionId, PageVisitId], [], []),
     'addTrainerNote' : IDL.Func([TrainerNote], [IDL.Nat], []),
     'adjustBuildTo' : IDL.Func([PositionId, IDL.Int, IDL.Int], [], []),
     'adminCount' : IDL.Func([], [IDL.Nat], ['query']),
@@ -2895,9 +3095,16 @@ export const idlFactory = ({ IDL }) => {
     'deleteScheduleEvent' : IDL.Func([EventId], [], []),
     'dismissGroupChangeNotice' : IDL.Func([IDL.Nat], [], []),
     'downloadStoreTemplate' : IDL.Func([], [StoreTemplateFile], ['query']),
+    'endActivityPageView' : IDL.Func([SessionId, PageVisitId], [], []),
+    'endActivitySession' : IDL.Func([SessionId], [], []),
     'ensureSeeded' : IDL.Func([], [IDL.Bool], []),
     'excuseAbsentAlert' : IDL.Func([AlertId, IDL.Text], [], []),
     'execute' : IDL.Func([IDL.Text], [Result], ['query']),
+    'exportActivitySessionsCsv' : IDL.Func(
+        [SessionFilter],
+        [IDL.Vec(CsvRow)],
+        ['query'],
+      ),
     'findDuplicates' : IDL.Func(
         [SignupId],
         [IDL.Vec(DuplicateMatch)],
@@ -3011,6 +3218,21 @@ export const idlFactory = ({ IDL }) => {
     'isMinor' : IDL.Func([RoadieId], [IDL.Bool], ['query']),
     'listAbsentAlerts' : IDL.Func([], [IDL.Vec(AbsentAlertView)], ['query']),
     'listAccessGrants' : IDL.Func([], [IDL.Vec(AccessGrant)], ['query']),
+    'listActivityOnlineNow' : IDL.Func(
+        [],
+        [IDL.Vec(OnlineUserView)],
+        ['query'],
+      ),
+    'listActivitySessionPageVisits' : IDL.Func(
+        [SessionId],
+        [IDL.Vec(PageVisitView)],
+        ['query'],
+      ),
+    'listActivitySessions' : IDL.Func(
+        [SessionFilter, IDL.Nat, IDL.Nat],
+        [SessionPage],
+        ['query'],
+      ),
     'listAlerts' : IDL.Func([], [IDL.Vec(Alert)], ['query']),
     'listAtRiskRoadies' : IDL.Func([], [IDL.Vec(AtRiskRoadie)], ['query']),
     'listAttendanceForEvent' : IDL.Func(
@@ -3077,6 +3299,11 @@ export const idlFactory = ({ IDL }) => {
         [],
       ),
     'markOpeningQuestionFinal' : IDL.Func([QuestionId], [], []),
+    'markOpeningQuestionSuggestionWorkedIn' : IDL.Func(
+        [QuestionId, SuggestionId],
+        [],
+        [],
+      ),
     'markOpeningQuestionsFinal' : IDL.Func(
         [IDL.Vec(QuestionId)],
         [BatchFinalResult],
@@ -3117,6 +3344,11 @@ export const idlFactory = ({ IDL }) => {
       ),
     'requestAccess' : IDL.Func([], [IDL.Bool], []),
     'resignAvailability' : IDL.Func([RoadieId, SignatureRef], [], []),
+    'reviewOpeningQuestionSuggestion' : IDL.Func(
+        [QuestionId, SuggestionId, ReviewChoice, IDL.Text],
+        [],
+        [],
+      ),
     'saveEventAnswer' : IDL.Func(
         [
           CrewEventId,
@@ -3168,6 +3400,12 @@ export const idlFactory = ({ IDL }) => {
       ),
     'setPaySetup' : IDL.Func([RoadieId, PaySetup], [], []),
     'setPretendDate' : IDL.Func([IDL.Opt(PretendDate)], [DemoActionResult], []),
+    'startActivityPageView' : IDL.Func(
+        [SessionId, IDL.Text, IDL.Opt(IDL.Text)],
+        [PageVisitId],
+        [],
+      ),
+    'startActivitySession' : IDL.Func([], [SessionId], []),
     'submitSignup' : IDL.Func(
         [RoadieProfile, IDL.Opt(PhotoRef), IDL.Opt(SignatureRef), ContactSet],
         [SignupId],

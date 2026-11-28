@@ -54,8 +54,15 @@ function SelectContent({
   className,
   children,
   position = "popper",
+  autoHeightViewport = false,
   ...props
-}: React.ComponentProps<typeof SelectPrimitive.Content>) {
+}: React.ComponentProps<typeof SelectPrimitive.Content> & {
+  /**
+   * Let the open list size to its content (capped by the content's own
+   * max-height) instead of pinning the viewport to one trigger height.
+   */
+  autoHeightViewport?: boolean;
+}) {
   return (
     <SelectPrimitive.Portal>
       <SelectPrimitive.Content
@@ -74,7 +81,10 @@ function SelectContent({
           className={cn(
             "p-1",
             position === "popper" &&
-              "h-[var(--radix-select-trigger-height)] w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1",
+              "w-full min-w-[var(--radix-select-trigger-width)] scroll-my-1",
+            position === "popper" &&
+              !autoHeightViewport &&
+              "h-[var(--radix-select-trigger-height)]",
           )}
         >
           {children}

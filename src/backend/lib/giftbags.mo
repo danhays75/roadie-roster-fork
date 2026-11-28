@@ -24,7 +24,7 @@ module {
     filter : GiftBags.GiftBagFilter,
   ) : GiftBags.GiftBagsData {
     let role = Auth.requireRegistered(accessGrants, demoState, caller);
-    if (not Auth.roleHasAdminRights(role) and role != #storeManager and role != #trainingManager) {
+    if (not Auth.roleHasAdminRights(role) and role != #storeManager and role != #trainingManager and not Auth.isReadOnlyViewer(role)) {
       Runtime.trap("Access denied: Admin, Store Manager or Training Manager role required");
     };
 

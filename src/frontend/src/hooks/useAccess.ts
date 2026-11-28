@@ -19,11 +19,23 @@ export function isAdminRole(role: Role | undefined): boolean {
   return !!role && ADMIN_ROLES.includes(role);
 }
 
+/**
+ * Roles allowed to open the Admin surface read-only: the Admin roles plus
+ * Leadership, which may read every settings page but never change one. Write
+ * actions inside Admin stay gated by `canAdmin`, so Leadership sees the pages
+ * without the controls that save.
+ */
+export const ADMIN_VIEW_ROLES: Role[] = [...ADMIN_ROLES, Role.leadership];
+
 /** Roles allowed to archive or rehire a roadie. */
 export const ARCHIVE_ROLES: Role[] = [Role.storeManager, ...ADMIN_ROLES];
 
 /** Roles allowed to see the approvals queue. */
-export const APPROVAL_ROLES: Role[] = [...ADMIN_ROLES, Role.storeManager];
+export const APPROVAL_ROLES: Role[] = [
+  ...ADMIN_ROLES,
+  Role.storeManager,
+  Role.leadership,
+];
 
 /** Roles allowed to see the kiosk sign-up surface. */
 export const KIOSK_ROLES: Role[] = [
@@ -46,7 +58,11 @@ export const EXPORT_ROLES: Role[] = [
 ];
 
 /** Roles allowed to download the Full export with contact details. */
-export const FULL_EXPORT_ROLES: Role[] = [...ADMIN_ROLES, Role.storeManager];
+export const FULL_EXPORT_ROLES: Role[] = [
+  ...ADMIN_ROLES,
+  Role.storeManager,
+  Role.leadership,
+];
 
 /** Roles allowed to edit a roadie's details or change their position. */
 export const EDIT_ROADIE_ROLES: Role[] = [...ADMIN_ROLES, Role.storeManager];
@@ -56,17 +72,20 @@ export const GIFT_BAGS_ROLES: Role[] = [
   ...ADMIN_ROLES,
   Role.storeManager,
   Role.trainingManager,
+  Role.leadership,
 ];
 
 /**
  * Roles allowed to view the Uniforms surface: Admin, Managing Partner, Store
- * Manager and Training Manager. Training Manager may view the order but not
- * edit the settings, which is what UNIFORM_EDITOR_ROLES gates.
+ * Manager, Training Manager and Leadership. Training Manager and Leadership may
+ * view the order but not edit the settings, which is what UNIFORM_EDITOR_ROLES
+ * gates.
  */
 export const UNIFORM_VIEWER_ROLES: Role[] = [
   ...ADMIN_ROLES,
   Role.storeManager,
   Role.trainingManager,
+  Role.leadership,
 ];
 
 /** Roles allowed to edit the uniform settings (size curve and buffer). */
@@ -74,9 +93,10 @@ export const UNIFORM_EDITOR_ROLES: Role[] = [...ADMIN_ROLES, Role.storeManager];
 
 /**
  * Roles allowed to see the Opening Questions surface: Admin, Managing Partner,
- * Store Manager and Training Manager. Trainer, Leadership, Kiosk and
+ * Store Manager, Training Manager and Leadership. Trainer, Kiosk and
  * Integration are refused. A Kitchen Manager or Service Manager may also read
- * the section because their role carries the area they own.
+ * the section because their role carries the area they own. Leadership reads
+ * the section read-only; every write stays gated by its own predicate.
  */
 export const OPENING_QUESTIONS_ROLES: Role[] = [
   ...ADMIN_ROLES,
@@ -84,6 +104,7 @@ export const OPENING_QUESTIONS_ROLES: Role[] = [
   Role.trainingManager,
   Role.kitchenManager,
   Role.serviceManager,
+  Role.leadership,
 ];
 
 /**
@@ -177,6 +198,7 @@ export const ORIENTATION_ROLES: Role[] = [
   Role.storeManager,
   Role.trainingManager,
   Role.visitingManager,
+  Role.leadership,
 ];
 
 /**
@@ -222,6 +244,7 @@ export const ABSENT_ALERT_ROLES: Role[] = [
   Role.storeManager,
   Role.trainingManager,
   Role.visitingManager,
+  Role.leadership,
 ];
 
 /**
@@ -235,6 +258,7 @@ export const CONTACT_INFO_ROLES: Role[] = [
   Role.storeManager,
   Role.kitchenManager,
   Role.serviceManager,
+  Role.leadership,
 ];
 
 /**
@@ -277,6 +301,16 @@ export const SIGNUP_APPROVER_ROLES: Role[] = [
   Role.storeManager,
   Role.kitchenManager,
   Role.serviceManager,
+];
+
+/**
+ * Roles allowed to open the approvals queue read-only: the sign-up approvers
+ * plus Leadership, which may read the pending sign-ups but never approve or
+ * reject one. Approve and reject stay gated by `canApproveSignups`.
+ */
+export const APPROVALS_VIEW_ROLES: Role[] = [
+  ...SIGNUP_APPROVER_ROLES,
+  Role.leadership,
 ];
 
 /**
@@ -389,7 +423,7 @@ export const NAV_ITEMS: NavItem[] = [
     allowedRoles: APPROVAL_ROLES,
     badge: "pendingApprovals",
   },
-  { labelKey: "nav.admin", to: "/admin", allowedRoles: ADMIN_ROLES },
+  { labelKey: "nav.admin", to: "/admin", allowedRoles: ADMIN_VIEW_ROLES },
   { labelKey: "nav.kiosk", to: "/kiosk", allowedRoles: KIOSK_ROLES },
   { labelKey: "nav.export", to: "/export", allowedRoles: EXPORT_ROLES },
   {
@@ -552,6 +586,11 @@ export function canAdmin(role: Role | undefined): boolean {
   return isAdminRole(role);
 }
 
+/** Whether the given role may open the Admin surface read-only (Admin, Managing Partner, Leadership). */
+export function canViewAdmin(role: Role | undefined): boolean {
+  return !!role && ADMIN_VIEW_ROLES.includes(role);
+}
+
 /** Whether the given role may open the approvals queue. */
 export function canApprove(role: Role | undefined): boolean {
   return !!role && APPROVAL_ROLES.includes(role);
@@ -695,6 +734,7 @@ export const COVERAGE_ROLES: Role[] = [
   Role.trainingManager,
   Role.kitchenManager,
   Role.serviceManager,
+  Role.leadership,
 ];
 
 /** Whether the given role may see the shift coverage view. */
@@ -705,6 +745,14 @@ export function canCoverage(role: Role | undefined): boolean {
 /** Whether the given role may record a check-in on the Today board. */
 export function canCheckIn(role: Role | undefined): boolean {
   return !!role && CHECK_IN_ROLES.includes(role);
+}
+
+/**
+ * Whether the given role may open the Activity Log. Only the Managing Partner
+ * may; the backend refuses every other role, including Admin and Leadership.
+ */
+export function canViewActivityLog(role: Role | undefined): boolean {
+  return role === Role.managingPartner;
 }
 
 /** Whether the given role may see the absent alerts list. */
@@ -746,6 +794,15 @@ export function canManageCheckIns(role: Role | undefined): boolean {
  */
 export function canApproveSignups(role: Role | undefined): boolean {
   return !!role && SIGNUP_APPROVER_ROLES.includes(role);
+}
+
+/**
+ * Whether the given role may open the approvals queue read-only. The sign-up
+ * approvers may, and Leadership may read the queue without approving or
+ * rejecting. Approve and reject stay gated by `canApproveSignups`.
+ */
+export function canViewApprovals(role: Role | undefined): boolean {
+  return !!role && APPROVALS_VIEW_ROLES.includes(role);
 }
 
 /**

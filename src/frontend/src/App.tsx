@@ -17,8 +17,6 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
   INTEGRATION_REFUSED_ROUTES,
-  canAdmin,
-  canApproveSignups,
   canEvents,
   canExport,
   canGiftBags,
@@ -28,6 +26,8 @@ import {
   canOpeningQuestions,
   canOrientation,
   canUniforms,
+  canViewAdmin,
+  canViewApprovals,
   useAccessState,
 } from "@/hooks/useAccess";
 import { I18nContext, translate, useI18n } from "@/hooks/useI18n";
@@ -296,21 +296,21 @@ function GuardedDashboard() {
   );
 }
 
-/** The Admin page, blocked for roles that cannot use it. */
+/** The Admin page, blocked for roles that cannot view it (Leadership reads it read-only). */
 function GuardedAdmin() {
   const role = useRole();
   return (
-    <RouteGuard allowed={canAdmin(role)}>
+    <RouteGuard allowed={canViewAdmin(role)}>
       <AdminPage />
     </RouteGuard>
   );
 }
 
-/** The approvals queue, blocked for roles that cannot use it. */
+/** The approvals queue, blocked for roles that cannot view it (Leadership reads it read-only). */
 function GuardedApprovals() {
   const role = useRole();
   return (
-    <RouteGuard allowed={canApproveSignups(role)}>
+    <RouteGuard allowed={canViewApprovals(role)}>
       <ApprovalsPage />
     </RouteGuard>
   );

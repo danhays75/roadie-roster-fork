@@ -31,6 +31,7 @@ module {
     openDiscussions : Nat,
     readyForFinal : Nat,
     decisionsDue : Nat,
+    unreviewedSuggestions : Nat,
     finishBy : OQ.FinishByView,
     isTest : Bool,
   ) : Text {
@@ -49,6 +50,9 @@ module {
     };
     if (decisionsDue > 0) {
       lines := lines.concat([decisionsDue.toText() # " suggestion decision" # plural(decisionsDue) # " due."]);
+    };
+    if (unreviewedSuggestions > 0) {
+      lines := lines.concat([unreviewedSuggestions.toText() # " suggestion" # plural(unreviewedSuggestions) # " still need your review."]);
     };
     switch (finishBy.finishBy) {
       case (?_) {

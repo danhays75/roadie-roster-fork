@@ -4,6 +4,7 @@ import type {
   QuestionFilter,
   QuestionId,
   QuestionView,
+  ReviewChoice,
   Role,
   SuggestionId,
 } from "@/backend";
@@ -57,6 +58,7 @@ import {
   useDecideOpeningQuestionSuggestion,
   useLeaders,
   useMarkOpeningQuestionFinal,
+  useMarkOpeningQuestionSuggestionWorkedIn,
   useMarkOpeningQuestionsFinal,
   useMyOpeningQuestionNudges,
   useMyPendingOpeningQuestionApprovals,
@@ -69,6 +71,7 @@ import {
   usePostOpeningQuestionSuggestion,
   useReopenOpeningQuestion,
   useReplyToOpeningQuestionSuggestion,
+  useReviewOpeningQuestionSuggestion,
   useSaveOpeningQuestionAnswer,
   useSendOpeningQuestionNudge,
   useStoreInfo,
@@ -345,6 +348,8 @@ export default function OpeningQuestionsPage() {
   const replySuggestion = useReplyToOpeningQuestionSuggestion();
   const postComment = usePostOpeningQuestionComment();
   const decideSuggestion = useDecideOpeningQuestionSuggestion();
+  const reviewSuggestion = useReviewOpeningQuestionSuggestion();
+  const workedInSuggestion = useMarkOpeningQuestionSuggestionWorkedIn();
 
   const anyPending =
     saveAnswer.isPending ||
@@ -356,7 +361,9 @@ export default function OpeningQuestionsPage() {
     postSuggestion.isPending ||
     replySuggestion.isPending ||
     postComment.isPending ||
-    decideSuggestion.isPending;
+    decideSuggestion.isPending ||
+    reviewSuggestion.isPending ||
+    workedInSuggestion.isPending;
 
   const storeNumber = storeInfo?.storeNumber ?? "";
   const location = storeInfo?.locationName ?? "";
@@ -504,6 +511,15 @@ export default function OpeningQuestionsPage() {
             skipped: result.skippedCount.toString(),
           }),
         );
+        // A skipped question is one an assigned manager has not reviewed yet,
+        // so the person is told why instead of only how many were skipped.
+        if (result.skippedCount > 0n) {
+          toast(
+            t("oq.review.batchBlocked", {
+              count: result.skippedCount.toString(),
+            }),
+          );
+        }
       },
       onError: () => toast.error(t("oq.batch.error")),
     });
@@ -771,6 +787,7 @@ export default function OpeningQuestionsPage() {
           viewerRole={viewerRole}
           canFinalize={canFinalize}
           isPending={anyPending}
+          myPrincipal={realGrant?.principal.toText()}
           filterActive={hasFilters(filter)}
           batchMode={batchMode}
           selected={selected}
@@ -864,6 +881,24 @@ export default function OpeningQuestionsPage() {
               { id, suggestionId, accept },
               {
                 onSuccess: () => toast.success(t("oq.card.decisionRecorded")),
+                onError: () => toast.error(t("oq.card.actionError")),
+              },
+            )
+          }
+          onReview={(id, suggestionId, choice, comment) =>
+            reviewSuggestion.mutate(
+              { id, suggestionId, choice, comment },
+              {
+                onSuccess: () => toast.success(t("oq.review.saved")),
+                onError: () => toast.error(t("oq.review.error")),
+              },
+            )
+          }
+          onWorkedIn={(id, suggestionId) =>
+            workedInSuggestion.mutate(
+              { id, suggestionId },
+              {
+                onSuccess: () => toast.success(t("oq.review.workedInToast")),
                 onError: () => toast.error(t("oq.card.actionError")),
               },
             )
@@ -1187,6 +1222,7 @@ interface QuestionActions {
   viewerRole: Role | undefined;
   canFinalize: boolean;
   isPending: boolean;
+  myPrincipal?: string;
   onSaveAnswer: (id: QuestionId, answer: string) => void;
   onApprove: (id: QuestionId) => void;
   onWithdraw: (id: QuestionId) => void;
@@ -1200,6 +1236,13 @@ interface QuestionActions {
     suggestionId: SuggestionId,
     accept: boolean,
   ) => void;
+  onReview: (
+    id: QuestionId,
+    suggestionId: SuggestionId,
+    choice: ReviewChoice,
+    comment: string,
+  ) => void;
+  onWorkedIn: (id: QuestionId, suggestionId: SuggestionId) => void;
   onOpenHistory: (view: QuestionView) => void;
   batchMode: boolean;
   selected: Set<string>;
@@ -1746,18 +1789,32 @@ function QuestionCard({
               </>
             ) : (
               actions.canFinalize && (
-                <Button
-                  type="button"
-                  variant="outline"
-                  size="sm"
-                  className="touch-target"
-                  data-ocid="oq.question.mark_final_button"
-                  disabled={actions.isPending}
-                  onClick={() => actions.onMarkFinal(q.id)}
-                >
-                  <Check className="h-4 w-4" aria-hidden="true" />
-                  {t("oq.card.markFinal")}
-                </Button>
+                <div className="flex flex-col items-start gap-1">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="touch-target"
+                    data-ocid="oq.question.mark_final_button"
+                    disabled={actions.isPending || view.blocksFinal}
+                    onClick={() => actions.onMarkFinal(q.id)}
+                  >
+                    <Check className="h-4 w-4" aria-hidden="true" />
+                    {t("oq.card.markFinal")}
+                  </Button>
+                  {view.blocksFinal && (
+                    <p
+                      data-ocid="oq.question.blocks_final"
+                      className="text-xs text-muted-foreground"
+                    >
+                      {t("oq.review.blocksFinal", {
+                        count: view.suggestionReviews
+                          .reduce((sum, s) => sum + s.pendingCount, 0n)
+                          .toString(),
+                      })}
+                    </p>
+                  )}
+                </div>
               )
             )}
           </div>
@@ -1839,12 +1896,21 @@ function QuestionCard({
             view={view}
             isPending={actions.isPending}
             canDecide={actions.isAdmin}
+            canReview={ownsQuestion}
+            canWorkIn={actions.isAdmin || ownsQuestion}
+            myPrincipal={actions.myPrincipal}
             onReply={(suggestionId, text) =>
               actions.onReply(q.id, suggestionId, text)
             }
             onComment={(text) => actions.onComment(q.id, text)}
             onDecide={(suggestionId, accept) =>
               actions.onDecide(q.id, suggestionId, accept)
+            }
+            onReview={(suggestionId, choice, comment) =>
+              actions.onReview(q.id, suggestionId, choice, comment)
+            }
+            onWorkedIn={(suggestionId) =>
+              actions.onWorkedIn(q.id, suggestionId)
             }
           />
 

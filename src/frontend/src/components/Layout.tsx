@@ -6,12 +6,13 @@ import { Button } from "@/components/ui/button";
 import {
   NAV_ITEMS,
   canAdmin,
-  canApproveSignups,
   canFinalizeOpeningQuestions,
   canOpeningQuestions,
   canSeeNavItem,
+  canViewApprovals,
   useAccessState,
 } from "@/hooks/useAccess";
+import { useActivityTracking } from "@/hooks/useActivityTracking";
 import { useI18n } from "@/hooks/useI18n";
 import {
   useMyOpeningQuestionNudges,
@@ -72,7 +73,7 @@ function NavLinks({
   // The badge reflects the pending sign-ups queue, which Store Managers and
   // Admins may read. The pending-users queue is admin-only, so it is read only
   // for an admin and never for a Store Manager.
-  const { data: pendingSignups } = usePendingSignups(canApproveSignups(role));
+  const { data: pendingSignups } = usePendingSignups(canViewApprovals(role));
   usePendingUsers(canAdmin(role));
   // The Opening Qs badge counts the caller's open decisions and approvals. The
   // read is gated so a role that cannot open the section never traps.
@@ -168,6 +169,11 @@ export function Layout({ children }: { children: React.ReactNode }) {
   const { t } = useI18n();
   const [menuOpen, setMenuOpen] = useState(false);
   const year = new Date().getFullYear();
+  // Track a signed-in registered user's activity. Layout only renders inside
+  // the authenticated subtree, so a kiosk visitor who is not signed in never
+  // mounts this hook and is never tracked.
+  const role = useCurrentRole();
+  useActivityTracking(role !== undefined);
 
   return (
     <div className="flex min-h-dvh flex-col bg-background">

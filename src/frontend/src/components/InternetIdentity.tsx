@@ -10,7 +10,9 @@ import { type ReactNode, useCallback, useEffect, useState } from "react";
 /**
  * Sign out of Internet Identity: cancel every in-flight query, clear the React
  * Query cache, then clear the identity. Cancelling before clearing stops a
- * late response from repopulating the cache for the next principal.
+ * late response from repopulating the cache for the next principal. The
+ * activity session is ended by the tracker's pagehide handler, which fires as
+ * the identity is cleared.
  */
 export function useSignOut(): () => void {
   const { clear } = useInternetIdentity();

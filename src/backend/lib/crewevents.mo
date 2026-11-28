@@ -632,7 +632,7 @@ module {
     roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
     caller : Principal,
   ) : [CrewEvents.AtRiskRoadie] {
-    Auth.requireManager(accessGrants, demoState, caller);
+    Auth.requireManagerReader(accessGrants, demoState, caller);
     let demo = Auth.demoActive(demoState);
     roadies.values()
       .filter(func r = r.isDemo == demo and r.status != #archived)

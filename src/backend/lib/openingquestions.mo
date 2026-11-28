@@ -243,6 +243,71 @@ module {
     q.suggestions.any(func(s) = s.state == #open and s.discussionEndsAt <= now);
   };
 
+  /// The review status of one suggestion: every assigned manager with their
+  /// review or pending state, how many are still pending, and whether the
+  /// suggestion still blocks Final (it is open and at least one assigned manager
+  /// has not reviewed it).
+  func reviewSummary(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    q : OQ.OpeningQuestion,
+    s : OQ.Suggestion,
+  ) : OQ.SuggestionReviewSummary {
+    let owners = ownersOf(accessGrants, q.area);
+    let reviewers = owners.map(func(o) {
+      switch (s.reviews.find(func(r) = r.reviewer == o.principal)) {
+        case (?r) {
+          {
+            manager = o.principal;
+            displayName = o.displayName;
+            reviewed = true;
+            choice = ?r.choice;
+            comment = ?r.comment;
+            reviewedAt = ?r.reviewedAt;
+            pending = false;
+          };
+        };
+        case null {
+          {
+            manager = o.principal;
+            displayName = o.displayName;
+            reviewed = false;
+            choice = null;
+            comment = null;
+            reviewedAt = null;
+            pending = true;
+          };
+        };
+      };
+    });
+    let pendingCount = reviewers.filter(func(r) = r.pending).size();
+    {
+      suggestionId = s.id;
+      reviewers;
+      pendingCount;
+      blocksFinal = s.state == #open and pendingCount > 0;
+    };
+  };
+
+  /// True when any open suggestion on the question still has an assigned
+  /// manager who has not reviewed it, so the question cannot be marked Final.
+  func blocksFinal(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    q : OQ.OpeningQuestion,
+  ) : Bool {
+    q.suggestions.any(func(s) = reviewSummary(accessGrants, q, s).blocksFinal);
+  };
+
+  /// True when one suggestion still blocks Final: it is open and at least one
+  /// assigned manager has not reviewed it. Exposed for read-only projections
+  /// (the OQL opening question row) that need the same rule.
+  public func suggestionBlocksFinal(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    q : OQ.OpeningQuestion,
+    s : OQ.Suggestion,
+  ) : Bool {
+    reviewSummary(accessGrants, q, s).blocksFinal;
+  };
+
   /// Build the page view of a question for the caller.
   func toView(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
@@ -282,6 +347,8 @@ module {
       decisionDue = decisionDue(q, now);
       commentCount = q.comments.filter(func(c) = c.suggestionId == null).size();
       replyCount = q.comments.filter(func(c) = c.suggestionId != null).size();
+      suggestionReviews = q.suggestions.map(func(s) = reviewSummary(accessGrants, q, s));
+      blocksFinal = blocksFinal(accessGrants, q);
     };
   };
 
@@ -654,6 +721,9 @@ module {
     if (isFinal(q)) {
       return;
     };
+    if (blocksFinal(accessGrants, q)) {
+      Runtime.trap("This question has an open suggestion an assigned manager has not reviewed yet; it cannot be marked Final");
+    };
     let now = Time.now();
     let updated : OQ.OpeningQuestion = {
       q with
@@ -698,11 +768,15 @@ module {
     ignore ChangeLog.record(changeLog, logCounters, caller, "openingQuestion.reopened", null, false, "Question " # id.toText() # " reopened");
   };
 
-  /// Post a suggested change, opening a 48-hour discussion.
+  /// Post a suggested change, opening a 48-hour discussion. Emails each manager
+  /// assigned to the question (its live owners, using their saved work email)
+  /// with the question number and text, the suggestion text and note, who
+  /// suggested it and a link to the question. The poster is never emailed.
   public func postSuggestion(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
     state : State,
+    storeInfo : StoreInfo,
     changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
     counters : Counters,
     logCounters : LogCounters,
@@ -710,7 +784,7 @@ module {
     id : OQ.QuestionId,
     proposedAnswer : Text,
     note : Text,
-  ) : () {
+  ) : async () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
     let q = requireQuestion(state, id);
@@ -733,6 +807,10 @@ module {
       state = #open;
       decidedBy = null;
       decidedAt = null;
+      reviews = [];
+      workedInBy = null;
+      workedInAt = null;
+      closure = null;
     };
     let updated : OQ.OpeningQuestion = {
       q with
@@ -742,6 +820,37 @@ module {
     };
     put(state, updated);
     ignore ChangeLog.record(changeLog, logCounters, caller, "openingQuestion.suggestionPosted", null, false, "Question " # id.toText() # " suggestion posted");
+    // Email each assigned manager (the question's live owners) except the
+    // poster, using their saved work email. A failed send never throws.
+    let authorName = principalName(accessGrants, caller);
+    let subject = "Store " # storeInfo.value.storeNumber # " Opening Questions: new suggestion on Q" # q.number.toText();
+    let body = "Question " # q.number.toText() # ": " # q.question
+      # "\n\nSuggestion: " # proposedAnswer
+      # "\n\nNote: " # note
+      # "\n\nSuggested by: " # authorName
+      # "\n\nReview it: " # openingQuestionsLink;
+    for (owner in ownersOf(accessGrants, q.area).values()) {
+      if (owner.principal == caller) {
+        continue;
+      };
+      let grant = switch (accessGrants.get(owner.principal)) {
+        case (?g) { g };
+        case null { continue };
+      };
+      let email = switch (workEmailOf(grant)) {
+        case (?e) { e };
+        case null { continue };
+      };
+      let result = await EmailClient.sendServiceEmail(emailFromUsername, [email], subject, body);
+      switch (result) {
+        case (#ok) {
+          ignore ChangeLog.record(changeLog, logCounters, caller, "openingQuestion.suggestionEmailed", null, false, "Suggestion email sent to " # owner.displayName);
+        };
+        case (#err(error)) {
+          ignore ChangeLog.record(changeLog, logCounters, caller, "openingQuestion.suggestionEmailFailed", null, false, "Suggestion email to " # owner.displayName # " failed: " # error);
+        };
+      };
+    };
   };
 
   /// Reply in a suggestion's discussion. Accepted only while the suggestion is
@@ -839,7 +948,9 @@ module {
     ignore ChangeLog.record(changeLog, logCounters, caller, "openingQuestion.commentPosted", null, false, "Question " # id.toText() # " comment posted");
   };
 
-  /// Accept or decline a suggestion (Admin only).
+  /// Accept or decline a suggestion (Admin only). Accept closes the suggestion
+  /// as incorporated and Decline closes it as not adopted; neither changes the
+  /// answer text, which only ever changes through Edit answer.
   public func decideSuggestion(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -869,6 +980,7 @@ module {
           state = if (accept) { #accepted } else { #declined };
           decidedBy = ?caller;
           decidedAt = ?now;
+          closure = ?(if (accept) { #incorporated } else { #notAdopted });
         };
       } else {
         s;
@@ -880,27 +992,129 @@ module {
     let updated : OQ.OpeningQuestion = {
       q with
       suggestions;
-      answer = if (accept) {
-        switch (q.suggestions.find(func(s) = s.id == suggestionId)) {
-          case (?s) { s.proposedAnswer };
-          case null { q.answer };
-        };
-      } else { q.answer };
-      approvals = if (accept) { [] } else { q.approvals };
       updatedAt = now;
       updatedBy = caller;
     };
     put(state, updated);
     if (accept) {
-      let newAnswer = switch (q.suggestions.find(func(s) = s.id == suggestionId)) {
-        case (?s) { ?s.proposedAnswer };
-        case null { null };
-      };
-      recordHistory(state, counters, id, caller, #suggestionAccepted, ?q.answer, newAnswer);
+      recordHistory(state, counters, id, caller, #suggestionAccepted, null, null);
     } else {
       recordHistory(state, counters, id, caller, #suggestionDeclined, null, null);
     };
     ignore ChangeLog.record(changeLog, logCounters, caller, "openingQuestion.suggestionDecided", null, false, "Question " # id.toText() # " suggestion " # (if accept { "accepted" } else { "declined" }));
+  };
+
+  /// Record one assigned manager's Support / Don't support review of a
+  /// suggestion. The caller must be a live owner of the question. A manager
+  /// reviews once and may update their own review later.
+  public func reviewSuggestion(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    state : State,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    logCounters : LogCounters,
+    caller : Principal,
+    id : OQ.QuestionId,
+    suggestionId : OQ.SuggestionId,
+    choice : OQ.ReviewChoice,
+    comment : Text,
+  ) : () {
+    ignore requireSectionReader(accessGrants, demoState, caller);
+    requireRealWrite(demoState);
+    let q = requireQuestion(state, id);
+    if (not isOwner(accessGrants, caller, q.area)) {
+      Runtime.trap("Access denied: only an assigned manager may review this suggestion");
+    };
+    if (isBlank(comment)) {
+      Runtime.trap("A review comment is required");
+    };
+    if (comment.size() > maxCommentLength) {
+      Runtime.trap("Review comment is too long: the limit is " # maxCommentLength.toText() # " characters");
+    };
+    let now = Time.now();
+    var found = false;
+    let suggestions = q.suggestions.map(func(s) {
+      if (s.id == suggestionId) {
+        found := true;
+        let review : OQ.SuggestionReview = {
+          reviewer = caller;
+          choice;
+          comment;
+          reviewedAt = now;
+        };
+        {
+          s with
+          reviews = s.reviews.filter(func(r) = r.reviewer != caller).concat([review]);
+        };
+      } else {
+        s;
+      };
+    });
+    if (not found) {
+      Runtime.trap("Suggestion not found");
+    };
+    let updated : OQ.OpeningQuestion = {
+      q with
+      suggestions;
+      updatedAt = now;
+      updatedBy = caller;
+    };
+    put(state, updated);
+    recordHistory(state, counters, id, caller, #suggestionReviewed, null, null);
+    ignore ChangeLog.record(changeLog, logCounters, caller, "openingQuestion.suggestionReviewed", null, false, "Question " # id.toText() # " suggestion reviewed");
+  };
+
+  /// Close a suggestion as incorporated by working the change into the answer
+  /// (Worked in). The caller must be a live owner of the question. The answer
+  /// text is not changed here; the manager edits it through Edit answer.
+  public func markSuggestionWorkedIn(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    state : State,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    logCounters : LogCounters,
+    caller : Principal,
+    id : OQ.QuestionId,
+    suggestionId : OQ.SuggestionId,
+  ) : () {
+    ignore requireSectionReader(accessGrants, demoState, caller);
+    requireRealWrite(demoState);
+    let q = requireQuestion(state, id);
+    if (not isOwner(accessGrants, caller, q.area)) {
+      Runtime.trap("Access denied: only an assigned manager may mark a suggestion worked in");
+    };
+    let now = Time.now();
+    var found = false;
+    let suggestions = q.suggestions.map(func(s) {
+      if (s.id == suggestionId and s.state == #open) {
+        found := true;
+        {
+          s with
+          state = #accepted;
+          decidedBy = ?caller;
+          decidedAt = ?now;
+          workedInBy = ?caller;
+          workedInAt = ?now;
+          closure = ?#incorporated;
+        };
+      } else {
+        s;
+      };
+    });
+    if (not found) {
+      Runtime.trap("Suggestion not found or already decided");
+    };
+    let updated : OQ.OpeningQuestion = {
+      q with
+      suggestions;
+      updatedAt = now;
+      updatedBy = caller;
+    };
+    put(state, updated);
+    recordHistory(state, counters, id, caller, #suggestionWorkedIn, null, null);
+    ignore ChangeLog.record(changeLog, logCounters, caller, "openingQuestion.suggestionWorkedIn", null, false, "Question " # id.toText() # " suggestion worked in");
   };
 
   /// Validate an import file and build its preview. `who` and `status` are
@@ -1066,15 +1280,24 @@ module {
     let readyForFinal = if (Auth.isRealManagingPartner(accessGrants, caller)) {
       all.filter(func(q) = isReadyForFinal(accessGrants, q)).size();
     } else { 0 };
+    let unreviewedSuggestions = all.filter(func(q) {
+      isOwner(accessGrants, caller, q.area) and q.suggestions.any(func(s) {
+        s.state == #open
+          and s.createdAt + discussionWindowNs <= now
+          and not s.reviews.any(func(r) = r.reviewer == caller)
+      });
+    }).size();
     {
       needsMyApproval;
       newSuggestionsOrReplies;
       decisionsDue;
       readyForFinal;
+      unreviewedSuggestions;
     };
   };
 
-  /// Read the daily-email setting (Admin only).
+  /// Read the daily-email setting (Admin, Managing Partner or the read-only
+  /// Leadership viewer).
   public func getEmailSettings(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -1082,7 +1305,9 @@ module {
     caller : Principal,
   ) : OQ.EmailSettings {
     ignore requireSectionReader(accessGrants, demoState, caller);
-    requireRealAdmin(accessGrants, demoState, caller);
+    if (not Auth.isRealAdminOrReader(accessGrants, caller)) {
+      Runtime.trap("Access denied: only the Managing Partner or an Admin may read the email settings");
+    };
     state.emailSettings.value;
   };
 
@@ -1118,7 +1343,7 @@ module {
     caller : Principal,
   ) : [OQ.ManagerScoreRow] {
     ignore requireSectionReader(accessGrants, demoState, caller);
-    if (not Auth.isRealAdmin(accessGrants, caller)) {
+    if (not Auth.isRealAdminOrReader(accessGrants, caller)) {
       Runtime.trap("Access denied: only the Managing Partner or an Admin may read the scoreboard");
     };
     let now = nowOf(demoState, storeInfo);
@@ -1175,7 +1400,7 @@ module {
     for (id in ids.values()) {
       switch (state.questions.get(id)) {
         case (?q) {
-          if (isReadyForFinal(accessGrants, q)) {
+          if (isReadyForFinal(accessGrants, q) and not blocksFinal(accessGrants, q)) {
             let now = Time.now();
             let updated : OQ.OpeningQuestion = {
               q with
@@ -1208,7 +1433,7 @@ module {
     id : OQ.QuestionId,
   ) : [OQ.QuestionHistoryEntry] {
     ignore requireSectionReader(accessGrants, demoState, caller);
-    if (not Auth.isRealAdmin(accessGrants, caller)) {
+    if (not Auth.isRealAdminOrReader(accessGrants, caller)) {
       Runtime.trap("Access denied: only the Managing Partner or an Admin may read question history");
     };
     state.history.values().filter(func(e) = e.questionId == id).toArray().sort(func(a, b) {
@@ -1418,6 +1643,23 @@ module {
     state.questions.values().filter(func(q) = decisionDue(q, now)).size();
   };
 
+  /// The number of suggestions still unreviewed by this person 48 hours after
+  /// they were posted, on questions they own.
+  func unreviewedSuggestionCount(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    state : State,
+    principal : Principal,
+    now : Common.Timestamp,
+  ) : Nat {
+    state.questions.values().filter(func(q) {
+      isOwner(accessGrants, principal, q.area) and q.suggestions.any(func(s) {
+        s.state == #open
+          and s.createdAt + discussionWindowNs <= now
+          and not s.reviews.any(func(r) = r.reviewer == principal)
+      });
+    }).size();
+  };
+
   /// The Finish-by view for the email, counted in store-local calendar days.
   func finishByView(state : State, now : Common.Timestamp, timeZone : Common.TimeZone) : OQ.FinishByView {
     switch (state.finishBy.value.finishBy) {
@@ -1483,6 +1725,7 @@ module {
     let decisionsDue = if (Auth.isRealAdmin(accessGrants, caller)) {
       decisionsDueCount(state, now);
     } else { 0 };
+    let unreviewed = unreviewedSuggestionCount(accessGrants, state, caller, now);
     let subject = EmailDigest.subject(storeInfo.value, needsApproval);
     let body = EmailDigest.body(
       storeInfo.value,
@@ -1491,6 +1734,7 @@ module {
       openDiscussions,
       readyForFinal,
       decisionsDue,
+      unreviewed,
       finishByView(state, now, tz),
       true,
     );
@@ -1553,7 +1797,8 @@ module {
       let isAdmin = grant.role == #admin;
       let myReadyForFinal = if (isMp) { readyForFinal } else { 0 };
       let myDecisionsDue = if (isAdmin or isMp) { decisionsDue } else { 0 };
-      let itemCount = needsApproval + openDiscussions + myReadyForFinal + myDecisionsDue;
+      let myUnreviewed = unreviewedSuggestionCount(accessGrants, state, principal, now);
+      let itemCount = needsApproval + openDiscussions + myReadyForFinal + myDecisionsDue + myUnreviewed;
       if (itemCount == 0) {
         continue;
       };
@@ -1565,6 +1810,7 @@ module {
         openDiscussions,
         myReadyForFinal,
         myDecisionsDue,
+        myUnreviewed,
         finishBy,
         false,
       );

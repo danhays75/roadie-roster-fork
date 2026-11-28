@@ -230,13 +230,15 @@ module {
   };
 
   /// True when a role may read the coverage view: Admin, Managing Partner,
-  /// Store Manager, Training Manager, Kitchen Manager or Service Manager.
+  /// Store Manager, Training Manager, Kitchen Manager, Service Manager or the
+  /// read-only Leadership viewer.
   public func roleCanReadCoverage(role : Common.Role) : Bool {
     Auth.roleHasAdminRights(role)
       or role == #storeManager
       or role == #trainingManager
       or role == #kitchenManager
-      or role == #serviceManager;
+      or role == #serviceManager
+      or Auth.isReadOnlyViewer(role);
   };
 
   /// Read the coverage view for the six manager roles; every other role is

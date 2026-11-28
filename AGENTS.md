@@ -142,6 +142,27 @@
 - The Coverage view is read-only and never changes pars or build-to numbers
 - Keep all migrations and stable variables
 - Run the type check, build and all tests, and fix anything that fails
+- Kiosk sign-up 'Tell us about you' step: First Name and Last Name boxes side by side, still saved as one combined full name
+- Kiosk sign-up: Hometown label reads 'Born in (Town)'
+- Kiosk sign-up: the position field is labelled 'Position Hired For' and is a required dropdown fed live from Admin > Positions in Admin order
+- Kiosk sign-up: Favorite Candy is an alphabetical candy dropdown with an 'Other' option that reveals a 'Type your favorite candy' text box
+- Kiosk sign-up: Favorite Drink is an alphabetical dropdown of the listed drinks and energy drinks with 'Other' last
+- Kiosk sign-up: picking 'Other' reveals a 'Type your favorite drink' text box and saves what is typed
+- The chosen or typed drink is stored in the same favorite drink field as today so gift bags keep working
+- Preview/draft only; do not publish or go live
+- Fully responsive on phone, tablet and desktop
+- Kiosk dropdown lists cap at about half the screen with their own scroll bar and stay fully on screen
+- Candy and Drink lists have a type-to-filter search box; 'Other' stays last with its fill-in box
+- Leadership is read-only everywhere: no create, edit, approve, reject, delete, archive, check-in, answer, approve-question, mark-final or settings changes
+- Do not change any other role's permissions
+- Keep the existing features, roles and data unchanged
+- Only the Managing Partner can view the Activity Log, enforced in the backend query functions
+- Leadership gets no Activity Log access even though it can view everything else
+- Do not log kiosk visitors who are not signed in
+- Keep everything else unchanged, including the Activity Log
+- Keep the 48-hour window for countdown and nudges
+- Keep History logging every review, edit and decision with name and time
+- English and Spanish copy for the Opening Questions page chrome with the same keys in both
 
 ## Accepted Requirements
 
@@ -302,7 +323,6 @@
 - Report final pass/fail counts
 - Own approvals count toward Final, others show as Input, nobody approves for someone else
 - Owners and Admin edit answers; an answer change resets approvals
-- 48-hour suggestion discussions with Admin Accept or Decline
 - Opening Qs page at /opening-questions after Orientation with tabs, progress card, filters and question cards
 - In-app alerts on Today and a nav count badge
 - Daily 7 AM store-time email to Manager-area leaders and Admin, toggleable by Admin
@@ -371,8 +391,6 @@
 - Closing the pop-up by opening a full profile does not navigate back, and the phone's back button on the full profile returns to the list
 - Do not change roles, permissions for other pages, the card design, Opening Questions or any data
 - Per-question Opening Questions ownership in the frontend matching the backend, including Managing Partner owning Dan
-- Accept and Decline shown on any pending suggestion regardless of the 48-hour window, hidden once decided
-- Answer saves and suggestion accepts refused on Final questions until the Managing Partner reopens
 - Expired grants no longer counted as question owners
 - Every Opening Questions backend call restricted to the six allowed roles with non-expired grants
 - No demo Admin default and real roles used for Opening Questions, history, scoreboard, alerts and store settings
@@ -403,7 +421,6 @@
 - Recipients are every real, non-expired Kitchen Manager, Service Manager and Managing Partner, and every Admin
 - Skip demo leaders, expired people and anyone with no work email
 - Send only when something is waiting on the person
-- Email shows questions needing their approval, open suggestion discussions they are in, Ready for final for the Managing Partner, decisions due for Admin and the Managing Partner, the Finish-by date with days left or overdue, and a link to the Opening Qs page
 - Store name and number in the subject
 - Log each send (who, how many items) in the change log without the email address
 - A failed send is logged and sending continues with the others
@@ -564,6 +581,57 @@
 - Coverage tests cover 6 short from one shift and 8 short from two shifts, each giving Still to hire 2
 - Keep all migrations and stable variables
 - Build a preview only; do not publish or go live
+- Full Name replaced by required First Name and Last Name boxes side by side, still storing the combined full name where the name is stored today
+- Hometown label changed to 'Born in (Town)', same field and storage
+- Position Applied For relabelled 'Position Hired For' and turned into a required dropdown fed live from Admin > Positions in Admin order, stored the same way as today
+- The 'Position Hired For' label also shown on the sign-up review and approval screens
+- Favorite Candy turned into an alphabetical candy dropdown with an 'Other' option that reveals a 'Type your favorite candy' text box, stored in the same favorite candy field
+- Preview/draft only; do not publish or go live
+- Kiosk sign-up: Favorite Drink is an alphabetical dropdown of the listed drinks and energy drinks with 'Other' last
+- Kiosk sign-up: picking 'Other' reveals a 'Type your favorite drink' text box and saves what is typed
+- The chosen or typed drink is stored in the same favorite drink field as today so gift bags keep working
+- Position Hired For, Favorite Candy and Favorite Drink lists cap at about half the screen with their own scroll bar and smooth touch scrolling
+- Open lists stay fully on screen and open upward when there is no room below, never pushing the page
+- A small search/type-to-filter box at the top of the Candy and Drink lists
+- Keep 'Other' as the last option with its fill-in box
+- Change nothing else; preview/draft only, do not publish
+- Leadership sees every page, tab, report and read method Admin/Managing Partner can see, read-only
+- Leadership sees Dashboard, Today, Roster and roadie cards with photos and contact info, Coverage, approvals queue and pending sign-ups, orientation sessions and attendance, shift boards, crews, crew events, leader talks, trainer notes, final sign-offs, alerts, uniform order, gift bags, Opening Questions with history and the managers scoreboard, the change log, Admin settings pages, and the Shareable, Full and People Matrix downloads
+- Those pages appear in Leadership's menu
+- Leadership stays read-only with edit buttons hidden or disabled and the backend refusing every write
+- No other role's permissions change
+- OQL read entities return Leadership the same rows the manager roles can read
+- Record sign-in and sign-out events with principal, display name, role and timestamp
+- Record each page view with user, page name, record viewed and start time
+- Heartbeat about every 60 seconds while the tab is visible, with an end event on page change, sign-out, tab hidden or closed
+- Store duration of each page visit and of each session
+- Close a session at the last heartbeat when no heartbeat arrives for 3 minutes
+- Do not log kiosk visitors who are not signed in
+- Only the Managing Partner can view the Activity Log, enforced in the backend query functions
+- Leadership, Kitchen Manager, Service Manager and every other role get no access
+- Nobody can edit or delete log entries from the UI
+- Activity Log page in the Admin area for the Managing Partner only
+- Who is online now, active in the last 3 minutes
+- Sessions list with person, role, signed in, signed out, total time and number of pages viewed
+- Tap a session to see each page viewed with time on each
+- Filters by person, role and date range, newest first, paginated
+- Download as CSV
+- Keep entries for 180 days, then drop older ones automatically
+- Keep the existing features, roles and data unchanged
+- Adding tests for the new feature is fine
+- Posting a suggestion emails each manager assigned to that question at their saved email with the question number and text, the suggestion text and note, who suggested it and a link to the question, and does not email the poster
+- The existing in-app alert for a new suggestion still shows
+- Each assigned manager reviews a suggestion by editing the answer and marking it Worked in, or by adding a Support / Don't support review comment with a required choice and comment
+- The suggestion shows which owners have reviewed and who is still pending
+- A question cannot be marked Final while an open suggestion has an unreviewed assigned manager, enforced in the backend with a clear message
+- Editing the answer resets owner approvals as it does today
+- Accept no longer replaces the answer with the suggestion text; Accept or Worked in closes the suggestion as incorporated and Decline closes it as not adopted
+- The answer changes only through Edit answer
+- The 48-hour window for countdown and nudges stays
+- History keeps logging every review, edit and decision with name and time
+- A suggestion unreviewed after 48 hours is included in that manager's daily email and shown in Decision due for the Managing Partner and Admin
+- Keep everything else unchanged, including the Activity Log
+- Adding tests for the new behavior is fine
 
 ## Verified Commands
 
@@ -573,28 +641,28 @@
 
 ## Learnings
 
-- The header logo sits on a white rounded badge (bg-white, padding, rounded corners, subtle shadow) with object-contain and width auto, sized about as tall as the Roadie Roster title block; the badge is shrink-0 and the title block is min-w-0 so the app name truncates before the mobile menu button moves.
-- The desktop nav row in Layout.tsx wraps with lg:flex-wrap, lg:justify-start and a small row gap; there is no overflow-x-auto wrapper and no right-edge gradient fade on that row. The mobile dropdown below lg is unchanged.
-- The header logo in src/frontend/src/components/Layout.tsx renders directly on the navy header with no white badge; StoreLogo keeps h-12/md:h-16, object-contain and shrink-0 so the mobile menu button stays on screen.
-- The header logo uses the Admin-uploaded main logo from the backend getStoreLogo query (data URL) with its inline star fallback; no file under public/assets is wired into the header.
-- There is no npm test script in the root or frontend package.json; e2e specs live at tests/e2e/*.e2e.ts using @e2e-dev/web.
-- OrientationCheckoff carries paperworkDates (itemId, date), paidDates ([itemId, DateOnly|null]) and paySetup; paid-date items are matched by item text containing digital paperwork, policies or alcohol.
-- Weekly check-ins live in the stable map weeklyCheckIns keyed by roadie id; Roadie.checkIns is a read-only projection filled by redact/checkInsFor, and weeks run Wed-Tue so one entry per week replaces in place.
-- Position carries weekdayLunchPar : Nat and shiftsToCover : [Nat] (14 entries, Wed AM..Tue PM); COVERAGE_SHIFTS in lib/coverage.ts is the shared order source.
-- lib/coverage.mo holds the fair deterministic coverage fill with a 5-shift cap per person; getCoverage is manager-roles only and read-only.
-- lib/export.mo toRow now takes positions and checklists; onboardingComplete uses Phase23Lib.paperworkStatusWith, policies and alcohol match the roadie's own enabled item, and food handlers stays blank.
-- The People Matrix workbook is built frontend-side in lib/peopleMatrix.ts with ExcelJS; its test is lib/peopleMatrix.test.ts, run with node --experimental-transform-types plus a resolve hook mapping @/ to src and .did to declarations/backend.did.js.
-- MyCrewSection gates the row check-in on mayCheckIn || crew !== null, so a crew leader owning a crew gets the button without widening canManageCheckIns.
-- Roster tabFromSearch validates against ROSTER_VIEWS (stage tabs plus coverage), so the Dashboard ?tab=coverage deep link opens the Coverage tab.
-- Every Roadie literal in mocks/backend.ts needs checkIns: [] and every Position literal needs weekdayLunchPar and shiftsToCover.
-- useDashboardCopy() returns { t, locale }; a component using locale must destructure it or TS2304 fires.
-- exceljs getSheetValues() returns RowValues; a type predicate must narrow to CellValue[], not unknown[], to satisfy TS2677.
-- Migration 00000035 OldActor equals 00000034 NewActor; NewActor adds weeklyCheckIns and migrates Position and OrientationCheckoff defaults.
-- peopleMatrix normalize() strips spaces, '/' and '-' so seeded names like 'Point / Build' match; unmapped positions get a Staff Pars row at the end of their house section and a sheet before Shift Coverage.
-- The People Matrix test runs with node --experimental-transform-types plus a resolve hook mapping @/ to src and .did to declarations/backend.did.js.
-- lib/coverage.mo shortShifts now counts people short (sum of needed minus covered over the 14 shifts) and stillToHire is the ceiling of that sum / 5; the named short list is unchanged.
-- Roster.tsx mounts a local CoveragePanel (the shared CoverageTab.tsx is not imported); its short list renders 'Short: Sat AM (3), Sun AM (2)' from roster.coverage.shortPrefix plus each shift label and count.
-- mops test compiles test files where try in a sync func is M0039 misplaced; a Runtime.trap cannot be caught, so test the pure role predicate instead.
-- Pre-existing baseline failures outside the coverage scope: export.test.mo (M0001) and store/paperwork/checkins.test.mo (M0039 misplaced try) fail identically on the untouched baseline.
-- lib/coverage.mo totalsFor now sets FOH and BOH stillToHire to the sum of each position's own stillToHire (each position's stillToHire stays ceil(its own shortShifts / 5)); shiftsNeeded, shiftCapacity and shortShifts stay plain sums.
-- The All (FOH + BOH) Still to hire figure is foh.stillToHire + boh.stillToHire in lib/coverage.ts formatCoverage, which the Dashboard CoverageSummaryCard, the Roster local CoveragePanel and the shared CoverageTab all read.
+- The kiosk start button in src/frontend/src/pages/Kiosk.tsx uses h-auto min-h-14 py-3 so a two-line label fits without clipping while keeping the 44px touch target.
+- KioskDetails in src/frontend/src/components/kiosk/KioskDetailsStep.tsx now holds firstName/lastName plus candyChoice; toProfile in pages/Kiosk.tsx joins First + Last into the existing name field and stores the candy in favoriteSnack.
+- The kiosk position dropdown stores position.name (not id) in positionAppliedFor so matchAppliedPosition on Approvals keeps matching by name.
+- CANDY_OPTIONS in KioskDetailsStep.tsx is hand-ordered and not strictly alphabetical (Peanut M&M's before Mike and Ike).
+- DRINK_OPTIONS in KioskDetailsStep.tsx is alphabetical and ends with Water; the Other option is a separate SelectItem rendered after the mapped list, and drinkChoice holds the dropdown value while favoriteDrink stores the chosen or typed text.
+- Kiosk sign-up dropdowns use the shared Radix Select in src/frontend/src/components/ui/select.tsx through src/frontend/src/components/kiosk/KioskSelect.tsx, which caps the list at max-h-[50vh] with its own scroll bar and a type-to-filter search box on the candy and drink lists.
+- SelectContent's autoHeightViewport flag gates the trigger-height Viewport pin; only KioskSelect opts in, so every other Select keeps its original look.
+- Radix Select closes on any outside pointerdown; a search Input inside SelectContent needs onPointerDownOutside preventDefault when the target is inside the search wrapper.
+- KioskSelect keeps 'Other' outside the filtered option map so it stays last, and clears the search query on close via onOpenChange.
+- Leadership read access is widened only at read call sites: lib/auth.mo exposes isReadOnlyViewer plus *Reader variants of the dual-use manager guards, while every write guard (requireRealAdmin, requireRealManagingPartner, requireRealWrite, requireGroupEditorFourArea) still refuses Leadership.
+- hooks/useAccess.ts separates read-only Leadership access from write predicates: canViewAdmin/ADMIN_VIEW_ROLES and canViewApprovals/APPROVALS_VIEW_ROLES gate the Admin and Approvals pages, while canAdmin and canApproveSignups stay the write gates.
+- Orientation's Mark present control must be gated on canManageCheckIns, not the read predicate canOrientation, or a read-only role can check people in.
+- The Approvals sign-up decision form and signature pad must be gated on canApproveSignups, not the page-level canAdmin used for the pending-users section.
+- Admin sub-panels (Positions, Schedule, Checklists, Store Info) gate edits only on demo.enabled, so a read-only role needs an added read-only flag there.
+- Activity Log lives in src/backend/lib/activity.mo, src/backend/mixins/activity-api.mo and src/backend/types/activity.mo, with migration 00000036 adding activitySessions, activityPageVisits and activityCounters; only the Managing Partner can read it, enforced in the queries.
+- The Activity Log person filter resolves a typed name to a principal from an unfiltered listActivitySessions call, then passes principal in SessionFilter; the CSV export joins each session's page views client-side via listActivitySessionPageVisits.
+- api-doc.mo line 6 is one long escaped string truncated by the reader, so unescape it before concluding a documentation section is missing.
+- Module-level let in Motoko needs a static RHS: write 180_000_000_000 rather than 3 * minuteNs, or M0014 fires. Arrays have no .slice; paginate with .values().drop(offset).take(limit).map(...).toArray().
+- The app gates every route behind Internet Identity, so a mock-backend visual pass can only capture the sign-in screen; authenticated pages need a real session.
+- Opening Questions suggestion reviews live in src/backend/types/openingquestions.mo (SuggestionReview, ReviewChoice, SuggestionClosure, SuggestionReviewStatus, SuggestionReviewSummary, UnreviewedSuggestion) with migration 00000037_000000.mo; reviewOpeningQuestionSuggestion and markOpeningQuestionSuggestionWorkedIn are the new endpoints, and QuestionView carries suggestionReviews and blocksFinal.
+- ReviewChoice is a string enum in the generated bindings, so React state must be set with ReviewChoice.support rather than a bare 'support' literal.
+- QuestionDiscussion derives reviewStatusFor from view.suggestionReviews, so the suggestion block shows reviewers without a second read.
+- Adding a variant tag to a stored type (QuestionChangeKind) needs the migration OldActor to keep the old tag set and a per-entry conversion to the new type.
+- A lib function that sends email needs storeInfo passed in; the mixin supplies it and the endpoint becomes async.
+- src/frontend/src/mocks/backend.ts must be updated whenever a backend query's return type gains a field, or the frontend build fails on the mock's type.

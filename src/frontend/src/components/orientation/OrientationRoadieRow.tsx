@@ -137,17 +137,19 @@ export function OrientationRoadieRow({
 
         <div className="flex shrink-0 flex-col items-end gap-2">
           {row.present ? (
-            <Button
-              type="button"
-              variant="outline"
-              className="touch-target"
-              data-ocid={`orientation.roadie.undo_button.${index + 1}`}
-              disabled={!canManage || presentPending}
-              onClick={() => onUndoPresent(row.roadieId)}
-            >
-              <Undo2 className="mr-2 h-4 w-4" aria-hidden="true" />
-              {c.undoButton}
-            </Button>
+            canManage && (
+              <Button
+                type="button"
+                variant="outline"
+                className="touch-target"
+                data-ocid={`orientation.roadie.undo_button.${index + 1}`}
+                disabled={presentPending}
+                onClick={() => onUndoPresent(row.roadieId)}
+              >
+                <Undo2 className="mr-2 h-4 w-4" aria-hidden="true" />
+                {c.undoButton}
+              </Button>
+            )
           ) : paperworkIncomplete ? (
             <span
               data-ocid={`orientation.roadie.paperwork_warning.${index + 1}`}
@@ -157,23 +159,25 @@ export function OrientationRoadieRow({
               {c.paperworkIncomplete}
             </span>
           ) : (
-            <Button
-              type="button"
-              className="touch-target min-w-[7rem]"
-              data-ocid={`orientation.roadie.present_button.${index + 1}`}
-              disabled={!canPresent || presentPending}
-              onClick={() => onMarkPresent(row.roadieId)}
-            >
-              {presentPending ? (
-                <Loader2
-                  className="mr-2 h-4 w-4 animate-spin"
-                  aria-hidden="true"
-                />
-              ) : (
-                <Check className="mr-2 h-4 w-4" aria-hidden="true" />
-              )}
-              {presentPending ? c.presentSaving : c.presentButton}
-            </Button>
+            canPresent && (
+              <Button
+                type="button"
+                className="touch-target min-w-[7rem]"
+                data-ocid={`orientation.roadie.present_button.${index + 1}`}
+                disabled={presentPending}
+                onClick={() => onMarkPresent(row.roadieId)}
+              >
+                {presentPending ? (
+                  <Loader2
+                    className="mr-2 h-4 w-4 animate-spin"
+                    aria-hidden="true"
+                  />
+                ) : (
+                  <Check className="mr-2 h-4 w-4" aria-hidden="true" />
+                )}
+                {presentPending ? c.presentSaving : c.presentButton}
+              </Button>
+            )
           )}
         </div>
       </div>

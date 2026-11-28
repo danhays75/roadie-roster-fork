@@ -35,7 +35,13 @@ module {
 
   /// The application roles. `#managingPartner` holds every Admin permission;
   /// `#kitchenManager` and `#serviceManager` are the Opening Questions leader
-  /// roles.
+  /// roles. `#leadership` is a READ-ONLY viewer: it passes every read guard a
+  /// manager role passes (roster, contact info, coverage, approvals queue,
+  /// orientation, shift boards, crews, crew events, leader talks, trainer
+  /// notes, final sign-offs, alerts, uniform order, gift bags, Opening
+  /// Questions, change log, Admin settings reads, Shareable/Full/People Matrix
+  /// exports and the OQL read entities) but every write guard keeps refusing
+  /// it. No other role's permissions change.
   public type Role = {
     #admin;
     #managingPartner;

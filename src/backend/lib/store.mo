@@ -539,9 +539,11 @@ module {
 
   // --- Uniforms ---
 
-  /// Require a uniform viewer (Admin, Store Manager or Training Manager); trap
-  /// otherwise. While demo mode is on, the caller's own impersonated demo role
-  /// is consulted.
+  /// Require a uniform viewer (Admin, Store Manager, Training Manager or the
+  /// read-only Leadership viewer); trap otherwise. While demo mode is on, the
+  /// caller's own impersonated demo role is consulted. This is a READ guard
+  /// used by getUniformSettings and getUniformOrder; it never authorizes
+  /// updateUniformSettings.
   func requireUniformViewer(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -549,7 +551,7 @@ module {
   ) : () {
     switch (Auth.effectiveRole(accessGrants, demoState, caller)) {
       case (?role) {
-        if (not Auth.roleHasAdminRights(role) and role != #storeManager and role != #trainingManager) {
+        if (not Auth.roleHasAdminRights(role) and role != #storeManager and role != #trainingManager and not Auth.isReadOnlyViewer(role)) {
           Runtime.trap("Access denied: Admin, Store Manager or Training Manager role required");
         };
       };

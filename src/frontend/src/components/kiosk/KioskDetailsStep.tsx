@@ -1,4 +1,5 @@
 import { KioskField } from "@/components/kiosk/KioskField";
+import { KIOSK_OTHER, KioskSelect } from "@/components/kiosk/KioskSelect";
 import { hatSizeLabel, useKioskCopy } from "@/components/kiosk/copy";
 import { HAT_SIZES, SHIRT_SIZES } from "@/components/roadie/constants";
 import { Input } from "@/components/ui/input";
@@ -10,17 +11,126 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { usePositions } from "@/hooks/useQueries";
 import { cn } from "@/lib/utils";
 
+/** Popular candies, alphabetical, with "Other" always last. */
+export const CANDY_OPTIONS = [
+  "3 Musketeers",
+  "Almond Joy",
+  "Baby Ruth",
+  "Butterfinger",
+  "Candy Corn",
+  "Dots",
+  "Heath",
+  "Hershey's Milk Chocolate",
+  "Hershey's Kisses",
+  "Jolly Ranchers",
+  "Junior Mints",
+  "Kit Kat",
+  "Laffy Taffy",
+  "Lemonheads",
+  "Life Savers",
+  "M&M's",
+  "Peanut M&M's",
+  "Mike and Ike",
+  "Milk Duds",
+  "Milky Way",
+  "Mounds",
+  "Nerds",
+  "Payday",
+  "Peppermint Patty",
+  "Pixy Stix",
+  "Reese's Peanut Butter Cups",
+  "Reese's Pieces",
+  "Rolo",
+  "Skittles",
+  "Snickers",
+  "Sour Patch Kids",
+  "Starburst",
+  "Swedish Fish",
+  "Sweet Tarts",
+  "Take 5",
+  "Tootsie Roll",
+  "Twix",
+  "Twizzlers",
+  "Warheads",
+  "Whoppers",
+  "York Peppermint Pattie",
+] as const;
+
+/** Sentinel value for the "Other" candy choice. */
+export const CANDY_OTHER = KIOSK_OTHER;
+
+/** Popular drinks, alphabetical, with "Other" always last. */
+export const DRINK_OPTIONS = [
+  "5-hour Energy",
+  "A&W Root Beer",
+  "Alani Nu",
+  "Arizona Iced Tea",
+  "Bang",
+  "Barq's Root Beer",
+  "Body Armor",
+  "Bubly",
+  "C4 Energy",
+  "Celsius",
+  "Coca-Cola",
+  "Coffee",
+  "Coke Zero",
+  "Diet Coke",
+  "Diet Dr Pepper",
+  "Dr Pepper",
+  "Fanta",
+  "Gatorade",
+  "Ghost Energy",
+  "Ginger Ale",
+  "Hot Chocolate",
+  "Iced Coffee",
+  "Kool-Aid",
+  "La Croix",
+  "Lemonade",
+  "Liquid I.V.",
+  "Milk",
+  "Monster",
+  "Monster Ultra",
+  "Mountain Dew",
+  "Mug Root Beer",
+  "Orange Juice",
+  "Pepsi",
+  "Powerade",
+  "Prime",
+  "Red Bull",
+  "Reign",
+  "Rockstar",
+  "Smoothie",
+  "Sparkling Water",
+  "Sprite",
+  "Starbucks Frappuccino",
+  "Sweet Tea",
+  "Unsweet Tea",
+  "Vitamin Water",
+  "Water",
+] as const;
+
+/** Sentinel value for the "Other" drink choice. */
+export const DRINK_OTHER = KIOSK_OTHER;
+
 export interface KioskDetails {
-  name: string;
+  firstName: string;
+  lastName: string;
   preferredName: string;
   hometown: string;
   hobbies: string;
   favoriteMovie: string;
+  /** The chosen candy, or the typed text when "Other" is selected. */
   favoriteSnack: string;
+  /** The candy dropdown choice; `CANDY_OTHER` reveals the text box. */
+  candyChoice: string;
   favoriteTeam: string;
+  /** The chosen drink, or the typed text when "Other" is selected. */
   favoriteDrink: string;
+  /** The drink dropdown choice; `DRINK_OTHER` reveals the text box. */
+  drinkChoice: string;
   favoriteColor: string;
   funFact: string;
   goalHere: string;
@@ -32,14 +142,17 @@ export interface KioskDetails {
 }
 
 export const EMPTY_DETAILS: KioskDetails = {
-  name: "",
+  firstName: "",
+  lastName: "",
   preferredName: "",
   hometown: "",
   hobbies: "",
   favoriteMovie: "",
   favoriteSnack: "",
+  candyChoice: "",
   favoriteTeam: "",
   favoriteDrink: "",
+  drinkChoice: "",
   favoriteColor: "",
   funFact: "",
   goalHere: "",
@@ -61,6 +174,7 @@ export function KioskDetailsStep({
   errors: Partial<Record<keyof KioskDetails, string>>;
 }) {
   const t = useKioskCopy();
+  const { data: positions } = usePositions();
   const set = <K extends keyof KioskDetails>(key: K, next: KioskDetails[K]) => {
     onChange({ ...value, [key]: next });
   };
@@ -77,17 +191,34 @@ export function KioskDetailsStep({
       <div className="grid gap-4 sm:grid-cols-2">
         <KioskField
           id="kiosk-name"
-          label={t("field.name")}
+          label={t("field.firstName")}
           required
-          error={errors.name}
+          error={errors.firstName}
         >
           <Input
             id="kiosk-name"
             data-ocid="kiosk.name.input"
-            value={value.name}
-            autoComplete="off"
-            aria-invalid={!!errors.name}
-            onChange={(e) => set("name", e.target.value)}
+            value={value.firstName}
+            autoComplete="given-name"
+            aria-invalid={!!errors.firstName}
+            onChange={(e) => set("firstName", e.target.value)}
+            className="touch-target"
+          />
+        </KioskField>
+
+        <KioskField
+          id="kiosk-last-name"
+          label={t("field.lastName")}
+          required
+          error={errors.lastName}
+        >
+          <Input
+            id="kiosk-last-name"
+            data-ocid="kiosk.last_name.input"
+            value={value.lastName}
+            autoComplete="family-name"
+            aria-invalid={!!errors.lastName}
+            onChange={(e) => set("lastName", e.target.value)}
             className="touch-target"
           />
         </KioskField>
@@ -124,15 +255,14 @@ export function KioskDetailsStep({
           required
           error={errors.positionAppliedFor}
         >
-          <Input
+          <KioskSelect
             id="kiosk-position"
-            data-ocid="kiosk.position.input"
+            ocid="kiosk.position.select"
             value={value.positionAppliedFor}
+            onValueChange={(next) => set("positionAppliedFor", next)}
             placeholder={t("field.positionPlaceholder")}
-            autoComplete="off"
-            aria-invalid={!!errors.positionAppliedFor}
-            onChange={(e) => set("positionAppliedFor", e.target.value)}
-            className="touch-target"
+            options={(positions ?? []).map((position) => position.name)}
+            invalid={!!errors.positionAppliedFor}
           />
         </KioskField>
 
@@ -242,15 +372,35 @@ export function KioskDetailsStep({
         </KioskField>
 
         <KioskField id="kiosk-snack" label={t("field.favoriteSnack")}>
-          <Textarea
+          <KioskSelect
             id="kiosk-snack"
-            data-ocid="kiosk.favorite_snack.textarea"
-            value={value.favoriteSnack}
-            placeholder={t("field.favoriteSnackPlaceholder")}
-            rows={2}
-            autoComplete="off"
-            onChange={(e) => set("favoriteSnack", e.target.value)}
+            ocid="kiosk.favorite_snack.select"
+            value={value.candyChoice}
+            onValueChange={(next) => {
+              if (next === CANDY_OTHER) {
+                onChange({ ...value, candyChoice: next, favoriteSnack: "" });
+              } else {
+                onChange({ ...value, candyChoice: next, favoriteSnack: next });
+              }
+            }}
+            placeholder={t("field.selectPlaceholder")}
+            options={CANDY_OPTIONS}
+            otherLabel={t("field.candyOther")}
+            searchable
+            searchPlaceholder={t("field.searchPlaceholder")}
           />
+          {value.candyChoice === CANDY_OTHER && (
+            <Input
+              id="kiosk-snack-other"
+              data-ocid="kiosk.favorite_snack_other.input"
+              value={value.favoriteSnack}
+              placeholder={t("field.favoriteSnackOtherPlaceholder")}
+              autoComplete="off"
+              aria-label={t("field.favoriteSnackOther")}
+              onChange={(e) => set("favoriteSnack", e.target.value)}
+              className="touch-target mt-2"
+            />
+          )}
         </KioskField>
 
         <KioskField id="kiosk-team" label={t("field.favoriteTeam")}>
@@ -266,15 +416,35 @@ export function KioskDetailsStep({
         </KioskField>
 
         <KioskField id="kiosk-drink" label={t("field.favoriteDrink")}>
-          <Textarea
+          <KioskSelect
             id="kiosk-drink"
-            data-ocid="kiosk.favorite_drink.textarea"
-            value={value.favoriteDrink}
-            placeholder={t("field.favoriteDrinkPlaceholder")}
-            rows={2}
-            autoComplete="off"
-            onChange={(e) => set("favoriteDrink", e.target.value)}
+            ocid="kiosk.favorite_drink.select"
+            value={value.drinkChoice}
+            onValueChange={(next) => {
+              if (next === DRINK_OTHER) {
+                onChange({ ...value, drinkChoice: next, favoriteDrink: "" });
+              } else {
+                onChange({ ...value, drinkChoice: next, favoriteDrink: next });
+              }
+            }}
+            placeholder={t("field.selectPlaceholder")}
+            options={DRINK_OPTIONS}
+            otherLabel={t("field.drinkOther")}
+            searchable
+            searchPlaceholder={t("field.searchPlaceholder")}
           />
+          {value.drinkChoice === DRINK_OTHER && (
+            <Input
+              id="kiosk-drink-other"
+              data-ocid="kiosk.favorite_drink_other.input"
+              value={value.favoriteDrink}
+              placeholder={t("field.favoriteDrinkOtherPlaceholder")}
+              autoComplete="off"
+              aria-label={t("field.favoriteDrinkOther")}
+              onChange={(e) => set("favoriteDrink", e.target.value)}
+              className="touch-target mt-2"
+            />
+          )}
         </KioskField>
 
         <KioskField id="kiosk-color" label={t("field.favoriteColor")}>

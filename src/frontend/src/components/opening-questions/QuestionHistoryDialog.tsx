@@ -31,6 +31,10 @@ function kindLabelKey(kind: QuestionChangeKind): string {
       return "oq.history.kind.suggestionAccepted";
     case "suggestionDeclined":
       return "oq.history.kind.suggestionDeclined";
+    case "suggestionReviewed":
+      return "oq.history.kind.suggestionReviewed";
+    case "suggestionWorkedIn":
+      return "oq.history.kind.suggestionWorkedIn";
     default:
       return "oq.history.kind.answerEdited";
   }
@@ -41,11 +45,13 @@ function kindAccent(kind: QuestionChangeKind): string {
   switch (kind) {
     case "approved":
     case "suggestionAccepted":
+    case "suggestionWorkedIn":
       return "bg-success";
     case "approvalWithdrawn":
     case "suggestionDeclined":
       return "bg-destructive";
     case "markedFinal":
+    case "suggestionReviewed":
       return "bg-primary";
     case "reopened":
       return "bg-muted-foreground";

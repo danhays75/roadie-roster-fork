@@ -31,7 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { canAdmin, useAccessState } from "@/hooks/useAccess";
+import { canAdmin, canApproveSignups, useAccessState } from "@/hooks/useAccess";
 import { useI18n } from "@/hooks/useI18n";
 import {
   useApproveSignup,
@@ -293,12 +293,14 @@ function PendingSignupCard({
   crews,
   sessions,
   timeZone,
+  canApprove,
 }: {
   signup: SignupSubmission;
   positions: Position[];
   crews: CrewSummary[];
   sessions: ScheduleEvent[];
   timeZone: string;
+  canApprove: boolean;
 }) {
   const { t } = useI18n();
   const { data: duplicates, isLoading: duplicatesLoading } =
@@ -527,200 +529,215 @@ function PendingSignupCard({
         )}
       </div>
 
-      <div className="mt-4 grid gap-4 md:grid-cols-2">
-        <div className="space-y-1.5">
-          <Label htmlFor={`main-${key}`}>
-            {t("approvals.signup.main.label")}
-          </Label>
-          <Select value={mainPositionId} onValueChange={setMainPositionId}>
-            <SelectTrigger
-              id={`main-${key}`}
-              data-ocid="approvals.signup.main.select"
-              className="touch-target w-full"
-            >
-              <SelectValue
-                placeholder={t("approvals.signup.main.placeholder")}
-              />
-            </SelectTrigger>
-            <SelectContent>
-              {positions.map((position) => (
-                <SelectItem
-                  key={position.id.toString()}
-                  value={position.id.toString()}
+      {canApprove && (
+        <>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor={`main-${key}`}>
+                {t("approvals.signup.main.label")}
+              </Label>
+              <Select value={mainPositionId} onValueChange={setMainPositionId}>
+                <SelectTrigger
+                  id={`main-${key}`}
+                  data-ocid="approvals.signup.main.select"
+                  className="touch-target w-full"
                 >
-                  {position.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
+                  <SelectValue
+                    placeholder={t("approvals.signup.main.placeholder")}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {positions.map((position) => (
+                    <SelectItem
+                      key={position.id.toString()}
+                      value={position.id.toString()}
+                    >
+                      {position.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor={`second-${key}`}>
-            {t("approvals.signup.second.label")}
-          </Label>
-          <Select value={secondPositionId} onValueChange={setSecondPositionId}>
-            <SelectTrigger
-              id={`second-${key}`}
-              data-ocid="approvals.signup.second.select"
-              className="touch-target w-full"
-            >
-              <SelectValue placeholder={t("approvals.signup.second.none")} />
-            </SelectTrigger>
-            <SelectContent>
-              {positions
-                .filter((position) => position.id.toString() !== mainPositionId)
-                .map((position) => (
-                  <SelectItem
-                    key={position.id.toString()}
-                    value={position.id.toString()}
-                  >
-                    {position.name}
+            <div className="space-y-1.5">
+              <Label htmlFor={`second-${key}`}>
+                {t("approvals.signup.second.label")}
+              </Label>
+              <Select
+                value={secondPositionId}
+                onValueChange={setSecondPositionId}
+              >
+                <SelectTrigger
+                  id={`second-${key}`}
+                  data-ocid="approvals.signup.second.select"
+                  className="touch-target w-full"
+                >
+                  <SelectValue
+                    placeholder={t("approvals.signup.second.none")}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {positions
+                    .filter(
+                      (position) => position.id.toString() !== mainPositionId,
+                    )
+                    .map((position) => (
+                      <SelectItem
+                        key={position.id.toString()}
+                        value={position.id.toString()}
+                      >
+                        {position.name}
+                      </SelectItem>
+                    ))}
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor={`crew-${key}`}>
+                {t("approvals.signup.crew.label")}
+              </Label>
+              <Select
+                value={crewId || NO_CREW}
+                onValueChange={(value) => {
+                  setCrewTouched(true);
+                  setCrewId(value === NO_CREW ? "" : value);
+                }}
+              >
+                <SelectTrigger
+                  id={`crew-${key}`}
+                  data-ocid="approvals.signup.crew.select"
+                  className="touch-target w-full"
+                >
+                  <SelectValue placeholder={t("approvals.signup.crew.none")} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_CREW}>
+                    {t("approvals.signup.crew.none")}
                   </SelectItem>
-                ))}
-            </SelectContent>
-          </Select>
-        </div>
+                  {crews.map((crew) => (
+                    <SelectItem
+                      key={crew.id.toString()}
+                      value={crew.id.toString()}
+                    >
+                      {crew.name} ·{" "}
+                      {crew.roadieCount === 1n
+                        ? t("approvals.signup.crew.roadies.one")
+                        : t("approvals.signup.crew.roadies", {
+                            count: crew.roadieCount.toString(),
+                          })}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {fewestCrewId && (
+                <p className="text-xs text-muted-foreground">
+                  {t("approvals.signup.crew.default")}
+                </p>
+              )}
+            </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor={`crew-${key}`}>
-            {t("approvals.signup.crew.label")}
-          </Label>
-          <Select
-            value={crewId || NO_CREW}
-            onValueChange={(value) => {
-              setCrewTouched(true);
-              setCrewId(value === NO_CREW ? "" : value);
-            }}
-          >
-            <SelectTrigger
-              id={`crew-${key}`}
-              data-ocid="approvals.signup.crew.select"
-              className="touch-target w-full"
+            <div className="space-y-1.5">
+              <Label htmlFor={`orientation-${key}`}>
+                {t("approvals.signup.orientation.label")}
+              </Label>
+              <Select
+                value={orientationId || suggestedOrientation}
+                onValueChange={setOrientationId}
+              >
+                <SelectTrigger
+                  id={`orientation-${key}`}
+                  data-ocid="approvals.signup.orientation.select"
+                  className="touch-target w-full"
+                >
+                  <SelectValue
+                    placeholder={t("approvals.signup.orientation.placeholder")}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  {sessions.map((session) => (
+                    <SelectItem
+                      key={session.id.toString()}
+                      value={session.id.toString()}
+                    >
+                      {session.name} ·{" "}
+                      {formatTimestamp(session.start, timeZone)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {t("approvals.signup.orientation.hint")}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor={`start-${key}`}>
+                {t("approvals.signup.start.label")}
+              </Label>
+              <Input
+                id={`start-${key}`}
+                type="date"
+                value={startDate}
+                onChange={(event) => {
+                  setStartDateTouched(true);
+                  setStartDate(event.target.value);
+                }}
+                data-ocid="approvals.signup.start.input"
+                className="touch-target"
+              />
+            </div>
+          </div>
+
+          <div className="mt-4">
+            <ManagerSignaturePad value={signature} onChange={setSignature} />
+          </div>
+
+          {ageBlocked && (
+            <p
+              role="alert"
+              data-ocid="approvals.signup.minor.error"
+              className="mt-3 text-sm text-destructive"
             >
-              <SelectValue placeholder={t("approvals.signup.crew.none")} />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={NO_CREW}>
-                {t("approvals.signup.crew.none")}
-              </SelectItem>
-              {crews.map((crew) => (
-                <SelectItem key={crew.id.toString()} value={crew.id.toString()}>
-                  {crew.name} ·{" "}
-                  {crew.roadieCount === 1n
-                    ? t("approvals.signup.crew.roadies.one")
-                    : t("approvals.signup.crew.roadies", {
-                        count: crew.roadieCount.toString(),
-                      })}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {fewestCrewId && (
-            <p className="text-xs text-muted-foreground">
-              {t("approvals.signup.crew.default")}
+              {t("approvals.signup.minor.blocked")}
             </p>
           )}
-        </div>
 
-        <div className="space-y-1.5">
-          <Label htmlFor={`orientation-${key}`}>
-            {t("approvals.signup.orientation.label")}
-          </Label>
-          <Select
-            value={orientationId || suggestedOrientation}
-            onValueChange={setOrientationId}
-          >
-            <SelectTrigger
-              id={`orientation-${key}`}
-              data-ocid="approvals.signup.orientation.select"
-              className="touch-target w-full"
+          {error && (
+            <p
+              role="alert"
+              data-ocid="approvals.signup.error_state"
+              className="mt-3 text-sm text-destructive"
             >
-              <SelectValue
-                placeholder={t("approvals.signup.orientation.placeholder")}
-              />
-            </SelectTrigger>
-            <SelectContent>
-              {sessions.map((session) => (
-                <SelectItem
-                  key={session.id.toString()}
-                  value={session.id.toString()}
-                >
-                  {session.name} · {formatTimestamp(session.start, timeZone)}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className="text-xs text-muted-foreground">
-            {t("approvals.signup.orientation.hint")}
-          </p>
-        </div>
+              {error}
+            </p>
+          )}
 
-        <div className="space-y-1.5">
-          <Label htmlFor={`start-${key}`}>
-            {t("approvals.signup.start.label")}
-          </Label>
-          <Input
-            id={`start-${key}`}
-            type="date"
-            value={startDate}
-            onChange={(event) => {
-              setStartDateTouched(true);
-              setStartDate(event.target.value);
-            }}
-            data-ocid="approvals.signup.start.input"
-            className="touch-target"
-          />
-        </div>
-      </div>
-
-      <div className="mt-4">
-        <ManagerSignaturePad value={signature} onChange={setSignature} />
-      </div>
-
-      {ageBlocked && (
-        <p
-          role="alert"
-          data-ocid="approvals.signup.minor.error"
-          className="mt-3 text-sm text-destructive"
-        >
-          {t("approvals.signup.minor.blocked")}
-        </p>
+          <div className="mt-4 flex flex-wrap justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              className="touch-target"
+              data-ocid="approvals.signup.reject_button"
+              disabled={reject.isPending || approve.isPending}
+              onClick={() => setRejectOpen(true)}
+            >
+              <X className="mr-2 h-4 w-4" aria-hidden="true" />
+              {t("approvals.action.reject")}
+            </Button>
+            <Button
+              type="button"
+              className="touch-target"
+              data-ocid="approvals.signup.approve_button"
+              disabled={approve.isPending || ageBlocked}
+              onClick={submit}
+            >
+              <UserCheck className="mr-2 h-4 w-4" aria-hidden="true" />
+              {t("approvals.signup.action.approve")}
+            </Button>
+          </div>
+        </>
       )}
-
-      {error && (
-        <p
-          role="alert"
-          data-ocid="approvals.signup.error_state"
-          className="mt-3 text-sm text-destructive"
-        >
-          {error}
-        </p>
-      )}
-
-      <div className="mt-4 flex flex-wrap justify-end gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          className="touch-target"
-          data-ocid="approvals.signup.reject_button"
-          disabled={reject.isPending || approve.isPending}
-          onClick={() => setRejectOpen(true)}
-        >
-          <X className="mr-2 h-4 w-4" aria-hidden="true" />
-          {t("approvals.action.reject")}
-        </Button>
-        <Button
-          type="button"
-          className="touch-target"
-          data-ocid="approvals.signup.approve_button"
-          disabled={approve.isPending || ageBlocked}
-          onClick={submit}
-        >
-          <UserCheck className="mr-2 h-4 w-4" aria-hidden="true" />
-          {t("approvals.signup.action.approve")}
-        </Button>
-      </div>
 
       <RejectConfirmDialog
         open={rejectOpen}
@@ -739,6 +756,7 @@ function PendingSignupList({
   crews,
   sessions,
   timeZone,
+  canApprove,
   isLoading,
   isError,
   onRetry,
@@ -748,6 +766,7 @@ function PendingSignupList({
   crews: CrewSummary[];
   sessions: ScheduleEvent[];
   timeZone: string;
+  canApprove: boolean;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
@@ -778,6 +797,7 @@ function PendingSignupList({
           crews={crews}
           sessions={sessions}
           timeZone={timeZone}
+          canApprove={canApprove}
         />
       ))}
     </ul>
@@ -796,6 +816,9 @@ export default function ApprovalsPage() {
   const access = useAccessState();
   const role = access.kind === "granted" ? access.grant.role : undefined;
   const isAdmin = canAdmin(role);
+  // Approve and reject are writes: Leadership reads the queue but never decides
+  // a sign-up, so the decision form and its buttons stay behind this gate.
+  const canApprove = canApproveSignups(role);
 
   const { data: storeInfo } = useStoreInfo();
   const timeZone = storeInfo?.timeZone || DEFAULT_TIME_ZONE;
@@ -838,6 +861,7 @@ export default function ApprovalsPage() {
           crews={crews ?? []}
           sessions={sessions}
           timeZone={timeZone}
+          canApprove={canApprove}
           isLoading={signupsLoading}
           isError={signupsError}
           onRetry={() => void refetchSignups()}

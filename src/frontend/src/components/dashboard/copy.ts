@@ -76,6 +76,10 @@ const dashboardCopy: Record<string, { en: string; es: string }> = {
     en: "Opening Questions decisions due ({count})",
     es: "Decisiones de Preguntas de apertura pendientes ({count})",
   },
+  "dashboard.alerts.oqUnreviewed": {
+    en: "Opening Questions suggestions waiting on review ({count})",
+    es: "Sugerencias de Preguntas de apertura esperando revisión ({count})",
+  },
   "dashboard.alerts.oqReadyForFinal": {
     en: "Opening Questions ready for final ({count})",
     es: "Preguntas de apertura listas para final ({count})",

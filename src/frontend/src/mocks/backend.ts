@@ -179,6 +179,7 @@ export const mockBackend = {
     decisionsDue: 2n,
     newSuggestionsOrReplies: 1n,
     readyForFinal: 3n,
+    unreviewedSuggestions: 1n,
     needsMyApproval: 4n,
   }),
   getToday: async () => ({
@@ -395,4 +396,98 @@ export const mockBackend = {
   }),
   listChangeLog: async () => [],
   getPhoto: async () => null,
+  listActivityOnlineNow: async () => [
+    {
+      principal: dan,
+      displayName: "Dan Broussard",
+      role: Role.managingPartner,
+      lastHeartbeatAt: 1736899200000000000n,
+      signedInAt: 1736895600000000000n,
+    },
+    {
+      principal: renee,
+      displayName: "Renee Carter",
+      role: Role.storeManager,
+      lastHeartbeatAt: 1736899200000000000n,
+      signedInAt: 1736896000000000000n,
+    },
+  ],
+  listActivitySessions: async (_filter, offset, limit) => {
+    const all = [
+      {
+        id: 3n,
+        principal: dan,
+        displayName: "Dan Broussard",
+        role: Role.managingPartner,
+        signedInAt: 1736895600000000000n,
+        signedOutAt: 1736902800000000000n,
+        totalDurationNs: 7200000000000n,
+        pageCount: 6n,
+      },
+      {
+        id: 2n,
+        principal: renee,
+        displayName: "Renee Carter",
+        role: Role.storeManager,
+        signedInAt: 1736892000000000000n,
+        signedOutAt: 1736895600000000000n,
+        totalDurationNs: 3600000000000n,
+        pageCount: 4n,
+      },
+      {
+        id: 1n,
+        principal: marcus,
+        displayName: "Marcus Lee",
+        role: Role.trainer,
+        signedInAt: 1736888400000000000n,
+        totalDurationNs: 1800000000000n,
+        pageCount: 3n,
+      },
+    ];
+    const start = Number(offset);
+    const end = start + Number(limit);
+    return {
+      total: BigInt(all.length),
+      sessions: all.slice(start, end),
+    };
+  },
+  listActivitySessionPageVisits: async (sessionId) => [
+    {
+      id: 1n,
+      startedAt: 1736895600000000000n,
+      pageName: "Today",
+      durationNs: 120000000000n,
+    },
+    {
+      id: 2n,
+      startedAt: 1736895720000000000n,
+      pageName: "Roster",
+      recordLabel: "Avery Brooks",
+      durationNs: 300000000000n,
+    },
+    {
+      id: 3n,
+      startedAt: 1736896020000000000n,
+      pageName: "Admin",
+      durationNs: 60000000000n,
+    },
+  ],
+  exportActivitySessionsCsv: async () => [
+    {
+      displayName: "Dan Broussard",
+      role: "managingPartner",
+      signedInAt: 1736895600000000000n,
+      signedOutAt: 1736902800000000000n,
+      totalDurationNs: 7200000000000n,
+      pageCount: 6n,
+    },
+    {
+      displayName: "Renee Carter",
+      role: "storeManager",
+      signedInAt: 1736892000000000000n,
+      signedOutAt: 1736895600000000000n,
+      totalDurationNs: 3600000000000n,
+      pageCount: 4n,
+    },
+  ],
 } satisfies Partial<backendInterface>;

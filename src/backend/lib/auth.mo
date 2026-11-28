@@ -177,15 +177,36 @@ module {
     role == #admin or role == #managingPartner;
   };
 
+  /// The single explicit read-only viewer predicate for the Leadership role.
+  /// Leadership may read everything a manager role reads but may never write.
+  /// This predicate is consulted ONLY by the read guards; every write guard
+  /// keeps refusing Leadership exactly as it does today.
+  public func isReadOnlyViewer(role : Common.Role) : Bool {
+    role == #leadership;
+  };
+
+  /// True when a role may read the roster-wide manager tables: Admin, Managing
+  /// Partner, Store Manager, Training Manager, Kitchen Manager, Service Manager
+  /// or the read-only Leadership viewer.
+  public func roleCanReadManagerTables(role : Common.Role) : Bool {
+    roleHasAdminRights(role)
+      or role == #storeManager
+      or role == #trainingManager
+      or role == #kitchenManager
+      or role == #serviceManager
+      or isReadOnlyViewer(role);
+  };
+
   /// True when a role may read the Opening Questions section: Admin, Managing
-  /// Partner, Store Manager, Training Manager, Kitchen Manager or Service
-  /// Manager. Every other role is refused.
+  /// Partner, Store Manager, Training Manager, Kitchen Manager, Service Manager
+  /// or the read-only Leadership viewer. Every other role is refused.
   public func roleCanReadOpeningQuestions(role : Common.Role) : Bool {
     roleHasAdminRights(role)
       or role == #storeManager
       or role == #trainingManager
       or role == #kitchenManager
-      or role == #serviceManager;
+      or role == #serviceManager
+      or isReadOnlyViewer(role);
   };
 
   /// Require the caller's *real* role to be one that may read Opening
@@ -229,6 +250,20 @@ module {
   ) : Bool {
     switch (realRole(accessGrants, caller)) {
       case (?role) { roleHasAdminRights(role) };
+      case null { false };
+    };
+  };
+
+  /// True when the caller's *real* role holds Admin rights (Admin or Managing
+  /// Partner) or is the read-only Leadership viewer, ignoring any impersonated
+  /// demo role. This is the READ predicate for Admin-only reads; it never
+  /// authorizes a write.
+  public func isRealAdminOrReader(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    caller : Principal,
+  ) : Bool {
+    switch (realRole(accessGrants, caller)) {
+      case (?role) { roleHasAdminRights(role) or isReadOnlyViewer(role) };
       case null { false };
     };
   };
@@ -332,16 +367,16 @@ module {
   };
 
   /// True when the caller may see contact info (Admin, Managing Partner, Store
-  /// Manager, Kitchen Manager or Service Manager). While demo mode is on, the
-  /// caller's own impersonated demo role is consulted, so a demo Trainer really
-  /// cannot see contact info.
+  /// Manager, Kitchen Manager, Service Manager or the read-only Leadership
+  /// viewer). While demo mode is on, the caller's own impersonated demo role is
+  /// consulted, so a demo Trainer really cannot see contact info.
   public func canSeeContactSet(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
     caller : Principal,
   ) : Bool {
     switch (effectiveRole(accessGrants, demoState, caller)) {
-      case (?role) { roleHasFourAreaAccess(role) };
+      case (?role) { roleHasFourAreaAccess(role) or isReadOnlyViewer(role) };
       case null { false };
     };
   };
@@ -406,7 +441,8 @@ module {
   /// Require a caller who may open the approvals queue and approve or reject
   /// kiosk sign-ups (Admin, Managing Partner, Store Manager, Kitchen Manager or
   /// Service Manager); trap otherwise. While demo mode is on, the caller's own
-  /// impersonated demo role is consulted.
+  /// impersonated demo role is consulted. This is the WRITE guard and keeps
+  /// refusing Leadership.
   public func requireSignupApprover(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -415,6 +451,28 @@ module {
     switch (effectiveRole(accessGrants, demoState, caller)) {
       case (?role) {
         if (not roleHasFourAreaAccess(role)) {
+          Runtime.trap("Access denied: Admin, Store Manager, Kitchen Manager or Service Manager role required");
+        };
+      };
+      case null {
+        Runtime.trap("Access denied: Admin, Store Manager, Kitchen Manager or Service Manager role required");
+      };
+    };
+  };
+
+  /// Require a caller who may READ the approvals queue and pending sign-ups
+  /// (Admin, Managing Partner, Store Manager, Kitchen Manager, Service Manager
+  /// or the read-only Leadership viewer); trap otherwise. This is the READ
+  /// guard used by listPendingSignups, getSignup, getSignupPhoto and
+  /// findDuplicates. It never authorizes approve or reject.
+  public func requireSignupApproverReader(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    caller : Principal,
+  ) : () {
+    switch (effectiveRole(accessGrants, demoState, caller)) {
+      case (?role) {
+        if (not roleHasFourAreaAccess(role) and not isReadOnlyViewer(role)) {
           Runtime.trap("Access denied: Admin, Store Manager, Kitchen Manager or Service Manager role required");
         };
       };
@@ -528,7 +586,8 @@ module {
   };
 
   /// Require Admin or Store Manager; trap otherwise. While demo mode is on, the
-  /// caller's own impersonated demo role is consulted.
+  /// caller's own impersonated demo role is consulted. This is the WRITE guard
+  /// and keeps refusing Leadership.
   public func requireManager(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -539,9 +598,33 @@ module {
     };
   };
 
+  /// Require a caller who may READ the manager tables (Admin, Managing Partner,
+  /// Store Manager, Training Manager, Kitchen Manager, Service Manager or the
+  /// read-only Leadership viewer); trap otherwise. This is the READ guard used
+  /// by manager-table reads (orientation check-off, attendance lists, alerts,
+  /// at-risk list, coverage, uniform order, gift bags, full export). It never
+  /// authorizes a write.
+  public func requireManagerReader(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    caller : Principal,
+  ) : () {
+    switch (effectiveRole(accessGrants, demoState, caller)) {
+      case (?role) {
+        if (not roleCanReadManagerTables(role)) {
+          Runtime.trap("Access denied: manager role required");
+        };
+      };
+      case null {
+        Runtime.trap("Access denied: manager role required");
+      };
+    };
+  };
+
   /// Require an orientation-staff caller (Admin, Store Manager, Training
   /// Manager or Visiting Manager); trap otherwise. While demo mode is on, the
-  /// caller's own impersonated demo role is consulted.
+  /// caller's own impersonated demo role is consulted. This is the WRITE guard
+  /// and keeps refusing Leadership.
   public func requireOrientationStaff(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -559,10 +642,39 @@ module {
     };
   };
 
+  /// Require a caller who may READ orientation sessions and attendance (Admin,
+  /// Managing Partner, Store Manager, Training Manager, Visiting Manager or the
+  /// read-only Leadership viewer); trap otherwise. This is the READ guard used
+  /// by getOrientationSessionView, listOrientationSessions,
+  /// listUnassignedPendingRoadies and getUniformCheckoff. It never authorizes
+  /// recordAttendance, markPresent, undoPresent, moveRoadieToSession,
+  /// moveAllRoadiesToSession, archiveNoShows or saveUniformCheckoff.
+  public func requireOrientationStaffReader(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    caller : Principal,
+  ) : () {
+    switch (effectiveRole(accessGrants, demoState, caller)) {
+      case (?role) {
+        if (not roleHasAdminRights(role)
+          and role != #storeManager
+          and role != #trainingManager
+          and role != #visitingManager
+          and not isReadOnlyViewer(role)) {
+          Runtime.trap("Access denied: Admin, Store Manager, Training Manager or Visiting Manager role required");
+        };
+      };
+      case null {
+        Runtime.trap("Access denied: Admin, Store Manager, Training Manager or Visiting Manager role required");
+      };
+    };
+  };
+
   /// Require a group-editor caller (Admin, Store Manager or Training Manager);
   /// trap otherwise. While demo mode is on, the caller's own impersonated demo
   /// role is consulted. Real boards are additionally blocked by the demo
   /// real-settings guard at the call site; demo boards stay editable in demo.
+  /// This is the WRITE guard and keeps refusing Leadership.
   public func requireGroupEditor(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -580,9 +692,35 @@ module {
     };
   };
 
+  /// Require a caller who may READ the absent-alert list (Admin, Managing
+  /// Partner, Store Manager, Training Manager or the read-only Leadership
+  /// viewer); trap otherwise. This is the READ guard used by listAbsentAlerts.
+  /// It never authorizes excuseAbsentAlert, archiveAbsentAlert or
+  /// moveAbsentRoadieToOtherShift.
+  public func requireGroupEditorReader(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    caller : Principal,
+  ) : () {
+    switch (effectiveRole(accessGrants, demoState, caller)) {
+      case (?role) {
+        if (not roleHasAdminRights(role)
+          and role != #storeManager
+          and role != #trainingManager
+          and not isReadOnlyViewer(role)) {
+          Runtime.trap("Access denied: Admin, Store Manager or Training Manager role required");
+        };
+      };
+      case null {
+        Runtime.trap("Access denied: Admin, Store Manager or Training Manager role required");
+      };
+    };
+  };
+
   /// Require a leader-talk manager caller (Admin, Managing Partner, Store
   /// Manager or Training Manager); trap otherwise. While demo mode is on, the
-  /// caller's own impersonated demo role is consulted.
+  /// caller's own impersonated demo role is consulted. This is the WRITE guard
+  /// and keeps refusing Leadership.
   public func requireLeaderTalkManager(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -596,6 +734,34 @@ module {
       };
       case null {
         Runtime.trap("Access denied: Admin, Managing Partner, Store Manager or Training Manager role required");
+      };
+    };
+  };
+
+  /// Require a caller who may READ leader talks (Admin, Managing Partner, Store
+  /// Manager, Training Manager, Kitchen Manager, Service Manager, Leadership or
+  /// Visiting Manager); trap otherwise. This is the READ guard used by
+  /// listLeaderTalks. It never authorizes createLeaderTalk,
+  /// setLeaderTalkAttendance or deleteLeaderTalk.
+  public func requireLeaderTalkManagerReader(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    caller : Principal,
+  ) : () {
+    switch (effectiveRole(accessGrants, demoState, caller)) {
+      case (?role) {
+        if (not roleHasAdminRights(role)
+          and role != #storeManager
+          and role != #trainingManager
+          and role != #kitchenManager
+          and role != #serviceManager
+          and role != #visitingManager
+          and not isReadOnlyViewer(role)) {
+          Runtime.trap("Access denied: leader talks are not readable by this role");
+        };
+      };
+      case null {
+        Runtime.trap("Access denied: leader talks are not readable by this role");
       };
     };
   };

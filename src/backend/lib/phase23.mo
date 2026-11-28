@@ -84,7 +84,7 @@ module {
     caller : Principal,
     roadieId : Common.RoadieId,
   ) : ?Phase23.OrientationCheckoff {
-    Auth.requireManager(accessGrants, demoState, caller);
+    Auth.requireManagerReader(accessGrants, demoState, caller);
     switch (checkoffs.get(roadieId)) {
       case (?c) {
         if (c.isDemo != Auth.demoActive(demoState)) { return null };
@@ -122,7 +122,7 @@ module {
     caller : Principal,
     eventId : Common.EventId,
   ) : [Phase23.AttendanceRecord] {
-    Auth.requireManager(accessGrants, demoState, caller);
+    Auth.requireManagerReader(accessGrants, demoState, caller);
     attendance.values()
       .filter(func a = a.isDemo == Auth.demoActive(demoState) and a.eventId == ?eventId)
       .toArray();
@@ -148,7 +148,7 @@ module {
     caller : Principal,
     eventId : Common.EventId,
   ) : ?Phase23.OrientationSessionView {
-    Auth.requireOrientationStaff(accessGrants, demoState, caller);
+    Auth.requireOrientationStaffReader(accessGrants, demoState, caller);
     let event = schedule.get(eventId) ?? Runtime.trap("Orientation session not found");
     if (event.kind != #orientation) {
       Runtime.trap("Schedule event is not an orientation session");
@@ -319,7 +319,7 @@ module {
     schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
     caller : Principal,
   ) : [Phase23.OrientationSessionOption] {
-    Auth.requireOrientationStaff(accessGrants, demoState, caller);
+    Auth.requireOrientationStaffReader(accessGrants, demoState, caller);
     let sessions = schedule.values()
       .filter(func(e) = e.kind == #orientation)
       .map(func(e) = { eventId = e.id; name = e.name; start = e.start; end = e.end })
@@ -343,7 +343,7 @@ module {
     checkoffs : Map.Map<Common.RoadieId, Phase23.OrientationCheckoff>,
     caller : Principal,
   ) : [Phase23.UnassignedRoadieRow] {
-    Auth.requireOrientationStaff(accessGrants, demoState, caller);
+    Auth.requireOrientationStaffReader(accessGrants, demoState, caller);
     let demo = Auth.demoActive(demoState);
     roadies.values()
       .filter(func r = r.isDemo == demo and r.status != #archived and r.rosterState == #pending and not hasOrientationSession(schedule, r.orientationEventId))
@@ -486,7 +486,7 @@ module {
     caller : Principal,
     roadieId : Common.RoadieId,
   ) : ?Phase23.UniformCheckoffView {
-    Auth.requireOrientationStaff(accessGrants, demoState, caller);
+    Auth.requireOrientationStaffReader(accessGrants, demoState, caller);
     let roadie = requireVisibleRoadie(roadies, demoState, roadieId);
     let demo = Auth.demoActive(demoState);
     let stored = switch (checkoffs.get(roadieId)) {
@@ -2427,7 +2427,7 @@ module {
     alerts : Map.Map<Common.AlertId, Phase23.Alert>,
     caller : Principal,
   ) : [Phase23.Alert] {
-    Auth.requireManager(accessGrants, demoState, caller);
+    Auth.requireManagerReader(accessGrants, demoState, caller);
     alerts.values().toArray();
   };
 
@@ -2755,7 +2755,7 @@ module {
     schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
     caller : Principal,
   ) : [Phase23.AbsentAlertView] {
-    Auth.requireGroupEditor(accessGrants, demoState, caller);
+    Auth.requireGroupEditorReader(accessGrants, demoState, caller);
     let demo = Auth.demoActive(demoState);
     let canSeePhone = Auth.canSeeContactSet(accessGrants, demoState, caller);
     let views = absentAlerts.values()
@@ -2974,8 +2974,9 @@ module {
     // A crew owner gets their "My crew" section.
     let myCrew = getMyCrew(accessGrants, demoState, crews, roadies, positions, checklists, checkoffs, schedule, checkIns, weeklyCheckIns, crewEvents, eventInvites, storeInfo, caller);
 
-    // Admin, Store Manager and Training Manager get the absent alerts.
-    let alerts = if (isManager) {
+    // Admin, Store Manager, Training Manager and the read-only Leadership
+    // viewer get the absent alerts.
+    let alerts = if (isManager or isReadOnly) {
       listAbsentAlerts(accessGrants, demoState, absentAlerts, roadies, schedule, caller);
     } else { [] };
 

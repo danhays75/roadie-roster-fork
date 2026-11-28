@@ -1,9 +1,9 @@
-import type { QuestionView, SuggestionId } from "@/backend";
+import type { QuestionView, ReviewChoice, SuggestionId } from "@/backend";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/hooks/useI18n";
 import { useOpeningQuestionDiscussion } from "@/hooks/useQueries";
 import { MessageSquare } from "lucide-react";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { DiscussionBlock } from "./DiscussionBlock";
 
 /**
@@ -16,25 +16,55 @@ import { DiscussionBlock } from "./DiscussionBlock";
  * hides the reply box and explains why once a suggestion is decided. Accept is
  * refused on a Final question (the backend allows declining one), so the block
  * gates Accept alone on `isFinal`.
+ *
+ * The review status for each suggestion comes from the question list's
+ * `suggestionReviews`, so the block shows who has reviewed and who is still
+ * pending without a second read.
  */
 export function QuestionDiscussion({
   view,
   isPending,
   canDecide,
+  canReview = false,
+  canWorkIn = false,
+  myPrincipal,
   onReply,
   onComment,
   onDecide,
+  onReview,
+  onWorkedIn,
 }: {
   view: QuestionView;
   isPending: boolean;
   canDecide: boolean;
+  canReview?: boolean;
+  canWorkIn?: boolean;
+  myPrincipal?: string;
   onReply: (suggestionId: SuggestionId, text: string) => void;
   onComment: (text: string) => void;
   onDecide: (suggestionId: SuggestionId, accept: boolean) => void;
+  onReview?: (
+    suggestionId: SuggestionId,
+    choice: ReviewChoice,
+    comment: string,
+  ) => void;
+  onWorkedIn?: (suggestionId: SuggestionId) => void;
 }) {
   const { t } = useI18n();
   const [open, setOpen] = useState(false);
   const discussion = useOpeningQuestionDiscussion(view.question.id, open);
+
+  const reviewStatusFor = useCallback(
+    (suggestionId: bigint) => {
+      const summary = view.suggestionReviews.find(
+        (s) => s.suggestionId === suggestionId,
+      );
+      return summary
+        ? { reviewers: summary.reviewers, pendingCount: summary.pendingCount }
+        : null;
+    },
+    [view.suggestionReviews],
+  );
 
   const count = Number(view.commentCount + view.replyCount);
   const label = open
@@ -64,6 +94,10 @@ export function QuestionDiscussion({
           canPost
           canDecide={canDecide}
           canAccept={!view.isFinal}
+          canReview={canReview}
+          canWorkIn={canWorkIn}
+          myPrincipal={myPrincipal}
+          reviewStatusFor={reviewStatusFor}
           isPending={isPending}
           isLoading={discussion.isLoading}
           isError={discussion.isError}
@@ -71,6 +105,8 @@ export function QuestionDiscussion({
           onReply={onReply}
           onComment={onComment}
           onDecide={onDecide}
+          onReview={onReview}
+          onWorkedIn={onWorkedIn}
         />
       )}
     </div>

@@ -959,7 +959,8 @@ function OpeningQuestionsAlertCard() {
   const needsApproval = Number(data.needsMyApproval);
   const newActivity = Number(data.newSuggestionsOrReplies);
   const decisionsDue = realRole === Role.admin ? Number(data.decisionsDue) : 0;
-  const total = needsApproval + newActivity + decisionsDue;
+  const unreviewed = Number(data.unreviewedSuggestions);
+  const total = needsApproval + newActivity + decisionsDue + unreviewed;
 
   if (total === 0) return null;
 
@@ -974,6 +975,12 @@ function OpeningQuestionsAlertCard() {
       key: "activity",
       count: newActivity,
       label: t("oq.today.newActivity", { count: newActivity }),
+      icon: MessageSquare,
+    },
+    {
+      key: "unreviewed",
+      count: unreviewed,
+      label: t("oq.today.unreviewed", { count: unreviewed }),
       icon: MessageSquare,
     },
     {
