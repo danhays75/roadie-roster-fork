@@ -163,6 +163,8 @@
 - Keep the 48-hour window for countdown and nudges
 - Keep History logging every review, edit and decision with name and time
 - English and Spanish copy for the Opening Questions page chrome with the same keys in both
+- Keep everything else unchanged
+- Adding or updating tests for these fixes is fine
 
 ## Accepted Requirements
 
@@ -632,6 +634,13 @@
 - A suggestion unreviewed after 48 hours is included in that manager's daily email and shown in Decision due for the Managing Partner and Admin
 - Keep everything else unchanged, including the Activity Log
 - Adding tests for the new behavior is fine
+- Kiosk reads only active position id and name through a dedicated backend query for the Position Hired For dropdown
+- The Position Hired For dropdown works for Kiosk, Store Manager and Managing Partner logins
+- Leadership is refused suggest, comment, reply, review, approve, answer, Worked in, Accept and Decline in the backend with a clear message
+- Leadership's Opening Questions write controls are hidden in the frontend while read access to questions, history and exports stays
+- One manager's Worked in counts only as that manager's review and the suggestion stays open until every assigned manager has reviewed
+- Final stays blocked until all assigned managers have reviewed, including after an Admin or Managing Partner Accept or Decline
+- The suggestion shows who has reviewed and who is still pending
 
 ## Verified Commands
 
@@ -641,10 +650,6 @@
 
 ## Learnings
 
-- The kiosk start button in src/frontend/src/pages/Kiosk.tsx uses h-auto min-h-14 py-3 so a two-line label fits without clipping while keeping the 44px touch target.
-- KioskDetails in src/frontend/src/components/kiosk/KioskDetailsStep.tsx now holds firstName/lastName plus candyChoice; toProfile in pages/Kiosk.tsx joins First + Last into the existing name field and stores the candy in favoriteSnack.
-- The kiosk position dropdown stores position.name (not id) in positionAppliedFor so matchAppliedPosition on Approvals keeps matching by name.
-- CANDY_OPTIONS in KioskDetailsStep.tsx is hand-ordered and not strictly alphabetical (Peanut M&M's before Mike and Ike).
 - DRINK_OPTIONS in KioskDetailsStep.tsx is alphabetical and ends with Water; the Other option is a separate SelectItem rendered after the mapped list, and drinkChoice holds the dropdown value while favoriteDrink stores the chosen or typed text.
 - Kiosk sign-up dropdowns use the shared Radix Select in src/frontend/src/components/ui/select.tsx through src/frontend/src/components/kiosk/KioskSelect.tsx, which caps the list at max-h-[50vh] with its own scroll bar and a type-to-filter search box on the candy and drink lists.
 - SelectContent's autoHeightViewport flag gates the trigger-height Viewport pin; only KioskSelect opts in, so every other Select keeps its original look.
@@ -666,3 +671,7 @@
 - Adding a variant tag to a stored type (QuestionChangeKind) needs the migration OldActor to keep the old tag set and a per-entry conversion to the new type.
 - A lib function that sends email needs storeInfo passed in; the mixin supplies it and the endpoint becomes async.
 - src/frontend/src/mocks/backend.ts must be updated whenever a backend query's return type gains a field, or the frontend build fails on the mock's type.
+- The kiosk Position Hired For dropdown uses usePositionOptions (listPositionOptions) instead of usePositions, which traps for Kiosk; listPositionOptions returns only {id, name} and is readable by Kiosk, Store Manager, Managing Partner and Admin through Auth.requirePositionOptionReader.
+- SuggestionReviewStatus.workedIn is per reviewer, so ReviewStatus must read reviewer.workedIn, not the suggestion-level workedInAt, to show a Worked-in reviewer as reviewed.
+- Opening Questions write controls are gated with canWriteOpeningQuestions(role) && the existing predicate so Leadership is read-only while every other role keeps today's controls; the backend mirrors it with Auth.requireNotReadOnlyViewer on every write.
+- markSuggestionWorkedIn records only the caller's review and closes the suggestion as incorporated only when reviewSummary.pendingCount is zero, so one Worked in never closes a multi-manager suggestion and blocksFinal keeps Final blocked.

@@ -51,6 +51,7 @@ import {
   type PhotoRef,
   type Position,
   type PositionId,
+  type PositionOption,
   type PretendDate,
   type ProgressSummary,
   type QuestionDiscussion,
@@ -781,6 +782,23 @@ export function usePositions() {
     queryFn: async () => {
       if (!actor) return [];
       return actor.listPositions();
+    },
+    enabled: !!actor && !isFetching,
+  });
+}
+
+/**
+ * The active positions' id and name only, in Admin order, for the kiosk
+ * "Position Hired For" dropdown. Readable by Kiosk, Store Manager and Managing
+ * Partner, so it works for every role that can open the kiosk sign-up.
+ */
+export function usePositionOptions() {
+  const { actor, isFetching } = useActor(createActor);
+  return useQuery({
+    queryKey: ["positionOptions"],
+    queryFn: async (): Promise<PositionOption[]> => {
+      if (!actor) return [];
+      return actor.listPositionOptions();
     },
     enabled: !!actor && !isFetching,
   });

@@ -123,6 +123,7 @@ export const mockBackend = {
   adminCount: async () => 1n,
   updateUserRole: async () => undefined,
   listPositions: async () => [position],
+  listPositionOptions: async () => [{ id: position.id, name: position.name }],
   listCrews: async () => [],
   listCrewSummaries: async () => [],
   getStoreInfo: async () => storeInfo,

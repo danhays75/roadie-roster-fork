@@ -794,6 +794,26 @@ module {
     };
   };
 
+  /// Require a caller who may read the kiosk "Position Hired For" dropdown
+  /// (Kiosk, Store Manager, Managing Partner or Admin); trap otherwise. While
+  /// demo mode is on, the caller's own impersonated demo role is consulted.
+  public func requirePositionOptionReader(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    caller : Principal,
+  ) : () {
+    switch (effectiveRole(accessGrants, demoState, caller)) {
+      case (?role) {
+        if (not roleHasAdminRights(role) and role != #storeManager and role != #kiosk) {
+          Runtime.trap("Access denied: Kiosk, Store Manager or Managing Partner role required");
+        };
+      };
+      case null {
+        Runtime.trap("Access denied: Kiosk, Store Manager or Managing Partner role required");
+      };
+    };
+  };
+
   /// Require a read-capable caller (any role except Kiosk and Integration);
   /// trap otherwise. While demo mode is on, the caller's own impersonated demo
   /// role is consulted. Integration is limited to the Shareable export, so it

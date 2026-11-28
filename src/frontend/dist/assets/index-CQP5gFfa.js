@@ -34479,6 +34479,7 @@ var SuggestionReviewSummary = Record({
 	"pendingCount": Nat,
 	"suggestionId": SuggestionId,
 	"reviewers": Vec(Record({
+		"workedIn": Bool,
 		"manager": Principal,
 		"pending": Bool,
 		"displayName": Text,
@@ -34517,6 +34518,10 @@ var PendingUser = Record({
 	"principal": Principal,
 	"staffProfile": Opt(StaffProfile),
 	"requestedAt": Timestamp
+});
+var PositionOption = Record({
+	"id": PositionId,
+	"name": Text
 });
 var TrainerNoteView = Record({
 	"id": Nat,
@@ -34739,6 +34744,7 @@ Service({
 	"listOrientationSessions": Func([], [Vec(OrientationSessionOption)], ["query"]),
 	"listPendingSignups": Func([], [Vec(SignupSubmission)], ["query"]),
 	"listPendingUsers": Func([], [Vec(PendingUser)], ["query"]),
+	"listPositionOptions": Func([], [Vec(PositionOption)], ["query"]),
 	"listPositions": Func([], [Vec(Position)], ["query"]),
 	"listRoadies": Func([], [Vec(Roadie)], ["query"]),
 	"listRosterForPosition": Func([PositionId], [Vec(Roadie)], ["query"]),
@@ -36083,6 +36089,7 @@ var idlFactory = ({ IDL }) => {
 		"approvals": IDL.Vec(Approval)
 	});
 	const SuggestionReviewStatus = IDL.Record({
+		"workedIn": IDL.Bool,
 		"manager": IDL.Principal,
 		"pending": IDL.Bool,
 		"displayName": IDL.Text,
@@ -36125,6 +36132,10 @@ var idlFactory = ({ IDL }) => {
 		"principal": IDL.Principal,
 		"staffProfile": IDL.Opt(StaffProfile),
 		"requestedAt": Timestamp
+	});
+	const PositionOption = IDL.Record({
+		"id": PositionId,
+		"name": IDL.Text
 	});
 	const TrainerNoteView = IDL.Record({
 		"id": IDL.Nat,
@@ -36349,6 +36360,7 @@ var idlFactory = ({ IDL }) => {
 		"listOrientationSessions": IDL.Func([], [IDL.Vec(OrientationSessionOption)], ["query"]),
 		"listPendingSignups": IDL.Func([], [IDL.Vec(SignupSubmission)], ["query"]),
 		"listPendingUsers": IDL.Func([], [IDL.Vec(PendingUser)], ["query"]),
+		"listPositionOptions": IDL.Func([], [IDL.Vec(PositionOption)], ["query"]),
 		"listPositions": IDL.Func([], [IDL.Vec(Position)], ["query"]),
 		"listRoadies": IDL.Func([], [IDL.Vec(Roadie)], ["query"]),
 		"listRosterForPosition": IDL.Func([PositionId], [IDL.Vec(Roadie)], ["query"]),
@@ -37973,6 +37985,15 @@ var Backend = class {
 			const result = await this.actor.listPendingUsers();
 			return from_candid_vec_n339(this._uploadFile, this._downloadFile, result);
 		}
+	}
+	async listPositionOptions() {
+		if (this.processError) try {
+			return await this.actor.listPositionOptions();
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.listPositionOptions();
 	}
 	async listPositions() {
 		if (this.processError) try {
@@ -39955,6 +39976,7 @@ function from_candid_record_n330(_uploadFile, _downloadFile, value) {
 }
 function from_candid_record_n333(_uploadFile, _downloadFile, value) {
 	return {
+		workedIn: value.workedIn,
 		manager: value.manager,
 		pending: value.pending,
 		displayName: value.displayName,
@@ -51455,6 +51477,22 @@ function usePositions() {
 		enabled: !!actor && !isFetching
 	});
 }
+/**
+* The active positions' id and name only, in Admin order, for the kiosk
+* "Position Hired For" dropdown. Readable by Kiosk, Store Manager and Managing
+* Partner, so it works for every role that can open the kiosk sign-up.
+*/
+function usePositionOptions() {
+	const { actor, isFetching } = useActor(createActor);
+	return useQuery({
+		queryKey: ["positionOptions"],
+		queryFn: async () => {
+			if (!actor) return [];
+			return actor.listPositionOptions();
+		},
+		enabled: !!actor && !isFetching
+	});
+}
 function useSchedule() {
 	const { actor, isFetching } = useActor(createActor);
 	return useQuery({
@@ -54287,6 +54325,16 @@ function ownsOpeningQuestionArea(role, area) {
 */
 function canFinalizeOpeningQuestions(role) {
 	return role === Role.managingPartner;
+}
+/**
+* Whether the given role may write anything in Opening Questions: suggest,
+* comment, reply, review, approve, edit an answer, mark Worked in, Accept or
+* Decline. Leadership reads the section but the backend refuses every write,
+* so the page hides each write control for it. Every other role keeps the
+* controls it has today.
+*/
+function canWriteOpeningQuestions(role) {
+	return !!role && role !== Role.leadership;
 }
 /** Whether the given role may view the Uniforms surface. */
 function canUniforms(role) {
@@ -106944,8 +106992,8 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 };
 //#endregion
 //#region src/pages/Dashboard.tsx
-var KpiTiles = (0, import_react.lazy)(() => __vitePreload(() => import("./KpiTiles-kTjYn2_v.js").then((m) => ({ default: m.KpiTiles })), []));
-var OpeningTimeline = (0, import_react.lazy)(() => __vitePreload(() => import("./OpeningTimeline-CRpaGg_a.js").then((m) => ({ default: m.OpeningTimelineView })), []));
+var KpiTiles = (0, import_react.lazy)(() => __vitePreload(() => import("./KpiTiles-B_HwbHM6.js").then((m) => ({ default: m.KpiTiles })), []));
+var OpeningTimeline = (0, import_react.lazy)(() => __vitePreload(() => import("./OpeningTimeline-BVVYRVtH.js").then((m) => ({ default: m.OpeningTimelineView })), []));
 var KPI_SKELETON_TILES = [
 	"hired",
 	"needed",
@@ -112561,7 +112609,7 @@ var EMPTY_DETAILS = {
 /** Details step: identity, personality and role preferences. */
 function KioskDetailsStep({ value, onChange, errors }) {
 	const t = useKioskCopy();
-	const { data: positions } = usePositions();
+	const { data: positions } = usePositionOptions();
 	const set = (key, next) => {
 		onChange({
 			...value,
@@ -115469,9 +115517,11 @@ function closureLabelKey(closure) {
 /**
 * The review status of one suggestion: which assigned managers have reviewed
 * it with their Support / Don't support choice (or as Worked in) and which are
-* still pending. Renders nothing when the question has no assigned managers.
+* still pending. A manager who reviewed by tapping Worked in carries
+* `workedIn` on their own entry, so they read as reviewed rather than pending.
+* Renders nothing when the question has no assigned managers.
 */
-function ReviewStatus({ reviewers, pendingCount, workedIn }) {
+function ReviewStatus({ reviewers, pendingCount }) {
 	const { t } = useI18n();
 	if (reviewers.length === 0) return null;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -115506,7 +115556,7 @@ function ReviewStatus({ reviewers, pendingCount, workedIn }) {
 							className: "h-3 w-3",
 							"aria-hidden": "true"
 						}), t(choiceLabelKey(reviewer.choice))]
-					}) : workedIn ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+					}) : reviewer.workedIn ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 						className: "inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-semibold text-success",
 						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
 							className: "h-3 w-3",
@@ -115711,7 +115761,6 @@ function DiscussionBlock({ suggestions, comments, canPost, onReply, onComment, o
 				children: suggestions.map((suggestion) => {
 					const open = isDiscussionOpen(suggestion.discussionEndsAt);
 					const pending = suggestion.state === SuggestionState.open;
-					const workedIn = suggestion.workedInAt !== void 0;
 					const replies = comments.filter((c) => c.suggestionId === suggestion.id);
 					const status = reviewStatusFor?.(suggestion.id) ?? null;
 					const myReview = myPrincipal ? status?.reviewers.find((r) => r.manager.toText() === myPrincipal) : void 0;
@@ -115756,8 +115805,7 @@ function DiscussionBlock({ suggestions, comments, canPost, onReply, onComment, o
 							}),
 							status && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ReviewStatus, {
 								reviewers: status.reviewers,
-								pendingCount: status.pendingCount,
-								workedIn
+								pendingCount: status.pendingCount
 							}),
 							replies.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
 								className: "mt-2 space-y-1 border-l-2 border-border pl-3",
@@ -116372,7 +116420,7 @@ function PrintSheet({ questions, storeNumber, location, onClose }) {
 * `suggestionReviews`, so the block shows who has reviewed and who is still
 * pending without a second read.
 */
-function QuestionDiscussion({ view, isPending, canDecide, canReview = false, canWorkIn = false, myPrincipal, onReply, onComment, onDecide, onReview, onWorkedIn }) {
+function QuestionDiscussion({ view, isPending, canPost = true, canDecide, canReview = false, canWorkIn = false, myPrincipal, onReply, onComment, onDecide, onReview, onWorkedIn }) {
 	const { t } = useI18n();
 	const [open, setOpen] = (0, import_react.useState)(false);
 	const discussion = useOpeningQuestionDiscussion(view.question.id, open);
@@ -116403,7 +116451,7 @@ function QuestionDiscussion({ view, isPending, canDecide, canReview = false, can
 			ocid: "oq.discussion.block",
 			suggestions: discussion.data?.suggestions ?? [],
 			comments: discussion.data?.comments ?? [],
-			canPost: true,
+			canPost,
 			canDecide,
 			canAccept: !view.isFinal,
 			canReview,
@@ -117594,6 +117642,7 @@ function OpeningQuestionsPage() {
 	const viewerRole = role;
 	const canFinalize = canFinalizeOpeningQuestions(role);
 	const canRead = canOpeningQuestions(role);
+	const canWrite = canWriteOpeningQuestions(role);
 	const demoOn = demo.enabled;
 	const search = useSearch({ from: "/opening-questions" });
 	const [tab, setTab] = (0, import_react.useState)(() => initialTab(search.tab, isOwner));
@@ -117999,6 +118048,7 @@ function OpeningQuestionsPage() {
 				allQuestions,
 				isAdmin,
 				isOwner,
+				canWrite,
 				viewerRole,
 				canFinalize,
 				isPending: anyPending,
@@ -118487,7 +118537,7 @@ function QuestionCard({ view, ...actions }) {
 	const [proposed, setProposed] = (0, import_react.useState)("");
 	const [note, setNote] = (0, import_react.useState)("");
 	const ownsQuestion = ownsOpeningQuestionArea(actions.viewerRole, q.area);
-	const canEdit = actions.isAdmin || ownsQuestion;
+	const canEdit = actions.canWrite && (actions.isAdmin || ownsQuestion);
 	const stripe = AREA_COLORS[q.area];
 	const questionKey = q.id.toString();
 	const selectable = actions.batchMode && view.readyForFinal && !view.isFinal;
@@ -118682,7 +118732,7 @@ function QuestionCard({ view, ...actions }) {
 									})
 								]
 							}),
-							ownsQuestion && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							ownsQuestion && actions.canWrite && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 								className: "space-y-1",
 								children: [
 									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
@@ -118771,7 +118821,7 @@ function QuestionCard({ view, ...actions }) {
 							})]
 						})
 					}),
-					suggesting ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					actions.canWrite && (suggesting ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "space-y-2 rounded-md border border-border p-3",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Textarea, {
@@ -118833,13 +118883,14 @@ function QuestionCard({ view, ...actions }) {
 						"data-ocid": "oq.question.suggest_button",
 						onClick: () => setSuggesting(true),
 						children: t("oq.card.suggestOpen")
-					}),
+					})),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(QuestionDiscussion, {
 						view,
 						isPending: actions.isPending,
-						canDecide: actions.isAdmin,
-						canReview: ownsQuestion,
-						canWorkIn: actions.isAdmin || ownsQuestion,
+						canPost: actions.canWrite,
+						canDecide: actions.isAdmin && actions.canWrite,
+						canReview: ownsQuestion && actions.canWrite,
+						canWorkIn: actions.canWrite && (actions.isAdmin || ownsQuestion),
 						myPrincipal: actions.myPrincipal,
 						onReply: (suggestionId, text) => actions.onReply(q.id, suggestionId, text),
 						onComment: (text) => actions.onComment(q.id, text),

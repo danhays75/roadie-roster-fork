@@ -11,7 +11,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
-import { usePositions } from "@/hooks/useQueries";
+import { usePositionOptions } from "@/hooks/useQueries";
 import { cn } from "@/lib/utils";
 
 /** Popular candies, alphabetical, with "Other" always last. */
@@ -174,7 +174,7 @@ export function KioskDetailsStep({
   errors: Partial<Record<keyof KioskDetails, string>>;
 }) {
   const t = useKioskCopy();
-  const { data: positions } = usePositions();
+  const { data: positions } = usePositionOptions();
   const set = <K extends keyof KioskDetails>(key: K, next: KioskDetails[K]) => {
     onChange({ ...value, [key]: next });
   };

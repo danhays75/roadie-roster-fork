@@ -108,6 +108,20 @@ module {
     positions.values().toArray();
   };
 
+  /// List only the active positions' id and name for the kiosk "Position Hired
+  /// For" dropdown, in Admin order. Readable by Kiosk, Store Manager and
+  /// Managing Partner; never exposes build-to numbers, shift grids or any other
+  /// position data.
+  public func listPositionOptions(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    positions : Map.Map<Common.PositionId, Store.Position>,
+    caller : Principal,
+  ) : [Store.PositionOption] {
+    Auth.requirePositionOptionReader(accessGrants, demoState, caller);
+    positions.values().map(func(p) = { id = p.id; name = p.name }).toArray();
+  };
+
   /// Create a position (Admin only).
   public func createPosition(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,

@@ -771,6 +771,10 @@ export interface PositionCoverage {
     stillToHire: bigint;
 }
 export type PositionId = bigint;
+export interface PositionOption {
+    id: PositionId;
+    name: string;
+}
 export interface PretendDate {
     day: DateOnly;
     shift: DemoShift;
@@ -1106,6 +1110,7 @@ export interface SuggestionReview {
     reviewer: Principal;
 }
 export interface SuggestionReviewStatus {
+    workedIn: boolean;
     manager: Principal;
     pending: boolean;
     displayName: string;
@@ -1969,6 +1974,11 @@ export interface backendInterface {
      * / List pending access requests (Admin only).
      */
     listPendingUsers(): Promise<Array<PendingUser>>;
+    /**
+     * / List only the active positions' id and name for the kiosk "Position Hired
+     * / For" dropdown. Readable by Kiosk, Store Manager and Managing Partner.
+     */
+    listPositionOptions(): Promise<Array<PositionOption>>;
     /**
      * / List all positions.
      */
@@ -3984,6 +3994,20 @@ export class Backend implements backendInterface {
         } else {
             const result = await this.actor.listPendingUsers();
             return from_candid_vec_n339(this._uploadFile, this._downloadFile, result);
+        }
+    }
+    async listPositionOptions(): Promise<Array<PositionOption>> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.listPositionOptions();
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.listPositionOptions();
+            return result;
         }
     }
     async listPositions(): Promise<Array<Position>> {
@@ -7448,6 +7472,7 @@ function from_candid_record_n330(_uploadFile: (file: ExternalBlob) => Promise<Ui
     };
 }
 function from_candid_record_n333(_uploadFile: (file: ExternalBlob) => Promise<Uint8Array>, _downloadFile: (file: Uint8Array) => Promise<ExternalBlob>, value: {
+    workedIn: boolean;
     manager: Principal;
     pending: boolean;
     displayName: string;
@@ -7456,6 +7481,7 @@ function from_candid_record_n333(_uploadFile: (file: ExternalBlob) => Promise<Ui
     choice: [] | [_ReviewChoice];
     reviewed: boolean;
 }): {
+    workedIn: boolean;
     manager: Principal;
     pending: boolean;
     displayName: string;
@@ -7465,6 +7491,7 @@ function from_candid_record_n333(_uploadFile: (file: ExternalBlob) => Promise<Ui
     reviewed: boolean;
 } {
     return {
+        workedIn: value.workedIn,
         manager: value.manager,
         pending: value.pending,
         displayName: value.displayName,

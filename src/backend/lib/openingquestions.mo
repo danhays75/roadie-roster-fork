@@ -253,7 +253,12 @@ module {
     s : OQ.Suggestion,
   ) : OQ.SuggestionReviewSummary {
     let owners = ownersOf(accessGrants, q.area);
+    let workedInBy = s.workedInBy;
     let reviewers = owners.map(func(o) {
+      let workedIn = switch (workedInBy) {
+        case (?p) { p == o.principal };
+        case null { false };
+      };
       switch (s.reviews.find(func(r) = r.reviewer == o.principal)) {
         case (?r) {
           {
@@ -264,17 +269,19 @@ module {
             comment = ?r.comment;
             reviewedAt = ?r.reviewedAt;
             pending = false;
+            workedIn;
           };
         };
         case null {
           {
             manager = o.principal;
             displayName = o.displayName;
-            reviewed = false;
+            reviewed = workedIn;
             choice = null;
             comment = null;
             reviewedAt = null;
-            pending = true;
+            pending = not workedIn;
+            workedIn;
           };
         };
       };
@@ -398,6 +405,23 @@ module {
     ignore demoState;
     if (not Auth.isRealManagingPartner(accessGrants, caller)) {
       Runtime.trap("Access denied: Managing Partner role required");
+    };
+  };
+
+  /// Refuse every Opening Questions write for the read-only Leadership role
+  /// with a clear message. Leadership keeps read access to questions, history
+  /// and exports.
+  func requireNotReadOnlyViewer(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    caller : Principal,
+  ) : () {
+    switch (Auth.realRole(accessGrants, caller)) {
+      case (?role) {
+        if (Auth.isReadOnlyViewer(role)) {
+          Runtime.trap("Access denied: Leadership is read-only and may not change Opening Questions");
+        };
+      };
+      case null {};
     };
   };
 
@@ -609,6 +633,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     let q = requireQuestion(state, id);
     if (not canEdit(accessGrants, demoState, caller, q.area)) {
       Runtime.trap("Access denied: only an owner or Admin may edit this answer");
@@ -648,6 +673,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     let q = requireQuestion(state, id);
     if (not isOwner(accessGrants, caller, q.area)) {
       Runtime.trap("Access denied: only a question owner may approve");
@@ -685,6 +711,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     let q = requireQuestion(state, id);
     if (isFinal(q)) {
       Runtime.trap("This question is Final; reopen it to change approvals");
@@ -716,6 +743,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     requireRealManagingPartner(accessGrants, demoState, caller);
     let q = requireQuestion(state, id);
     if (isFinal(q)) {
@@ -751,6 +779,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     requireRealManagingPartner(accessGrants, demoState, caller);
     let q = requireQuestion(state, id);
     if (not isFinal(q)) {
@@ -787,6 +816,7 @@ module {
   ) : async () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     let q = requireQuestion(state, id);
     if (proposedAnswer.size() > maxSuggestionLength) {
       Runtime.trap("Suggested answer is too long: the limit is " # maxSuggestionLength.toText() # " characters");
@@ -869,6 +899,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     if (text.size() > maxCommentLength) {
       Runtime.trap("Reply is too long: the limit is " # maxCommentLength.toText() # " characters");
     };
@@ -921,6 +952,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     let q = requireQuestion(state, id);
     if (text.size() > maxCommentLength) {
       Runtime.trap("Comment is too long: the limit is " # maxCommentLength.toText() # " characters");
@@ -965,6 +997,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     requireRealAdmin(accessGrants, demoState, caller);
     let q = requireQuestion(state, id);
     if (accept and isFinal(q)) {
@@ -1022,6 +1055,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     let q = requireQuestion(state, id);
     if (not isOwner(accessGrants, caller, q.area)) {
       Runtime.trap("Access denied: only an assigned manager may review this suggestion");
@@ -1066,8 +1100,10 @@ module {
   };
 
   /// Close a suggestion as incorporated by working the change into the answer
-  /// (Worked in). The caller must be a live owner of the question. The answer
-  /// text is not changed here; the manager edits it through Edit answer.
+  /// (Worked in). The caller must be a live owner of the question. Worked in
+  /// records only the tapping manager's review; the suggestion stays open until
+  /// every assigned manager has reviewed it, then closes as incorporated. The
+  /// answer text is not changed here; the manager edits it through Edit answer.
   public func markSuggestionWorkedIn(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -1081,31 +1117,46 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     let q = requireQuestion(state, id);
     if (not isOwner(accessGrants, caller, q.area)) {
-      Runtime.trap("Access denied: only an assigned manager may mark a suggestion worked in");
+      Runtime.trap("Access denied: only an assigned manager may mark this suggestion worked in");
+    };
+    let suggestion = q.suggestions.find(func(s) = s.id == suggestionId)
+      ?? Runtime.trap("Suggestion not found");
+    switch (suggestion.state) {
+      case (#open) {};
+      case (#accepted) {
+        Runtime.trap("This suggestion is already closed as incorporated");
+      };
+      case (#declined) {
+        Runtime.trap("This suggestion has been declined; it cannot be marked worked in");
+      };
     };
     let now = Time.now();
-    var found = false;
-    let suggestions = q.suggestions.map(func(s) {
-      if (s.id == suggestionId and s.state == #open) {
-        found := true;
-        {
-          s with
-          state = #accepted;
-          decidedBy = ?caller;
-          decidedAt = ?now;
-          workedInBy = ?caller;
-          workedInAt = ?now;
-          closure = ?#incorporated;
-        };
-      } else {
-        s;
-      };
-    });
-    if (not found) {
-      Runtime.trap("Suggestion not found or already decided");
+    // Worked in records only the tapping manager's review. The suggestion stays
+    // open until every assigned manager has reviewed it, then closes as
+    // incorporated.
+    let workedInSuggestion : OQ.Suggestion = {
+      suggestion with
+      workedInBy = ?caller;
+      workedInAt = ?now;
     };
+    let allReviewed = reviewSummary(accessGrants, q, workedInSuggestion).pendingCount == 0;
+    let closedSuggestion : OQ.Suggestion = if (allReviewed) {
+      {
+        workedInSuggestion with
+        state = #accepted;
+        decidedBy = ?caller;
+        decidedAt = ?now;
+        closure = ?#incorporated;
+      };
+    } else {
+      workedInSuggestion;
+    };
+    let suggestions = q.suggestions.map(func(s) {
+      if (s.id == suggestionId) { closedSuggestion } else { s };
+    });
     let updated : OQ.OpeningQuestion = {
       q with
       suggestions;
@@ -1114,7 +1165,7 @@ module {
     };
     put(state, updated);
     recordHistory(state, counters, id, caller, #suggestionWorkedIn, null, null);
-    ignore ChangeLog.record(changeLog, logCounters, caller, "openingQuestion.suggestionWorkedIn", null, false, "Question " # id.toText() # " suggestion worked in");
+    ignore ChangeLog.record(changeLog, logCounters, caller, "openingQuestion.suggestionWorkedIn", null, false, "Question " # id.toText() # " suggestion marked worked in");
   };
 
   /// Validate an import file and build its preview. `who` and `status` are
@@ -1193,6 +1244,7 @@ module {
   ) : OQ.ImportValidation {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     requireRealAdmin(accessGrants, demoState, caller);
     if (state.questions.size() > 0) {
       return #err({ sectionTitle = ""; number = null; message = "Questions already exist; clear them before importing" });
@@ -1251,6 +1303,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     requireRealAdmin(accessGrants, demoState, caller);
     if (confirm != "CLEAR") {
       Runtime.trap("Type CLEAR to confirm clearing all Opening Questions");
@@ -1324,6 +1377,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     requireRealAdmin(accessGrants, demoState, caller);
     state.emailSettings.value := settings;
     ignore ChangeLog.record(changeLog, logCounters, caller, "openingQuestion.emailSettingsUpdated", null, false, "Daily email " # (if settings.enabled { "enabled" } else { "disabled" }));
@@ -1394,6 +1448,7 @@ module {
   ) : OQ.BatchFinalResult {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     requireRealManagingPartner(accessGrants, demoState, caller);
     var marked = 0;
     var skipped = 0;
@@ -1482,6 +1537,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     if (not Auth.isRealAdmin(accessGrants, caller)) {
       Runtime.trap("Access denied: only the Managing Partner or an Admin may set the Finish-by date");
     };
@@ -1509,6 +1565,7 @@ module {
   ) : () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     requireRealAdmin(accessGrants, demoState, caller);
     let target = accessGrants.get(manager)
       ?? Runtime.trap("Nudge target is not a registered user");
@@ -1708,6 +1765,7 @@ module {
   ) : async () {
     ignore requireSectionReader(accessGrants, demoState, caller);
     requireRealWrite(demoState);
+    requireNotReadOnlyViewer(accessGrants, caller);
     requireRealAdmin(accessGrants, demoState, caller);
     let grant = accessGrants.get(caller)
       ?? Runtime.trap("Access denied: caller is not registered");

@@ -1194,6 +1194,7 @@ export const OpeningQuestion = IDL.Record({
   'approvals' : IDL.Vec(Approval),
 });
 export const SuggestionReviewStatus = IDL.Record({
+  'workedIn' : IDL.Bool,
   'manager' : IDL.Principal,
   'pending' : IDL.Bool,
   'displayName' : IDL.Text,
@@ -1236,6 +1237,10 @@ export const PendingUser = IDL.Record({
   'principal' : IDL.Principal,
   'staffProfile' : IDL.Opt(StaffProfile),
   'requestedAt' : Timestamp,
+});
+export const PositionOption = IDL.Record({
+  'id' : PositionId,
+  'name' : IDL.Text,
 });
 export const TrainerNoteView = IDL.Record({
   'id' : IDL.Nat,
@@ -1546,6 +1551,7 @@ export const idlService = IDL.Service({
     ),
   'listPendingSignups' : IDL.Func([], [IDL.Vec(SignupSubmission)], ['query']),
   'listPendingUsers' : IDL.Func([], [IDL.Vec(PendingUser)], ['query']),
+  'listPositionOptions' : IDL.Func([], [IDL.Vec(PositionOption)], ['query']),
   'listPositions' : IDL.Func([], [IDL.Vec(Position)], ['query']),
   'listRoadies' : IDL.Func([], [IDL.Vec(Roadie)], ['query']),
   'listRosterForPosition' : IDL.Func(
@@ -2895,6 +2901,7 @@ export const idlFactory = ({ IDL }) => {
     'approvals' : IDL.Vec(Approval),
   });
   const SuggestionReviewStatus = IDL.Record({
+    'workedIn' : IDL.Bool,
     'manager' : IDL.Principal,
     'pending' : IDL.Bool,
     'displayName' : IDL.Text,
@@ -2938,6 +2945,7 @@ export const idlFactory = ({ IDL }) => {
     'staffProfile' : IDL.Opt(StaffProfile),
     'requestedAt' : Timestamp,
   });
+  const PositionOption = IDL.Record({ 'id' : PositionId, 'name' : IDL.Text });
   const TrainerNoteView = IDL.Record({
     'id' : IDL.Nat,
     'day' : DateOnly,
@@ -3263,6 +3271,7 @@ export const idlFactory = ({ IDL }) => {
       ),
     'listPendingSignups' : IDL.Func([], [IDL.Vec(SignupSubmission)], ['query']),
     'listPendingUsers' : IDL.Func([], [IDL.Vec(PendingUser)], ['query']),
+    'listPositionOptions' : IDL.Func([], [IDL.Vec(PositionOption)], ['query']),
     'listPositions' : IDL.Func([], [IDL.Vec(Position)], ['query']),
     'listRoadies' : IDL.Func([], [IDL.Vec(Roadie)], ['query']),
     'listRosterForPosition' : IDL.Func(

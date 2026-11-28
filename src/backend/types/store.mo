@@ -77,6 +77,15 @@ module {
     shiftsToCover : [Nat];
   };
 
+  /// The minimal position shape the kiosk "Position Hired For" dropdown reads:
+  /// only the id and name, never build-to numbers, shift grids or any other
+  /// position data. Readable by the Kiosk role as well as Store Manager and
+  /// Managing Partner.
+  public type PositionOption = {
+    id : Common.PositionId;
+    name : Text;
+  };
+
   /// A single build-to adjustment recorded as a +1/−1 delta.
   public type BuildToAdjustment = {
     positionId : Common.PositionId;

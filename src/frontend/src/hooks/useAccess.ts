@@ -713,6 +713,17 @@ export function canFinalizeOpeningQuestions(role: Role | undefined): boolean {
   return role === Role.managingPartner;
 }
 
+/**
+ * Whether the given role may write anything in Opening Questions: suggest,
+ * comment, reply, review, approve, edit an answer, mark Worked in, Accept or
+ * Decline. Leadership reads the section but the backend refuses every write,
+ * so the page hides each write control for it. Every other role keeps the
+ * controls it has today.
+ */
+export function canWriteOpeningQuestions(role: Role | undefined): boolean {
+  return !!role && role !== Role.leadership;
+}
+
 /** Whether the given role may view the Uniforms surface. */
 export function canUniforms(role: Role | undefined): boolean {
   return !!role && UNIFORM_VIEWER_ROLES.includes(role);

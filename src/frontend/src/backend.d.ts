@@ -725,6 +725,10 @@ export interface PositionCoverage {
     stillToHire: bigint;
 }
 export type PositionId = bigint;
+export interface PositionOption {
+    id: PositionId;
+    name: string;
+}
 export interface PretendDate {
     day: DateOnly;
     shift: DemoShift;
@@ -1060,6 +1064,7 @@ export interface SuggestionReview {
     reviewer: Principal;
 }
 export interface SuggestionReviewStatus {
+    workedIn: boolean;
     manager: Principal;
     pending: boolean;
     displayName: string;
@@ -1903,6 +1908,11 @@ export interface backendInterface {
      * / List pending access requests (Admin only).
      */
     listPendingUsers(): Promise<Array<PendingUser>>;
+    /**
+     * / List only the active positions' id and name for the kiosk "Position Hired
+     * / For" dropdown. Readable by Kiosk, Store Manager and Managing Partner.
+     */
+    listPositionOptions(): Promise<Array<PositionOption>>;
     /**
      * / List all positions.
      */

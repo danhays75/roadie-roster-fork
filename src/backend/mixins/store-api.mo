@@ -51,6 +51,12 @@ mixin (
     StoreLib.listPositions(accessGrants, demoState, positions, caller);
   };
 
+  /// List only the active positions' id and name for the kiosk "Position Hired
+  /// For" dropdown. Readable by Kiosk, Store Manager and Managing Partner.
+  public query ({ caller }) func listPositionOptions() : async [Store.PositionOption] {
+    StoreLib.listPositionOptions(accessGrants, demoState, positions, caller);
+  };
+
   /// Create a position (Admin only).
   public shared ({ caller }) func createPosition(position : Store.Position) : async Common.PositionId {
     StoreLib.createPosition(accessGrants, demoState, positions, changeLog, counters, caller, position);

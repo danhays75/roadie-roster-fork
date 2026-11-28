@@ -24,6 +24,7 @@ import { DiscussionBlock } from "./DiscussionBlock";
 export function QuestionDiscussion({
   view,
   isPending,
+  canPost = true,
   canDecide,
   canReview = false,
   canWorkIn = false,
@@ -36,6 +37,8 @@ export function QuestionDiscussion({
 }: {
   view: QuestionView;
   isPending: boolean;
+  /** Whether the viewer may comment, reply or suggest; Leadership may not. */
+  canPost?: boolean;
   canDecide: boolean;
   canReview?: boolean;
   canWorkIn?: boolean;
@@ -91,7 +94,7 @@ export function QuestionDiscussion({
           ocid="oq.discussion.block"
           suggestions={discussion.data?.suggestions ?? []}
           comments={discussion.data?.comments ?? []}
-          canPost
+          canPost={canPost}
           canDecide={canDecide}
           canAccept={!view.isFinal}
           canReview={canReview}

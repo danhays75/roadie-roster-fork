@@ -220,6 +220,7 @@ type SuggestionReviewStatus =
    pending: bool;
    reviewed: bool;
    reviewedAt: opt Timestamp;
+   workedIn: bool;
  };
 type SuggestionReview = 
  record {
@@ -660,6 +661,11 @@ type PretendDate =
  record {
    day: DateOnly;
    shift: DemoShift;
+ };
+type PositionOption = 
+ record {
+   id: PositionId;
+   name: text;
  };
 type PositionId = nat;
 type PositionCoverage = 
@@ -1814,6 +1820,9 @@ service : {
   listPendingSignups: () -> (vec SignupSubmission) query;
   /// List pending access requests (Admin only).
   listPendingUsers: () -> (vec PendingUser) query;
+  /// List only the active positions' id and name for the kiosk "Position Hired
+  /// For" dropdown. Readable by Kiosk, Store Manager and Managing Partner.
+  listPositionOptions: () -> (vec PositionOption) query;
   /// List all positions.
   listPositions: () -> (vec Position) query;
   /// List roadie cards visible to the caller.

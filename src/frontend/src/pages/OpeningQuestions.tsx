@@ -45,6 +45,7 @@ import { Textarea } from "@/components/ui/textarea";
 import {
   canFinalizeOpeningQuestions,
   canOpeningQuestions,
+  canWriteOpeningQuestions,
   isAdminRole,
   isOpeningQuestionsOwner,
   ownsOpeningQuestionArea,
@@ -165,6 +166,9 @@ export default function OpeningQuestionsPage() {
   const viewerRole = role;
   const canFinalize = canFinalizeOpeningQuestions(role);
   const canRead = canOpeningQuestions(role);
+  // Leadership reads the section but the backend refuses every write, so the
+  // page hides each write control for it. Every other role keeps today's.
+  const canWrite = canWriteOpeningQuestions(role);
   const demoOn = demo.enabled;
 
   // A nudge alert opens this page on the Needs my approval tab through the
@@ -784,6 +788,7 @@ export default function OpeningQuestionsPage() {
           allQuestions={allQuestions}
           isAdmin={isAdmin}
           isOwner={isOwner}
+          canWrite={canWrite}
           viewerRole={viewerRole}
           canFinalize={canFinalize}
           isPending={anyPending}
@@ -1219,6 +1224,8 @@ function FilterBar({
 interface QuestionActions {
   isAdmin: boolean;
   isOwner: boolean;
+  /** Whether the viewer may write anything; Leadership reads only. */
+  canWrite: boolean;
   viewerRole: Role | undefined;
   canFinalize: boolean;
   isPending: boolean;
@@ -1484,7 +1491,7 @@ function QuestionCard({
   // Service Manager owns Service and Both, and the Managing Partner owns Dan.
   // Admins may edit any answer but only owners approve.
   const ownsQuestion = ownsOpeningQuestionArea(actions.viewerRole, q.area);
-  const canEdit = actions.isAdmin || ownsQuestion;
+  const canEdit = actions.canWrite && (actions.isAdmin || ownsQuestion);
   const stripe = AREA_COLORS[q.area];
   const questionKey = q.id.toString();
   const selectable = actions.batchMode && view.readyForFinal && !view.isFinal;
@@ -1698,7 +1705,7 @@ function QuestionCard({
               )}
             </div>
 
-            {ownsQuestion && (
+            {ownsQuestion && actions.canWrite && (
               <div className="space-y-1">
                 <label
                   htmlFor={`oq-approve-${q.id.toString()}`}
@@ -1819,85 +1826,87 @@ function QuestionCard({
             )}
           </div>
 
-          {suggesting ? (
-            <div className="space-y-2 rounded-md border border-border p-3">
-              <Textarea
-                value={proposed}
-                maxLength={OQ_LIMITS.suggestion}
-                onChange={(e) => setProposed(e.target.value)}
-                placeholder={t("oq.card.suggestPlaceholder")}
-                aria-label={t("oq.card.suggest")}
-                data-ocid="oq.question.suggest_textarea"
-                className="min-h-20"
-              />
-              <LengthHint
-                value={proposed}
-                max={OQ_LIMITS.suggestion}
-                ocid="oq.question.suggest"
-              />
-              <Input
-                value={note}
-                maxLength={OQ_LIMITS.note}
-                onChange={(e) => setNote(e.target.value)}
-                placeholder={t("oq.card.suggestNotePlaceholder")}
-                aria-label={t("oq.card.suggestNoteLabel")}
-                data-ocid="oq.question.suggest_note_input"
-                className="touch-target"
-              />
-              <LengthHint
-                value={note}
-                max={OQ_LIMITS.note}
-                ocid="oq.question.suggest_note"
-              />
-              <div className="flex gap-2">
-                <Button
-                  type="button"
+          {actions.canWrite &&
+            (suggesting ? (
+              <div className="space-y-2 rounded-md border border-border p-3">
+                <Textarea
+                  value={proposed}
+                  maxLength={OQ_LIMITS.suggestion}
+                  onChange={(e) => setProposed(e.target.value)}
+                  placeholder={t("oq.card.suggestPlaceholder")}
+                  aria-label={t("oq.card.suggest")}
+                  data-ocid="oq.question.suggest_textarea"
+                  className="min-h-20"
+                />
+                <LengthHint
+                  value={proposed}
+                  max={OQ_LIMITS.suggestion}
+                  ocid="oq.question.suggest"
+                />
+                <Input
+                  value={note}
+                  maxLength={OQ_LIMITS.note}
+                  onChange={(e) => setNote(e.target.value)}
+                  placeholder={t("oq.card.suggestNotePlaceholder")}
+                  aria-label={t("oq.card.suggestNoteLabel")}
+                  data-ocid="oq.question.suggest_note_input"
                   className="touch-target"
-                  data-ocid="oq.question.suggest_submit_button"
-                  disabled={
-                    actions.isPending ||
-                    !proposed.trim() ||
-                    proposed.length > OQ_LIMITS.suggestion ||
-                    note.length > OQ_LIMITS.note
-                  }
-                  onClick={submitSuggestion}
-                >
-                  {t("oq.card.suggestSubmit")}
-                </Button>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="touch-target"
-                  data-ocid="oq.question.suggest_cancel_button"
-                  onClick={() => {
-                    setSuggesting(false);
-                    setProposed("");
-                    setNote("");
-                  }}
-                >
-                  {t("oq.card.suggestCancel")}
-                </Button>
+                />
+                <LengthHint
+                  value={note}
+                  max={OQ_LIMITS.note}
+                  ocid="oq.question.suggest_note"
+                />
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    className="touch-target"
+                    data-ocid="oq.question.suggest_submit_button"
+                    disabled={
+                      actions.isPending ||
+                      !proposed.trim() ||
+                      proposed.length > OQ_LIMITS.suggestion ||
+                      note.length > OQ_LIMITS.note
+                    }
+                    onClick={submitSuggestion}
+                  >
+                    {t("oq.card.suggestSubmit")}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    className="touch-target"
+                    data-ocid="oq.question.suggest_cancel_button"
+                    onClick={() => {
+                      setSuggesting(false);
+                      setProposed("");
+                      setNote("");
+                    }}
+                  >
+                    {t("oq.card.suggestCancel")}
+                  </Button>
+                </div>
               </div>
-            </div>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="sm"
-              className="touch-target -ml-2"
-              data-ocid="oq.question.suggest_button"
-              onClick={() => setSuggesting(true)}
-            >
-              {t("oq.card.suggestOpen")}
-            </Button>
-          )}
+            ) : (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="touch-target -ml-2"
+                data-ocid="oq.question.suggest_button"
+                onClick={() => setSuggesting(true)}
+              >
+                {t("oq.card.suggestOpen")}
+              </Button>
+            ))}
 
           <QuestionDiscussion
             view={view}
             isPending={actions.isPending}
-            canDecide={actions.isAdmin}
-            canReview={ownsQuestion}
-            canWorkIn={actions.isAdmin || ownsQuestion}
+            canPost={actions.canWrite}
+            canDecide={actions.isAdmin && actions.canWrite}
+            canReview={ownsQuestion && actions.canWrite}
+            canWorkIn={actions.canWrite && (actions.isAdmin || ownsQuestion)}
             myPrincipal={actions.myPrincipal}
             onReply={(suggestionId, text) =>
               actions.onReply(q.id, suggestionId, text)

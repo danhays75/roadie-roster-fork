@@ -69,16 +69,16 @@ function closureLabelKey(closure: SuggestionClosure): string {
 /**
  * The review status of one suggestion: which assigned managers have reviewed
  * it with their Support / Don't support choice (or as Worked in) and which are
- * still pending. Renders nothing when the question has no assigned managers.
+ * still pending. A manager who reviewed by tapping Worked in carries
+ * `workedIn` on their own entry, so they read as reviewed rather than pending.
+ * Renders nothing when the question has no assigned managers.
  */
 function ReviewStatus({
   reviewers,
   pendingCount,
-  workedIn,
 }: {
   reviewers: SuggestionReviewStatus[];
   pendingCount: bigint;
-  workedIn: boolean;
 }) {
   const { t } = useI18n();
   if (reviewers.length === 0) return null;
@@ -126,7 +126,7 @@ function ReviewStatus({
                 )}
                 {t(choiceLabelKey(reviewer.choice))}
               </span>
-            ) : workedIn ? (
+            ) : reviewer.workedIn ? (
               <span className="inline-flex items-center gap-1 rounded-full bg-success/10 px-2 py-0.5 font-semibold text-success">
                 <Check className="h-3 w-3" aria-hidden="true" />
                 {t("oq.review.workedIn")}
@@ -435,7 +435,6 @@ export function DiscussionBlock({
                 // A pending suggestion stays decidable until it is accepted or
                 // declined; the 48-hour window only drives the countdown.
                 const pending = suggestion.state === SuggestionState.open;
-                const workedIn = suggestion.workedInAt !== undefined;
                 const replies = comments.filter(
                   (c) => c.suggestionId === suggestion.id,
                 );
@@ -521,7 +520,6 @@ export function DiscussionBlock({
                       <ReviewStatus
                         reviewers={status.reviewers}
                         pendingCount={status.pendingCount}
-                        workedIn={workedIn}
                       />
                     )}
 

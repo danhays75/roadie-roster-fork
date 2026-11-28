@@ -92,7 +92,8 @@ module {
   /// One assigned manager's review status on a suggestion, as the app shows it:
   /// the manager, their display name, whether they have reviewed, and their
   /// choice and comment when they have. `pending` is true while the manager has
-  /// not reviewed.
+  /// not reviewed. `workedIn` is true when the manager closed the suggestion as
+  /// incorporated by tapping Worked in, which counts as that manager's review.
   public type SuggestionReviewStatus = {
     manager : Principal;
     displayName : Text;
@@ -101,6 +102,7 @@ module {
     comment : ?Text;
     reviewedAt : ?Common.Timestamp;
     pending : Bool;
+    workedIn : Bool;
   };
 
   /// The derived review status of one suggestion: every assigned manager with
