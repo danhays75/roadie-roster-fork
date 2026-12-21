@@ -42,12 +42,11 @@ module {
   ) : Roadie.Roadie {
     let base = Fixtures.roadie(id, positionId, #active, false);
     let contactSet : Roadie.ContactSet = {
-      phone = "";
       email = "";
-      emergencyContactName = "";
-      emergencyContactPhone = "";
-      dateOfBirth = 0;
+      is18OrOlder = true;
+      is21OrOlder = true;
       availability;
+      availabilityHours = [];
       availabilitySignature = null;
       availabilitySignedAt = null;
       availabilityResignPending = false;

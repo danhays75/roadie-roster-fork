@@ -4,6 +4,7 @@ import List "mo:core/List";
 import Map "mo:core/Map";
 import Principal "mo:core/Principal";
 import Runtime "mo:core/Runtime";
+import Time "mo:core/Time";
 import Common "../types/common";
 import Roadie "../types/roadie";
 import Store "../types/store";
@@ -21,23 +22,25 @@ module {
     var nextCrewId : Nat;
     var nextChangeLogId : Nat;
     var nextGroupChangeNoticeId : Nat;
+    var nextRoadieNumber : Nat;
   };
 
   /// The store's default time zone when none is configured.
   let defaultTimeZone : Common.TimeZone = "America/Chicago";
 
   /// Recompute the non-sensitive derived fields (`isMinor`, `birthdayMonthDay`)
-  /// from the contact-set date of birth in store time, so a roadie who turns 18
-  /// stops being flagged as a minor on the next read. A roadie with no contact
-  /// set keeps the stored values. `now` is the effective clock (the pretend date
-  /// while demo mode is on).
+  /// from the stored age answers, so a roadie who answered "18 or older" = No
+  /// stays flagged as a minor. A roadie with no contact set keeps the stored
+  /// values. `now` is the effective clock (the pretend date while demo mode is
+  /// on).
   func refreshDerived(roadie : Roadie.Roadie, now : Common.Timestamp, timeZone : Common.TimeZone) : Roadie.Roadie {
+    ignore (now, timeZone);
     switch (roadie.contactSet) {
       case (?cs) {
         {
           roadie with
-          isMinor = Age.isMinor(cs.dateOfBirth, now, timeZone);
-          birthdayMonthDay = Age.birthdayMonthDay(cs.dateOfBirth);
+          isMinor = Age.isMinorFromAnswers(cs.is18OrOlder);
+          birthdayMonthDay = roadie.birthdayMonthDay;
         };
       };
       case null { roadie };
@@ -244,13 +247,12 @@ module {
     // Age gate: the roadie must meet the minimum age of every assigned position.
     switch (roadie.contactSet) {
       case (?cs) {
-        let now = Clock.effectiveNow(demoState, storeInfo);
-        if (not Age.meetsMinimumAge(cs.dateOfBirth, main.minimumAge, now, defaultTimeZone)) {
+        if (not Age.meetsMinimumAgeAnswers(cs.is18OrOlder, cs.is21OrOlder, main.minimumAge)) {
           Runtime.trap("Roadie is below the minimum age for this position");
         };
         switch (second) {
           case (?p) {
-            if (not Age.meetsMinimumAge(cs.dateOfBirth, p.minimumAge, now, defaultTimeZone)) {
+            if (not Age.meetsMinimumAgeAnswers(cs.is18OrOlder, cs.is21OrOlder, p.minimumAge)) {
               Runtime.trap("Roadie is below the minimum age for the second position");
             };
           };
@@ -329,6 +331,53 @@ module {
     });
     finalSignOffs.remove(id);
     logWrite(changeLog, counters, demoState, caller, "rehireRoadie", ?id, false, "Rehired roadie: " # trimmed);
+  };
+
+  /// Set or clear a roadie's P&P class (Admin, Managing Partner, Store Manager,
+  /// Training Manager, Kitchen Manager or Service Manager). A non-null pick must
+  /// be an existing #ppClass event; managers may overbook a full class. Archived
+  /// roadies and the other demo partition are refused. Logged.
+  public func setRoadiePpClass(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    caller : Principal,
+    id : Common.RoadieId,
+    eventId : ?Common.EventId,
+  ) : () {
+    let role = Auth.effectiveRole(accessGrants, demoState, caller)
+      ?? Runtime.trap("Access denied: caller is not registered or access has ended");
+    if (not roleCanSetPpClass(role)) {
+      Runtime.trap("Access denied: manager role required");
+    };
+    let roadie = requireVisibleRoadie(roadies, demoState, id);
+    if (roadie.status == #archived) {
+      Runtime.trap("Roadie is archived; rehire first");
+    };
+    let picked = switch (eventId) {
+      case (?eid) {
+        let event = schedule.get(eid) ?? Runtime.trap("P&P class not found");
+        if (event.kind != #ppClass) { Runtime.trap("Not a P&P class") };
+        ?eid;
+      };
+      case null { null };
+    };
+    roadies.add(id, { roadie with ppClassEventId = picked });
+    let detail = switch (picked) {
+      case (?eid) { "Set P&P class " # eid.toText() };
+      case null { "Cleared P&P class" };
+    };
+    logWrite(changeLog, counters, demoState, caller, "setRoadiePpClass", ?id, false, detail);
+  };
+
+  /// Internal: whether a role may set a roadie's P&P class: Admin, Managing
+  /// Partner, Store Manager, Training Manager, Kitchen Manager or Service
+  /// Manager.
+  func roleCanSetPpClass(role : Common.Role) : Bool {
+    Auth.roleHasFourAreaAccess(role) or role == #trainingManager;
   };
 
   /// Read a roadie's contact set. Admin and Store Manager receive the contact
@@ -513,6 +562,177 @@ module {
     logWrite(changeLog, counters, demoState, caller, "updateContactSet", ?id, true, "Updated contact set");
   };
 
+  /// Edit a roadie's kiosk sign-up answers (Managing Partner only). Merges only
+  /// the fields the caller changed into the latest saved data, so untouched
+  /// fields, the photo, the original photo and both signatures are preserved.
+  /// Refuses a blank first or last name or position hired for, and refuses a
+  /// date of birth below the minimum age of the roadie's main or second
+  /// position. An availability change sets `availabilityResignPending` so the
+  /// existing manager re-sign shows it needs a fresh signature. Logged.
+  public func editRoadieAnswers(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    positions : Map.Map<Common.PositionId, Store.Position>,
+    storeInfo : Store.StoreInfo,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    caller : Principal,
+    id : Common.RoadieId,
+    profile : Roadie.RoadieProfile,
+    contactSet : Roadie.ContactSet,
+  ) : () {
+    Auth.requireRealManagingPartner(accessGrants, caller);
+    let roadie = requireVisibleRoadie(roadies, demoState, id);
+    let mergedProfile = mergeProfile(roadie.profile, profile);
+    requireProfileRequired(mergedProfile);
+    let mergedContact = switch (roadie.contactSet) {
+      case (?cs) { mergeContactSet(cs, contactSet) };
+      case null { contactSet };
+    };
+    // Age gate: the new age answers must meet the minimum age of every assigned
+    // position, so a wrong answer cannot silently save an under-age roadie.
+    switch (positions.get(roadie.mainPositionId)) {
+      case (?p) {
+        if (not Age.meetsMinimumAgeAnswers(mergedContact.is18OrOlder, mergedContact.is21OrOlder, p.minimumAge)) {
+          Runtime.trap("Roadie is below the minimum age for this position");
+        };
+      };
+      case null {};
+    };
+    switch (roadie.secondPositionId) {
+      case (?sid) {
+        switch (positions.get(sid)) {
+          case (?p) {
+            if (not Age.meetsMinimumAgeAnswers(mergedContact.is18OrOlder, mergedContact.is21OrOlder, p.minimumAge)) {
+              Runtime.trap("Roadie is below the minimum age for the second position");
+            };
+          };
+          case null {};
+        };
+      };
+      case null {};
+    };
+    let availabilityChanged = not sameAvailability(roadie.contactSet, mergedContact);
+    let finalContact : Roadie.ContactSet = if (availabilityChanged) {
+      { mergedContact with availabilityResignPending = true };
+    } else {
+      mergedContact;
+    };
+    roadies.add(id, { roadie with profile = mergedProfile; contactSet = ?finalContact });
+    logWrite(changeLog, counters, demoState, caller, "editRoadieAnswers", ?id, true, "Edited sign-up answers");
+  };
+
+  /// Set a roadie's cropped photo (Managing Partner only). The cropped photo
+  /// becomes the roadie's photo; the uncropped original is kept in
+  /// `photoOriginal` (the current photo when none was stored yet) so it can be
+  /// re-cropped later. Logged.
+  public func setRoadiePhoto(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    caller : Principal,
+    id : Common.RoadieId,
+    photo : Common.PhotoRef,
+  ) : () {
+    Auth.requireRealManagingPartner(accessGrants, caller);
+    let roadie = requireVisibleRoadie(roadies, demoState, id);
+    let original = switch (roadie.photoOriginal) {
+      case (?o) { ?o };
+      case null { roadie.photo };
+    };
+    roadies.add(id, { roadie with photo = ?photo; photoOriginal = original });
+    logWrite(changeLog, counters, demoState, caller, "setRoadiePhoto", ?id, false, "Adjusted photo");
+  };
+
+  /// Internal: merge only the fields the caller changed into the latest saved
+  /// profile. A field is treated as changed when the incoming value differs
+  /// from the current one; an unchanged field keeps the stored value.
+  func mergeProfile(current : Roadie.RoadieProfile, incoming : Roadie.RoadieProfile) : Roadie.RoadieProfile {
+    {
+      name = incoming.name;
+      preferredName = pickOpt(current.preferredName, incoming.preferredName);
+      hometown = pickOpt(current.hometown, incoming.hometown);
+      hobbies = pickOpt(current.hobbies, incoming.hobbies);
+      favoriteMovie = pickOpt(current.favoriteMovie, incoming.favoriteMovie);
+      favoriteSnack = pickOpt(current.favoriteSnack, incoming.favoriteSnack);
+      favoriteTeam = pickOpt(current.favoriteTeam, incoming.favoriteTeam);
+      favoriteDrink = pickOpt(current.favoriteDrink, incoming.favoriteDrink);
+      favoriteColor = pickOpt(current.favoriteColor, incoming.favoriteColor);
+      funFact = pickOpt(current.funFact, incoming.funFact);
+      goalHere = pickOpt(current.goalHere, incoming.goalHere);
+      positionAppliedFor = pickOpt(current.positionAppliedFor, incoming.positionAppliedFor);
+      shirtSize = pickOpt(current.shirtSize, incoming.shirtSize);
+      hatSize = pickOpt(current.hatSize, incoming.hatSize);
+      shiftsWantedPerWeek = pickOpt(current.shiftsWantedPerWeek, incoming.shiftsWantedPerWeek);
+      weekdayLunch = pickOpt(current.weekdayLunch, incoming.weekdayLunch);
+    };
+  };
+
+  /// Internal: the incoming optional value when it differs from the current
+  /// one, otherwise the current value.
+  func pickOpt<T>(current : ?T, incoming : ?T) : ?T {
+    switch (incoming) {
+      case null { current };
+      case (?v) { ?v };
+    };
+  };
+
+  /// Internal: refuse a blank first name, last name or position hired for. The
+  /// name is stored as one combined full name, so both halves must be present.
+  func requireProfileRequired(profile : Roadie.RoadieProfile) {
+    let trimmed = profile.name.trim(#predicate(func(c : Char) : Bool { c.isWhitespace() }));
+    let parts = trimmed.split(#char ' ').toArray().filter(func(p) = p.size() > 0);
+    if (parts.size() < 2) {
+      Runtime.trap("First and last name are required");
+    };
+    switch (profile.positionAppliedFor) {
+      case (?p) {
+        if (p.trim(#predicate(func(c : Char) : Bool { c.isWhitespace() })).size() == 0) {
+          Runtime.trap("Position hired for is required");
+        };
+      };
+      case null { Runtime.trap("Position hired for is required") };
+    };
+  };
+
+  /// Internal: merge only the fields the caller changed into the latest saved
+  /// contact set. Signatures and the re-sign flag are preserved; the new
+  /// availability hours are taken when given.
+  func mergeContactSet(current : Roadie.ContactSet, incoming : Roadie.ContactSet) : Roadie.ContactSet {
+    {
+      current with
+      email = incoming.email;
+      is18OrOlder = incoming.is18OrOlder;
+      is21OrOlder = incoming.is21OrOlder;
+      availability = incoming.availability;
+      availabilityHours = incoming.availabilityHours;
+    };
+  };
+
+  /// Internal: whether the AM/PM availability or the per-day hours differ
+  /// between the stored contact set and the merged one.
+  func sameAvailability(stored : ?Roadie.ContactSet, merged : Roadie.ContactSet) : Bool {
+    switch (stored) {
+      case (?cs) {
+        sameSlots(cs.availability, merged.availability) and sameHours(cs.availabilityHours, merged.availabilityHours);
+      };
+      case null { false };
+    };
+  };
+
+  /// Internal: whether two availability-slot lists are equal as sets.
+  func sameSlots(a : [Roadie.AvailabilitySlot], b : [Roadie.AvailabilitySlot]) : Bool {
+    a.size() == b.size() and a.all(func(s) = b.any(func(t) = t.day == s.day and t.shift == s.shift));
+  };
+
+  /// Internal: whether two availability-hours lists are equal as sets.
+  func sameHours(a : [Roadie.AvailabilityHours], b : [Roadie.AvailabilityHours]) : Bool {
+    a.size() == b.size() and a.all(func(h) = b.any(func(g) = g.day == h.day and g.earliestStart == h.earliestStart and g.latestEnd == h.latestEnd));
+  };
+
   /// Re-sign a roadie's availability (Admin/Store Manager only).
   public func resignAvailability(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
@@ -536,6 +756,101 @@ module {
     };
     roadies.add(id, { roadie with contactSet = ?updated });
     logWrite(changeLog, counters, demoState, caller, "resignAvailability", ?id, true, "Re-signed availability");
+  };
+
+  /// Set the "Needs contact" mark on a roadie (any role that can approve
+  /// sign-ups). `active` turns the mark on or off; `reason` is an optional short
+  /// note of at most 200 characters, kept only while the mark is on. Records who
+  /// set it and when, and logs the change.
+  public func setNeedsContact(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    caller : Principal,
+    id : Common.RoadieId,
+    active : Bool,
+    reason : ?Text,
+  ) : () {
+    Auth.requireSignupApprover(accessGrants, demoState, caller);
+    let roadie = requireVisibleRoadie(roadies, demoState, id);
+    let trimmed = switch (reason) {
+      case (?r) {
+        let t = r.trim(#text " ");
+        if (t.size() > 200) {
+          Runtime.trap("Needs contact reason must be 200 characters or fewer");
+        };
+        ?t;
+      };
+      case null { null };
+    };
+    let finalReason : ?Text = if (active) {
+      switch (trimmed) {
+        case (?r) { if (r.size() == 0) { null } else { ?r } };
+        case null { null };
+      };
+    } else {
+      null;
+    };
+    let needsContact : Roadie.NeedsContact = if (active) {
+      { active = true; reason = finalReason; setBy = ?caller; setAt = ?Time.now() };
+    } else {
+      { active = false; reason = null; setBy = ?caller; setAt = ?Time.now() };
+    };
+    roadies.add(id, { roadie with needsContact });
+    let detail = if (active) {
+      switch (finalReason) {
+        case (?r) { "Marked needs contact: " # r };
+        case null { "Marked needs contact" };
+      };
+    } else {
+      "Cleared needs contact";
+    };
+    logWrite(changeLog, counters, demoState, caller, "setNeedsContact", ?id, false, detail);
+  };
+
+  /// Set whether a roadie is an hourly employee (Admin/Store Manager only).
+  /// Only hourly roadies are issued a roadie number; a non-hourly person never
+  /// receives one and never consumes a number in the sequence. Turning hourly
+  /// off clears the roadie's number; turning it on for a roadie that has none
+  /// issues the next number in hire order. An existing number is never changed
+  /// or reused. Logged.
+  public func setRoadieHourly(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    caller : Principal,
+    id : Common.RoadieId,
+    isHourly : Bool,
+  ) : () {
+    Auth.requireManager(accessGrants, demoState, caller);
+    let roadie = requireVisibleRoadie(roadies, demoState, id);
+    let demo = Auth.demoActive(demoState);
+    // Only an hourly, non-demo roadie carries a number. Turning hourly off
+    // clears the number; turning it on for a roadie that has none issues the
+    // next number in hire order. An existing number is never changed or reused.
+    let roadieNumber : ?Nat = if (isHourly) {
+      switch (roadie.roadieNumber) {
+        case (?n) { ?n };
+        case null {
+          if (demo) {
+            null;
+          } else {
+            let n = counters.nextRoadieNumber;
+            counters.nextRoadieNumber := n + 1;
+            ?n;
+          };
+        };
+      };
+    } else {
+      null;
+    };
+    roadies.add(id, { roadie with isHourly; roadieNumber });
+    let detail = if (isHourly) { "Marked hourly" } else { "Marked non-hourly" };
+    logWrite(changeLog, counters, demoState, caller, "setRoadieHourly", ?id, false, detail);
   };
 
   /// List crews (any role except Kiosk). Demo crews are visible only while demo
@@ -581,9 +896,10 @@ module {
   };
 
   /// Create a crew owned by `leaderPrincipal` (Admin/Store Manager only). The
-  /// owner is required and must be an approved Admin, Store Manager or Training
-  /// Manager leader; a manager may own only one crew. A crew created while demo
-  /// mode is on is a demo crew.
+  /// owner is required and must be an approved Admin, Managing Partner, Store
+  /// Manager, Training Manager, Kitchen Manager or Service Manager leader; a
+  /// manager may own only one crew. A crew created while demo mode is on is a
+  /// demo crew.
   public func createCrew(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -605,8 +921,9 @@ module {
   };
 
   /// Rename a crew and/or change its owner (Admin/Store Manager only). A new
-  /// owner must be an approved Admin, Store Manager or Training Manager leader
-  /// and may own only one crew.
+  /// owner must be an approved Admin, Managing Partner, Store Manager, Training
+  /// Manager, Kitchen Manager or Service Manager leader and may own only one
+  /// crew.
   public func updateCrew(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -720,7 +1037,7 @@ module {
           return false;
         };
         switch (r.contactSet) {
-          case (?cs) { Age.isMinor(cs.dateOfBirth, Clock.effectiveNow(demoState, storeInfo), defaultTimeZone) };
+          case (?cs) { Age.isMinorFromAnswers(cs.is18OrOlder) };
           case null { r.isMinor };
         };
       };
@@ -756,9 +1073,10 @@ module {
     crew;
   };
 
-  /// Internal: require a principal to be an approved Admin, Store Manager or
-  /// Training Manager leader in the active partition, or trap. NSO Trainer,
-  /// Visiting Manager and Leadership are never eligible crew owners.
+  /// Internal: require a principal to be an approved Admin, Managing Partner,
+  /// Store Manager, Training Manager, Kitchen Manager or Service Manager leader
+  /// in the active partition, or trap. NSO Trainer, Visiting Manager and
+  /// Leadership are never eligible crew owners.
   func requireCrewOwnerEligible(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -775,6 +1093,8 @@ module {
           case (#managingPartner) {};
           case (#storeManager) {};
           case (#trainingManager) {};
+          case (#kitchenManager) {};
+          case (#serviceManager) {};
           case (_) { Runtime.trap("Pick a manager for this crew") };
         };
       };

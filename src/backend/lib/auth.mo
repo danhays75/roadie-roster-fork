@@ -342,6 +342,18 @@ module {
     };
   };
 
+  /// Require the caller's *real* Managing Partner role, ignoring any
+  /// impersonated demo role. Used by the Managing-Partner-only answer and photo
+  /// edits so a demo impersonation can never widen real data. Traps otherwise.
+  public func requireRealManagingPartner(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    caller : Principal,
+  ) : () {
+    if (not isRealManagingPartner(accessGrants, caller)) {
+      Runtime.trap("Access denied: Managing Partner role required");
+    };
+  };
+
   /// True when the caller is Admin or Store Manager. While demo mode is on, the
   /// caller's own impersonated demo role is consulted.
   public func isManager(

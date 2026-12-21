@@ -58,6 +58,30 @@ module {
     };
   };
 
+  /// True when a position with `minimumAge` accepts the stored age answers.
+  /// A minimum of 21 needs the "21 or older" answer; a minimum of 18 needs the
+  /// "18 or older" answer; a minimum of 16 (or lower) accepts anyone. A "21 or
+  /// older" answer of Yes implies "18 or older" is Yes.
+  public func meetsMinimumAgeAnswers(
+    is18OrOlder : Bool,
+    is21OrOlder : Bool,
+    minimumAge : Nat,
+  ) : Bool {
+    if (minimumAge >= 21) {
+      is21OrOlder;
+    } else if (minimumAge >= 18) {
+      is18OrOlder;
+    } else {
+      true;
+    };
+  };
+
+  /// The under-18 (minor) flag from the "18 or older" answer: true when the
+  /// answer is No.
+  public func isMinorFromAnswers(is18OrOlder : Bool) : Bool {
+    not is18OrOlder;
+  };
+
   /// The non-sensitive "MM-DD" birthday (store-local calendar date) for display,
   /// or null for an unset date of birth (exactly zero).
   public func birthdayMonthDay(dateOfBirth : Common.DateOnly) : ?Text {

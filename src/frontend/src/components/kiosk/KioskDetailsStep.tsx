@@ -1,3 +1,4 @@
+import type { PpClassOption } from "@/backend";
 import { KioskField } from "@/components/kiosk/KioskField";
 import { KIOSK_OTHER, KioskSelect } from "@/components/kiosk/KioskSelect";
 import { hatSizeLabel, useKioskCopy } from "@/components/kiosk/copy";
@@ -12,6 +13,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { usePositionOptions } from "@/hooks/useQueries";
+import { formatPpClassWithPast } from "@/lib/ppClass";
 import { cn } from "@/lib/utils";
 
 /** Popular candies, alphabetical, with "Other" always last. */
@@ -135,6 +137,8 @@ export interface KioskDetails {
   funFact: string;
   goalHere: string;
   positionAppliedFor: string;
+  /** The chosen P&P class event id, or "" when none is picked. */
+  ppClassEventId: string;
   shirtSize: string;
   hatSize: string;
   shiftsWantedPerWeek: string;
@@ -157,6 +161,7 @@ export const EMPTY_DETAILS: KioskDetails = {
   funFact: "",
   goalHere: "",
   positionAppliedFor: "",
+  ppClassEventId: "",
   shirtSize: "",
   hatSize: "",
   shiftsWantedPerWeek: "",
@@ -168,16 +173,21 @@ export function KioskDetailsStep({
   value,
   onChange,
   errors,
+  ppClasses,
+  timeZone,
 }: {
   value: KioskDetails;
   onChange: (next: KioskDetails) => void;
   errors: Partial<Record<keyof KioskDetails, string>>;
+  ppClasses: PpClassOption[];
+  timeZone?: string;
 }) {
   const t = useKioskCopy();
   const { data: positions } = usePositionOptions();
   const set = <K extends keyof KioskDetails>(key: K, next: KioskDetails[K]) => {
     onChange({ ...value, [key]: next });
   };
+  const hasPpClasses = ppClasses.length > 0;
 
   return (
     <div className="space-y-6" data-ocid="kiosk.details_step">
@@ -265,6 +275,76 @@ export function KioskDetailsStep({
             invalid={!!errors.positionAppliedFor}
           />
         </KioskField>
+
+        {hasPpClasses && (
+          <KioskField
+            id="kiosk-pp-class"
+            label={t("field.ppClass")}
+            required
+            error={errors.ppClassEventId}
+            className="sm:col-span-2"
+          >
+            <div
+              role="radiogroup"
+              aria-labelledby="kiosk-pp-class"
+              aria-invalid={!!errors.ppClassEventId}
+              data-ocid="kiosk.pp_class.select"
+              className="max-h-[50vh] space-y-2 overflow-y-auto overscroll-contain rounded-md border border-input bg-card p-2 [touch-action:pan-y]"
+            >
+              {ppClasses.map((option) => {
+                const full = Number(option.seatsLeft) <= 0;
+                const selected = value.ppClassEventId === String(option.id);
+                return (
+                  <label
+                    key={String(option.id)}
+                    data-ocid={`kiosk.pp_class.option.${String(option.id)}`}
+                    className={cn(
+                      "touch-target flex w-full cursor-pointer flex-col gap-0.5 rounded-md border px-4 py-3 text-left transition-colors",
+                      full
+                        ? "cursor-not-allowed border-border bg-muted text-muted-foreground opacity-70"
+                        : selected
+                          ? "border-primary bg-primary text-primary-foreground"
+                          : "border-input bg-card text-foreground hover:bg-muted",
+                    )}
+                  >
+                    <input
+                      type="radio"
+                      name="kiosk-pp-class"
+                      value={String(option.id)}
+                      checked={selected}
+                      disabled={full}
+                      onChange={() => set("ppClassEventId", String(option.id))}
+                      className="sr-only"
+                    />
+                    <span className="font-display text-sm font-semibold uppercase tracking-wide">
+                      {formatPpClassWithPast(
+                        option,
+                        timeZone,
+                        t("field.ppClassPast"),
+                      )}
+                    </span>
+                    <span
+                      className={cn(
+                        "text-xs",
+                        selected
+                          ? "text-primary-foreground/90"
+                          : "text-muted-foreground",
+                      )}
+                    >
+                      {full
+                        ? t("field.ppClassFull")
+                        : Number(option.seatsLeft) === 1
+                          ? t("field.ppClassSeatLeft")
+                          : t("field.ppClassSeatsLeft", {
+                              count: Number(option.seatsLeft),
+                            })}
+                    </span>
+                  </label>
+                );
+              })}
+            </div>
+          </KioskField>
+        )}
 
         <KioskField id="kiosk-shirt" label={t("field.shirtSize")}>
           <Select

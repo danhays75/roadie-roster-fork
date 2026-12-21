@@ -48,6 +48,7 @@ module {
     leaderTalkName = "Leader Talk";
     trainingGroupSize = 4;
     leaderTalkSize = 8;
+    ppClassSize = 25;
     logo = null;
     secondaryLogo = null;
   };
@@ -137,7 +138,7 @@ module {
   };
 
   // A non-manager cannot set an item date.
-  public func testSetItemDateRefusedForTrainer() : Bool {
+  public func testSetItemDateRefusedForTrainer() : async Bool {
     let co = checkoffs();
     let cl = checklists();
     let pos = positions();
@@ -157,7 +158,7 @@ module {
   };
 
   // Paid dates are set and cleared per item, and only for the three paid items.
-  public func testPaidDates() : Bool {
+  public func testPaidDates() : async Bool {
     let co = checkoffs();
     let cl = checklists();
     let pos = positions();

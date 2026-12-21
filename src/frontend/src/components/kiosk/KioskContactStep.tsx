@@ -1,24 +1,79 @@
 import { KioskField } from "@/components/kiosk/KioskField";
 import { useKioskCopy } from "@/components/kiosk/copy";
 import { Input } from "@/components/ui/input";
+import { cn } from "@/lib/utils";
+
+export type AgeAnswer = "" | "yes" | "no";
 
 export interface KioskContact {
   email: string;
-  phone: string;
-  dateOfBirth: string;
-  emergencyContactName: string;
-  emergencyContactPhone: string;
+  is18OrOlder: AgeAnswer;
+  is21OrOlder: AgeAnswer;
 }
 
 export const EMPTY_CONTACT: KioskContact = {
   email: "",
-  phone: "",
-  dateOfBirth: "",
-  emergencyContactName: "",
-  emergencyContactPhone: "",
+  is18OrOlder: "",
+  is21OrOlder: "",
 };
 
-/** Contact step: reachability and emergency details. */
+/** A required yes/no question rendered as two large touch targets. */
+function AgeQuestion({
+  id,
+  label,
+  hint,
+  value,
+  error,
+  onChange,
+}: {
+  id: string;
+  label: string;
+  hint?: string;
+  value: AgeAnswer;
+  error?: string;
+  onChange: (next: AgeAnswer) => void;
+}) {
+  const t = useKioskCopy();
+  return (
+    <fieldset className="flex flex-col gap-1.5">
+      <legend className="font-display text-sm uppercase tracking-wide">
+        {label}
+        <span className="text-primary" aria-hidden="true">
+          *
+        </span>
+      </legend>
+      <div className="flex gap-2">
+        {(["yes", "no"] as const).map((choice) => (
+          <button
+            key={choice}
+            type="button"
+            data-ocid={`kiosk.${id}.${choice}`}
+            aria-pressed={value === choice}
+            onClick={() => onChange(choice)}
+            className={cn(
+              "touch-target flex-1 rounded-md border px-4 font-display text-sm font-semibold uppercase tracking-wider transition-colors",
+              value === choice
+                ? "border-primary bg-primary text-primary-foreground"
+                : "border-input bg-card text-foreground hover:bg-muted",
+            )}
+          >
+            {choice === "yes" ? t("common.yes") : t("common.no")}
+          </button>
+        ))}
+      </div>
+      {hint && !error && (
+        <p className="text-xs text-muted-foreground">{hint}</p>
+      )}
+      {error && (
+        <p role="alert" className="text-xs font-medium text-destructive">
+          {error}
+        </p>
+      )}
+    </fieldset>
+  );
+}
+
+/** Contact step: email plus the two required age questions. */
 export function KioskContactStep({
   value,
   onChange,
@@ -31,6 +86,15 @@ export function KioskContactStep({
   const t = useKioskCopy();
   const set = <K extends keyof KioskContact>(key: K, next: KioskContact[K]) => {
     onChange({ ...value, [key]: next });
+  };
+
+  // Answering No to "18 or older" forces "21 or older" to No and hides it.
+  const set18 = (next: AgeAnswer) => {
+    if (next === "no") {
+      onChange({ ...value, is18OrOlder: "no", is21OrOlder: "no" });
+    } else {
+      onChange({ ...value, is18OrOlder: next });
+    }
   };
 
   return (
@@ -62,79 +126,24 @@ export function KioskContactStep({
           />
         </KioskField>
 
-        <KioskField
-          id="kiosk-phone"
-          label={t("field.phone")}
-          required
-          error={errors.phone}
-        >
-          <Input
-            id="kiosk-phone"
-            data-ocid="kiosk.phone.input"
-            type="tel"
-            inputMode="tel"
-            autoComplete="off"
-            value={value.phone}
-            aria-invalid={!!errors.phone}
-            onChange={(e) => set("phone", e.target.value)}
-            className="touch-target"
-          />
-        </KioskField>
+        <AgeQuestion
+          id="age18"
+          label={t("field.is18OrOlder")}
+          hint={t("field.ageHint")}
+          value={value.is18OrOlder}
+          error={errors.is18OrOlder}
+          onChange={set18}
+        />
 
-        <KioskField
-          id="kiosk-dob"
-          label={t("field.dateOfBirth")}
-          required
-          error={errors.dateOfBirth}
-          hint={t("field.dateOfBirthHint")}
-        >
-          <Input
-            id="kiosk-dob"
-            data-ocid="kiosk.date_of_birth.input"
-            type="date"
-            autoComplete="off"
-            value={value.dateOfBirth}
-            aria-invalid={!!errors.dateOfBirth}
-            onChange={(e) => set("dateOfBirth", e.target.value)}
-            className="touch-target"
+        {value.is18OrOlder === "yes" && (
+          <AgeQuestion
+            id="age21"
+            label={t("field.is21OrOlder")}
+            value={value.is21OrOlder}
+            error={errors.is21OrOlder}
+            onChange={(next) => set("is21OrOlder", next)}
           />
-        </KioskField>
-
-        <KioskField
-          id="kiosk-emergency-name"
-          label={t("field.emergencyContact")}
-          required
-          error={errors.emergencyContactName}
-        >
-          <Input
-            id="kiosk-emergency-name"
-            data-ocid="kiosk.emergency_contact_name.input"
-            value={value.emergencyContactName}
-            autoComplete="off"
-            aria-invalid={!!errors.emergencyContactName}
-            onChange={(e) => set("emergencyContactName", e.target.value)}
-            className="touch-target"
-          />
-        </KioskField>
-
-        <KioskField
-          id="kiosk-emergency-phone"
-          label={t("field.emergencyPhone")}
-          required
-          error={errors.emergencyContactPhone}
-        >
-          <Input
-            id="kiosk-emergency-phone"
-            data-ocid="kiosk.emergency_contact_phone.input"
-            type="tel"
-            inputMode="tel"
-            autoComplete="off"
-            value={value.emergencyContactPhone}
-            aria-invalid={!!errors.emergencyContactPhone}
-            onChange={(e) => set("emergencyContactPhone", e.target.value)}
-            className="touch-target"
-          />
-        </KioskField>
+        )}
       </div>
     </div>
   );

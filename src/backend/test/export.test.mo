@@ -38,6 +38,15 @@ module {
 
   func changeLog() : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry> = Map.empty();
 
+  func schedule() : Map.Map<Common.EventId, Store.ScheduleEvent> = Map.empty();
+
+  // A schedule holding one P&P class event starting at `start`.
+  func ppSchedule(eventId : Common.EventId, start : Common.DateTime) : Map.Map<Common.EventId, Store.ScheduleEvent> {
+    let m = Map.empty<Common.EventId, Store.ScheduleEvent>();
+    m.add(eventId, { id = eventId; kind = #ppClass; name = "P&P Class"; start; end = ?(start + 7_200_000_000_000) });
+    m;
+  };
+
   // The seeded paperwork order: Digital Paperwork, I-9 / W-4, Alcohol
   // Certificate, Policies & Procedures.
   func item(id : Nat, text : Text, requiresAlcoholCert : Bool) : Store.ChecklistItem = {
@@ -75,7 +84,7 @@ module {
     let m = Map.empty<Common.PositionId, Store.Position>();
     m.add(p.id, p);
     m;
-  }
+  };
 
   func checkoff(roadieId : Common.RoadieId, checked : [Text]) : Phase23.OrientationCheckoff = {
     roadieId;
@@ -110,6 +119,15 @@ module {
     position : Store.Position,
     checkoffOpt : ?Phase23.OrientationCheckoff,
   ) : Export.ExportData {
+    fullExportWithSchedule(roadie, position, checkoffOpt, schedule());
+  };
+
+  func fullExportWithSchedule(
+    roadie : Roadie.Roadie,
+    position : Store.Position,
+    checkoffOpt : ?Phase23.OrientationCheckoff,
+    sched : Map.Map<Common.EventId, Store.ScheduleEvent>,
+  ) : Export.ExportData {
     ExportLib.buildFullExport(
       accessGrants(),
       demoOff(),
@@ -119,6 +137,7 @@ module {
       checkoffs(switch (checkoffOpt) { case (?c) { [c] }; case null { [] } }),
       changeLog(),
       counters(),
+      sched,
       admin(),
     );
   };
@@ -179,6 +198,36 @@ module {
     not onlyRow(data).foodHandlers;
   };
 
+  // --- P&P class column: the picked class start, in both exports ---
+
+  public func ppClassColumnCarriesPickedClassStart() : Bool {
+    let start : Common.DateTime = 1_700_000_000_000_000_000;
+    let sched = ppSchedule(7, start);
+    let r = { Fixtures.roadie(1, 2, #active, false) with ppClassEventId = ?7 };
+    // Full export: the row carries the picked class start.
+    let full = onlyRow(fullExportWithSchedule(r, plainPosition(), null, sched));
+    // Shareable export: the same column carries the same start.
+    let shareable = ExportLib.buildShareableExport(
+      accessGrants(),
+      demoOff(),
+      Fixtures.roadies([r]),
+      positions(plainPosition()),
+      checklists(),
+      checkoffs([]),
+      sched,
+      admin(),
+    );
+    let shareableRow = onlyRow(shareable);
+    full.ppClassStart == ?start and shareableRow.ppClassStart == ?start;
+  };
+
+  // A roadie with no picked class has a null P&P class column.
+  public func ppClassColumnNullWhenNoPick() : Bool {
+    let r = Fixtures.roadie(1, 2, #active, false);
+    let data = fullExportWithSchedule(r, plainPosition(), null, ppSchedule(7, 1_700_000_000_000_000_000));
+    onlyRow(data).ppClassStart == null;
+  };
+
   // --- Shareable export still builds and never leaks the contact set ---
 
   public func shareableExportStillBuilds() : Bool {
@@ -190,8 +239,9 @@ module {
       positions(plainPosition()),
       checklists(),
       checkoffs([checkoff(1, ["1", "2", "4"])]),
+      schedule(),
       admin(),
     );
     let row = onlyRow(data);
-    row.phone == null and row.email == null and row.availability.size() == 0;  };
+    row.is18OrOlder == null and row.is21OrOlder == null and row.email == null and row.availability.size() == 0;  };
 };

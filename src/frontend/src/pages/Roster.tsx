@@ -30,11 +30,14 @@ import {
 } from "@/hooks/useAccess";
 import { useI18n } from "@/hooks/useI18n";
 import {
+  useAllPpClasses,
   useCoverage,
+  useCrewSummaries,
   useCrews,
   useMyCrew,
   usePositions,
   useRoadies,
+  useStoreInfo,
 } from "@/hooks/useQueries";
 import {
   COVERAGE_DAY_LABELS,
@@ -44,8 +47,10 @@ import {
   coverageCellKey,
   formatCoverage,
 } from "@/lib/coverage";
+import { roadieDisplayName } from "@/lib/format";
+import { formatPpClassShortWithPast } from "@/lib/ppClass";
 import { cn } from "@/lib/utils";
-import { useSearch } from "@tanstack/react-router";
+import { useNavigate, useSearch } from "@tanstack/react-router";
 import { ChevronDown, ChevronUp, Users } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -69,15 +74,21 @@ type RosterTab =
  */
 type CrewFilter = "all" | "none" | string;
 
-/** The stage tabs, used to validate a `tab` search param from a deep link. */
-const ROSTER_TABS: RosterTab[] = [
-  "all",
-  "hired",
-  "paperworkDone",
-  "oriented",
-  "inTraining",
-  "certified",
-];
+/** The P&P class filter selection. `"all"` shows every class, `"none"` shows
+ * roadies with no class picked, and any other value is a class id as a string.
+ */
+type PpClassFilter = "all" | "none" | string;
+
+/** The roster sort order: by name (the default) or by roadie number. */
+type RosterSort = "name" | "number";
+
+/** Narrow an arbitrary search value to a known sort, defaulting to name. */
+function sortFromSearch(value: unknown): RosterSort {
+  return value === "number" ? "number" : "name";
+}
+
+/** The stage tabs, used to validate a `tab` search param from a deep link. */ const ROSTER_TABS: RosterTab[] =
+  ["all", "hired", "paperworkDone", "oriented", "inTraining", "certified"];
 
 /** Every roster view a `tab` search param may name, including Coverage. */
 const ROSTER_VIEWS: RosterView[] = [...ROSTER_TABS, "coverage"];
@@ -304,11 +315,19 @@ function CoveragePanel({
 
 export default function RosterPage() {
   const { t } = useDashboardCopy();
-  const { locale } = useI18n();
   const search = useSearch({ from: "/roster" });
+  const navigate = useNavigate({ from: "/roster" });
   const [query, setQuery] = useState("");
   const [tab, setTab] = useState<RosterView>(() => tabFromSearch(search.tab));
+  const sort = sortFromSearch(search.sort);
+  const setSort = (next: RosterSort) => {
+    void navigate({
+      search: (prev) => ({ ...prev, sort: next === "name" ? undefined : next }),
+      replace: true,
+    });
+  };
   const [crewFilter, setCrewFilter] = useState<CrewFilter>("all");
+  const [ppClassFilter, setPpClassFilter] = useState<PpClassFilter>("all");
   const [showFormer, setShowFormer] = useState(false);
   const [card, setCard] = useState<{ list: CardList; index: number } | null>(
     null,
@@ -316,9 +335,14 @@ export default function RosterPage() {
   const { data: roadies, isLoading, isError, refetch } = useRoadies();
   const { data: positions } = usePositions();
   const { data: crews } = useCrews();
+  const { data: crewSummaries } = useCrewSummaries();
   const { data: myCrew } = useMyCrew();
   const access = useAccessState();
   const role = access.kind === "granted" ? access.grant.role : undefined;
+  // Every P&P class, past and upcoming, so a roadie's class stays visible after
+  // its date passes. Readable by the same roles as leader talks.
+  const { data: ppClasses } = useAllPpClasses(canLeaderTalks(role));
+  const { data: store } = useStoreInfo();
   const mayOpenFullProfile = canOpenFullProfile(role);
   const maySeeCoverage = canCoverage(role);
   const coverage = useCoverage(maySeeCoverage);
@@ -346,11 +370,9 @@ export default function RosterPage() {
     return map;
   }, [crews]);
 
-  // The crews offered in the filter, sorted by name for a stable menu.
-  const crewOptions = useMemo(
-    () => [...(crews ?? [])].sort((a, b) => a.name.localeCompare(b.name)),
-    [crews],
-  );
+  // The crews offered in the filter, in Admin > Crews order (the backend
+  // returns them in map insertion order).
+  const crewOptions = crewSummaries ?? [];
 
   // The caller's owned crew id as a string, or null when they own no crew.
   const myCrewId = myCrew ? myCrew.crewId.toString() : null;
@@ -361,6 +383,29 @@ export default function RosterPage() {
       ? "all"
       : crewFilter;
 
+  // The P&P classes offered in the filter, soonest first as the backend returns.
+  const ppClassOptions = useMemo(() => ppClasses ?? [], [ppClasses]);
+  const ppClassPastLabel = t("roadie.ppClass.past");
+
+  // A selected P&P class that no longer exists falls back to showing everyone.
+  const activePpClassFilter: PpClassFilter =
+    ppClassFilter !== "all" &&
+    ppClassFilter !== "none" &&
+    !ppClassOptions.some((option) => option.id.toString() === ppClassFilter)
+      ? "all"
+      : ppClassFilter;
+
+  // The short "P&P: Sat Jan 16, 11 AM" line for a roadie, or undefined when the
+  // roadie has no class picked. A class whose date has passed is marked (past).
+  const ppClassLineOf = (roadie: Roadie): string | undefined => {
+    const eventId = roadie.ppClassEventId;
+    if (eventId === undefined) return undefined;
+    const option = ppClassOptions.find((entry) => entry.id === eventId);
+    return option
+      ? formatPpClassShortWithPast(option, store?.timeZone, ppClassPastLabel)
+      : undefined;
+  };
+
   const { live, archived } = useMemo(() => {
     const list = roadies ?? [];
     const q = query.trim().toLowerCase();
@@ -369,12 +414,17 @@ export default function RosterPage() {
       if (activeCrewFilter === "none") return roadie.crewId === undefined;
       return roadie.crewId?.toString() === activeCrewFilter;
     };
+    const matchesPpClass = (roadie: Roadie) => {
+      if (activePpClassFilter === "all") return true;
+      if (activePpClassFilter === "none")
+        return roadie.ppClassEventId === undefined;
+      return roadie.ppClassEventId?.toString() === activePpClassFilter;
+    };
     const matches = (roadie: Roadie) => {
       if (!matchesCrew(roadie)) return false;
+      if (!matchesPpClass(roadie)) return false;
       if (!q) return true;
-      const name = (
-        roadie.profile.preferredName || roadie.profile.name
-      ).toLowerCase();
+      const name = roadieDisplayName(roadie.profile).toLowerCase();
       const position = (
         positionMap.get(roadie.mainPositionId.toString())?.name ?? ""
       ).toLowerCase();
@@ -388,7 +438,33 @@ export default function RosterPage() {
         (roadie) => roadie.status === RoadieStatus.archived && matches(roadie),
       ),
     };
-  }, [roadies, query, positionMap, activeCrewFilter]);
+  }, [roadies, query, positionMap, activeCrewFilter, activePpClassFilter]);
+
+  // Apply the chosen sort. By number, hourly roadies with a number come first
+  // in ascending order and everyone else (non-hourly people and roadies with no
+  // number, such as demo roadies) follows, each group ordered by name. By name,
+  // the list is alphabetical.
+  const byName = (a: Roadie, b: Roadie) =>
+    roadieDisplayName(a.profile).localeCompare(roadieDisplayName(b.profile));
+  const sortRoadies = (list: Roadie[]): Roadie[] => {
+    if (sort !== "number") return [...list].sort(byName);
+    const numberFor = (roadie: Roadie): bigint | null =>
+      roadie.isHourly ? (roadie.roadieNumber ?? null) : null;
+    return [...list].sort((a, b) => {
+      const aNo = numberFor(a);
+      const bNo = numberFor(b);
+      if (aNo !== null && bNo !== null) {
+        if (aNo < bNo) return -1;
+        if (aNo > bNo) return 1;
+        return byName(a, b);
+      }
+      if (aNo !== null) return -1;
+      if (bNo !== null) return 1;
+      return byName(a, b);
+    });
+  };
+  const sortedLive = sortRoadies(live);
+  const sortedArchived = sortRoadies(archived);
 
   // The count of live roadies at each stage, keyed by the tab that shows them.
   const stageCounts = useMemo(() => {
@@ -424,25 +500,26 @@ export default function RosterPage() {
 
   const shown =
     tab === "all" || tab === "coverage"
-      ? live
-      : live.filter((roadie) => roadie.stage === stageForTab(tab));
+      ? sortedLive
+      : sortedLive.filter((roadie) => roadie.stage === stageForTab(tab));
 
   const shownEntries: CardEntry[] = useMemo(
     () => shown.map((roadie) => ({ key: roadie.id.toString(), roadie })),
     [shown],
   );
   const formerEntries: CardEntry[] = useMemo(
-    () => archived.map((roadie) => ({ key: roadie.id.toString(), roadie })),
-    [archived],
+    () =>
+      sortedArchived.map((roadie) => ({ key: roadie.id.toString(), roadie })),
+    [sortedArchived],
   );
 
   const positionNameOf = (roadie: Roadie) =>
     positionMap.get(roadie.mainPositionId.toString())?.name ??
     t("roadie.field.none");
-  const crewNameOf = (roadie: Roadie) =>
-    roadie.crewId === undefined
-      ? undefined
-      : crewMap.get(roadie.crewId.toString());
+  const crewNameOf = (roadie: Roadie) => {
+    if (roadie.crewId === undefined) return undefined;
+    return crewMap.get(roadie.crewId.toString());
+  };
 
   const hasAny = live.length > 0 || archived.length > 0;
 
@@ -478,10 +555,10 @@ export default function RosterPage() {
     });
   }
 
-  const crewLabel = locale === "es" ? "Cuadrilla" : "Crew";
-  const allCrewsLabel = locale === "es" ? "Todas las cuadrillas" : "All crews";
-  const noCrewLabel = locale === "es" ? "Sin cuadrilla" : "No crew";
-  const myCrewLabel = locale === "es" ? "Mi cuadrilla" : "My crew";
+  const crewLabel = t("roster.crew.label");
+  const allCrewsLabel = t("roster.crew.all");
+  const noCrewLabel = t("roster.crew.none");
+  const myCrewLabel = t("roster.crew.myCrew");
 
   return (
     <div className="space-y-6" data-ocid="roster.page">
@@ -520,18 +597,23 @@ export default function RosterPage() {
               <SelectItem value="all" data-ocid="roster.crew.all.option">
                 {allCrewsLabel}
               </SelectItem>
+              <SelectItem value="none" data-ocid="roster.crew.none.option">
+                {noCrewLabel}
+              </SelectItem>
               {crewOptions.map((crew) => (
                 <SelectItem
                   key={crew.id.toString()}
                   value={crew.id.toString()}
                   data-ocid="roster.crew.option"
                 >
-                  {crew.name}
+                  {crew.name} ·{" "}
+                  {crew.roadieCount === 1n
+                    ? t("roster.crew.roadies.one")
+                    : t("roster.crew.roadies", {
+                        count: crew.roadieCount.toString(),
+                      })}
                 </SelectItem>
               ))}
-              <SelectItem value="none" data-ocid="roster.crew.none.option">
-                {noCrewLabel}
-              </SelectItem>
             </SelectContent>
           </Select>
         </div>
@@ -557,6 +639,67 @@ export default function RosterPage() {
             {myCrewLabel}
           </button>
         )}
+
+        <div className="w-full sm:w-64">
+          <Select
+            value={activePpClassFilter}
+            onValueChange={(value) => setPpClassFilter(value as PpClassFilter)}
+          >
+            <SelectTrigger
+              id="roster-pp-class-filter"
+              aria-label={t("roster.ppClass.filterLabel")}
+              data-ocid="roster.ppClass.select"
+              className="touch-target w-full"
+            >
+              <SelectValue placeholder={t("roster.ppClass.all")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="all" data-ocid="roster.ppClass.all.option">
+                {t("roster.ppClass.all")}
+              </SelectItem>
+              {ppClassOptions.map((option) => (
+                <SelectItem
+                  key={option.id.toString()}
+                  value={option.id.toString()}
+                  data-ocid="roster.ppClass.option"
+                >
+                  {formatPpClassShortWithPast(
+                    option,
+                    store?.timeZone,
+                    ppClassPastLabel,
+                  )}
+                </SelectItem>
+              ))}
+              <SelectItem value="none" data-ocid="roster.ppClass.none.option">
+                {t("roster.ppClass.none")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
+
+        <div className="w-full sm:w-52">
+          <Select
+            value={sort}
+            onValueChange={(value) => setSort(value as RosterSort)}
+          >
+            <SelectTrigger
+              id="roster-sort"
+              aria-label={t("roster.sort.label")}
+              data-ocid="roster.sort.select"
+              className="touch-target w-full"
+            >
+              <SelectValue placeholder={t("roster.sort.name")} />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="name" data-ocid="roster.sort.name.option">
+                {t("roster.sort.name")}
+              </SelectItem>
+              <SelectItem value="number" data-ocid="roster.sort.number.option">
+                {t("roster.sort.number")}
+              </SelectItem>
+            </SelectContent>
+          </Select>
+        </div>
       </div>
 
       <div
@@ -653,9 +796,12 @@ export default function RosterPage() {
               key={roadie.id.toString()}
               roadie={roadie}
               positionName={positionNameOf(roadie)}
-              crewName={crewNameOf(roadie) ?? t("roadie.field.none")}
-              crewLabel={t("roadie.field.crew")}
+              crewName={
+                crewNameOf(roadie) ?? t("roadie.field.followUpManagerNone")
+              }
+              crewLabel={t("roadie.field.followUpManager")}
               leaderTalkLine={leaderTalkLines.get(roadie.id.toString())}
+              ppClassLine={ppClassLineOf(roadie)}
               paperworkIncomplete={paperworkFlags.get(roadie.id.toString())}
               onOpen={() => setCard({ list: tab, index })}
               ocid="roster.item"
@@ -694,7 +840,7 @@ export default function RosterPage() {
                 className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4"
                 data-ocid="roster.former.list"
               >
-                {archived.map((roadie, index) => (
+                {sortedArchived.map((roadie, index) => (
                   <RoadieTile
                     key={roadie.id.toString()}
                     roadie={roadie}

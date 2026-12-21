@@ -1,13 +1,14 @@
 import {
   type ApprovalDecision,
   type CrewSummary,
-  type DateOnly,
   type DuplicateMatch,
   EventKind,
   type Position,
+  type PpClassOption,
   type ScheduleEvent,
   type SignupId,
   type SignupSubmission,
+  Weekday,
   createActor,
 } from "@/backend";
 import { PageHeader } from "@/components/PageHeader";
@@ -20,7 +21,9 @@ import {
   DEFAULT_TIME_ZONE,
   calendarInTimeZone,
 } from "@/components/approvals/timeZone";
+import { PhotoCropDialog } from "@/components/roadie/PhotoCropDialog";
 import { RoadiePhoto } from "@/components/roadie/RoadiePhoto";
+import { SignupAnswersForm } from "@/components/roadie/SignupAnswersForm";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -31,31 +34,52 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { canAdmin, canApproveSignups, useAccessState } from "@/hooks/useAccess";
+import {
+  canAdmin,
+  canApproveSignups,
+  canEditAnswers,
+  canLeaderTalks,
+  useAccessState,
+} from "@/hooks/useAccess";
 import { useI18n } from "@/hooks/useI18n";
 import {
+  useAllPpClasses,
   useApproveSignup,
   useCrewSummaries,
   usePendingSignups,
   usePendingUsers,
   usePositions,
+  usePpClassOptions,
   useRejectSignup,
   useSchedule,
   useSignupDuplicates,
   useStoreInfo,
+  useUpdatePendingSignup,
 } from "@/hooks/useQueries";
 import {
-  dateOnlyToDate,
-  dateToDateOnly,
-  formatDateOnly,
-  formatTimestamp,
-  refToDataUrl,
-} from "@/lib/format";
+  AVAILABILITY_DAY_ORDER,
+  availabilityDaySummary,
+  hoursForDay,
+  shiftsForDay,
+} from "@/lib/availabilityHours";
+import { dateToDateOnly, formatTimestamp, refToDataUrl } from "@/lib/format";
+import {
+  formatPpClass,
+  formatPpClassWithPast,
+  ppClassSeatsLabel,
+} from "@/lib/ppClass";
 import { cn } from "@/lib/utils";
 import { useActor } from "@caffeineai/core-infrastructure";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { AlertTriangle, Check, UserCheck, X } from "lucide-react";
+import {
+  AlertTriangle,
+  Camera,
+  Check,
+  Pencil,
+  UserCheck,
+  X,
+} from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 /**
@@ -156,24 +180,19 @@ function defaultOrientationId(sessions: ScheduleEvent[]): string {
 }
 
 /**
- * The applicant's real age in the store's time zone, or null when the date of
- * birth is missing or invalid.
+ * Whether the applicant's stored age answers meet a position's minimum age.
+ * A minimum of 21 needs the 21-or-older answer to be Yes, a minimum of 18 needs
+ * the 18-or-older answer to be Yes, and a minimum of 16 (or lower) accepts
+ * anyone.
  */
-function ageInTimeZone(dateOfBirth: DateOnly, timeZone: string): number | null {
-  const birth = dateOnlyToDate(dateOfBirth);
-  if (!birth) return null;
-  const today = calendarInTimeZone(new Date(), timeZone);
-  const birthYear = birth.getUTCFullYear();
-  const birthMonth = birth.getUTCMonth() + 1;
-  const birthDay = birth.getUTCDate();
-  let age = today.year - birthYear;
-  if (
-    today.month < birthMonth ||
-    (today.month === birthMonth && today.day < birthDay)
-  ) {
-    age -= 1;
-  }
-  return age;
+function meetsMinimumAge(
+  minimumAge: bigint,
+  is18OrOlder: boolean,
+  is21OrOlder: boolean,
+): boolean {
+  if (minimumAge >= 21n) return is21OrOlder;
+  if (minimumAge >= 18n) return is18OrOlder;
+  return true;
 }
 
 /**
@@ -181,6 +200,12 @@ function ageInTimeZone(dateOfBirth: DateOnly, timeZone: string): number | null {
  * sentinel and is mapped back to an empty selection on change and submit.
  */
 const NO_CREW = "__none__";
+
+/**
+ * Radix Select forbids an empty-string item value, so "No class" uses this
+ * sentinel and is mapped back to an empty P&P class selection on change.
+ */
+const NO_PP_CLASS = "__no_pp_class__";
 
 /**
  * Normalize a position name for matching: trim surrounding whitespace, lower
@@ -283,6 +308,57 @@ function DuplicateList({ matches }: { matches: DuplicateMatch[] }) {
   );
 }
 
+/** The weekday copy key for a day, matching the shared weekday vocabulary. */
+const DAY_LABEL_KEYS: Record<Weekday, string> = {
+  [Weekday.mon]: "roadie.weekday.mon",
+  [Weekday.tue]: "roadie.weekday.tue",
+  [Weekday.wed]: "roadie.weekday.wed",
+  [Weekday.thu]: "roadie.weekday.thu",
+  [Weekday.fri]: "roadie.weekday.fri",
+  [Weekday.sat]: "roadie.weekday.sat",
+  [Weekday.sun]: "roadie.weekday.sun",
+};
+
+/**
+ * Each day's availability beside the AM/PM dots, e.g. "Wed: AM, PM · 10:00 AM
+ * to 1:00 AM", and "Times not given" for a day with no times. Days with no
+ * shifts and no times are omitted.
+ */
+function AvailabilityLines({ signup }: { signup: SignupSubmission }) {
+  const { t } = useI18n();
+  const lines = AVAILABILITY_DAY_ORDER.map((day) =>
+    availabilityDaySummary(
+      day,
+      t(DAY_LABEL_KEYS[day]),
+      shiftsForDay(signup.contactSet.availability, day),
+      hoursForDay(signup.contactSet.availabilityHours, day),
+      t,
+    ),
+  ).filter((line): line is string => line !== null);
+
+  if (lines.length === 0) {
+    return (
+      <p
+        data-ocid="approvals.signup.availability.none"
+        className="text-sm text-muted-foreground"
+      >
+        {t("availability.summary.timesNotGiven")}
+      </p>
+    );
+  }
+
+  return (
+    <ul
+      data-ocid="approvals.signup.availability.list"
+      className="space-y-1 text-sm text-foreground"
+    >
+      {lines.map((line) => (
+        <li key={line}>{line}</li>
+      ))}
+    </ul>
+  );
+}
+
 /**
  * One pending kiosk submission under review: duplicate check, position, crew,
  * orientation session, start date, and the manager's drawn signature.
@@ -292,48 +368,51 @@ function PendingSignupCard({
   positions,
   crews,
   sessions,
+  ppClassOptions,
+  allPpClasses,
   timeZone,
   canApprove,
+  canEdit,
 }: {
   signup: SignupSubmission;
   positions: Position[];
   crews: CrewSummary[];
   sessions: ScheduleEvent[];
+  ppClassOptions: PpClassOption[];
+  allPpClasses: PpClassOption[];
   timeZone: string;
   canApprove: boolean;
+  canEdit: boolean;
 }) {
   const { t } = useI18n();
   const { data: duplicates, isLoading: duplicatesLoading } =
     useSignupDuplicates(signup.id);
   const approve = useApproveSignup();
   const reject = useRejectSignup();
+  const updateSignup = useUpdatePendingSignup();
 
-  // The crew with the fewest roadies (pending + active, archived excluded) is
-  // the default selection, so new hires spread across crews evenly.
-  const fewestCrewId = useMemo(() => {
-    if (crews.length === 0) return "";
-    const fewest = crews.reduce((best, crew) =>
-      crew.roadieCount < best.roadieCount ? crew : best,
-    );
-    return fewest.id.toString();
-  }, [crews]);
+  const [editing, setEditing] = useState(false);
+  const [editError, setEditError] = useState<string | null>(null);
+  const [photoOpen, setPhotoOpen] = useState(false);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
+  const [photoSaving, setPhotoSaving] = useState(false);
+  const [photoError, setPhotoError] = useState(false);
 
   const [mainPositionId, setMainPositionId] = useState("");
   const [secondPositionId, setSecondPositionId] = useState("");
+  // The Crew choice starts at "No crew" and changes only when the approver
+  // picks a crew; nothing assigns a crew to a roadie on its own.
   const [crewId, setCrewId] = useState("");
-  const [crewTouched, setCrewTouched] = useState(false);
   const [orientationId, setOrientationId] = useState("");
+  const [ppClassId, setPpClassId] = useState("");
   const [startDate, setStartDate] = useState("");
   const [startDateTouched, setStartDateTouched] = useState(false);
+  // Whether the person being approved is an hourly roadie. Only an hourly hire
+  // is issued a roadie number, so this choice is sent with the approval.
+  const [isHourly, setIsHourly] = useState(true);
   const [signature, setSignature] = useState<Uint8Array | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [rejectOpen, setRejectOpen] = useState(false);
-
-  // Pre-select the crew with the fewest roadies once the crews load, unless the
-  // manager has already chosen a crew themselves.
-  useEffect(() => {
-    if (!crewTouched && fewestCrewId) setCrewId(fewestCrewId);
-  }, [crewTouched, fewestCrewId]);
 
   // Prefill Main position from the applicant's Position applied for once the
   // positions load, matching case-insensitively, trimming whitespace and
@@ -363,6 +442,21 @@ function PendingSignupCard({
   // or the suggested next session when they have not picked one.
   const selectedOrientationId = orientationId || suggestedOrientation;
 
+  // The P&P class the applicant picked at sign-up, resolved against every class
+  // so the card can show it formatted in store time even after its date passes.
+  const pickedPpClass = useMemo(() => {
+    const pickedId = signup.ppClassEventId;
+    if (pickedId === undefined) return undefined;
+    return allPpClasses.find(
+      (option) => option.id.toString() === pickedId.toString(),
+    );
+  }, [allPpClasses, signup.ppClassEventId]);
+
+  // The class the manager is working with: their explicit choice, or the
+  // applicant's pick when they have not changed it.
+  const selectedPpClassId =
+    ppClassId || (pickedPpClass ? pickedPpClass.id.toString() : "");
+
   // Prefill Start date with the selected session's store-local calendar date,
   // and keep it in step when the manager switches sessions — unless they have
   // edited Start date by hand, in which case their value is never overwritten.
@@ -380,21 +474,18 @@ function PendingSignupCard({
     setStartDate(next);
   }, [startDateTouched, selectedOrientationId, sessions, timeZone]);
 
-  const age = useMemo(
-    () => ageInTimeZone(signup.contactSet.dateOfBirth, timeZone),
-    [signup.contactSet.dateOfBirth, timeZone],
-  );
-
-  const isMinor = age !== null && age < 18;
+  const isMinor = !signup.contactSet.is18OrOlder;
 
   const ageBlocked = useMemo(() => {
-    if (age === null) return false;
-    const realAge = BigInt(age);
-    const mainTooYoung = !!mainPosition && realAge < mainPosition.minimumAge;
+    const { is18OrOlder, is21OrOlder } = signup.contactSet;
+    const mainTooYoung =
+      !!mainPosition &&
+      !meetsMinimumAge(mainPosition.minimumAge, is18OrOlder, is21OrOlder);
     const secondTooYoung =
-      !!secondPosition && realAge < secondPosition.minimumAge;
+      !!secondPosition &&
+      !meetsMinimumAge(secondPosition.minimumAge, is18OrOlder, is21OrOlder);
     return mainTooYoung || secondTooYoung;
-  }, [age, mainPosition, secondPosition]);
+  }, [signup.contactSet, mainPosition, secondPosition]);
 
   const submit = () => {
     if (!mainPositionId) {
@@ -418,9 +509,11 @@ function PendingSignupCard({
       orientationEventId: chosenOrientation
         ? BigInt(chosenOrientation)
         : undefined,
+      ppClassEventId: selectedPpClassId ? BigInt(selectedPpClassId) : undefined,
       startDate: startDate
         ? dateToDateOnly(new Date(`${startDate}T00:00:00Z`))
         : undefined,
+      isHourly,
     };
     approve.mutate(
       {
@@ -433,10 +526,11 @@ function PendingSignupCard({
           setMainPositionId("");
           setSecondPositionId("");
           setCrewId("");
-          setCrewTouched(false);
           setOrientationId("");
+          setPpClassId("");
           setStartDate("");
           setStartDateTouched(false);
+          setIsHourly(true);
           setSignature(null);
         },
         onError: () => setError(t("approvals.signup.approve.error")),
@@ -452,6 +546,64 @@ function PendingSignupCard({
         setError(t("approvals.signup.approve.error"));
       },
     });
+  };
+
+  const saveAnswers = (
+    profile: SignupSubmission["profile"],
+    contactSet: SignupSubmission["contactSet"],
+  ) => {
+    setEditError(null);
+    updateSignup.mutate(
+      { id: signup.id, profile, contactSet, photo: null },
+      {
+        onSuccess: () => setEditing(false),
+        onError: () => setEditError(t("roadie.answers.error")),
+      },
+    );
+  };
+
+  // Open the crop tool from the sign-up's original photo when one exists, so a
+  // re-crop starts from the uncropped capture rather than the cropped result.
+  const openPhoto = async () => {
+    setPhotoError(false);
+    const original = signup.photoOriginal ?? signup.photo;
+    if (original) {
+      const dataUrl = refToDataUrl(original);
+      if (dataUrl) {
+        try {
+          const response = await fetch(dataUrl);
+          const blob = await response.blob();
+          setPhotoFile(
+            new File([blob], "signup-photo.jpg", { type: blob.type }),
+          );
+        } catch {
+          setPhotoFile(null);
+        }
+      } else {
+        setPhotoFile(null);
+      }
+    } else {
+      setPhotoFile(null);
+    }
+    setPhotoOpen(true);
+  };
+
+  const savePhoto = async (photo: Uint8Array) => {
+    setPhotoSaving(true);
+    setPhotoError(false);
+    try {
+      await updateSignup.mutateAsync({
+        id: signup.id,
+        profile: signup.profile,
+        contactSet: signup.contactSet,
+        photo,
+      });
+      setPhotoOpen(false);
+    } catch {
+      setPhotoError(true);
+    } finally {
+      setPhotoSaving(false);
+    }
   };
 
   const name = signup.profile.preferredName || signup.profile.name;
@@ -495,9 +647,23 @@ function PendingSignupCard({
       <dl className="mt-3 grid gap-2 text-sm sm:grid-cols-2">
         <div>
           <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t("roadie.field.phone")}
+            {t("roadie.answers.field.is18OrOlder")}
           </dt>
-          <dd>{signup.contactSet.phone}</dd>
+          <dd data-ocid="approvals.signup.is18OrOlder">
+            {signup.contactSet.is18OrOlder
+              ? t("roadie.answers.field.yes")
+              : t("roadie.answers.field.no")}
+          </dd>
+        </div>
+        <div>
+          <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+            {t("roadie.answers.field.is21OrOlder")}
+          </dt>
+          <dd data-ocid="approvals.signup.is21OrOlder">
+            {signup.contactSet.is21OrOlder
+              ? t("roadie.answers.field.yes")
+              : t("roadie.answers.field.no")}
+          </dd>
         </div>
         <div>
           <dt className="text-xs uppercase tracking-wide text-muted-foreground">
@@ -507,17 +673,74 @@ function PendingSignupCard({
         </div>
         <div>
           <dt className="text-xs uppercase tracking-wide text-muted-foreground">
-            {t("roadie.field.birthday")}
-          </dt>
-          <dd>{formatDateOnly(signup.contactSet.dateOfBirth)}</dd>
-        </div>
-        <div>
-          <dt className="text-xs uppercase tracking-wide text-muted-foreground">
             {t("roadie.field.positionAppliedFor")}
           </dt>
           <dd>{signup.profile.positionAppliedFor || t("roadie.field.none")}</dd>
         </div>
+        <div>
+          <dt className="text-xs uppercase tracking-wide text-muted-foreground">
+            {t("approvals.signup.ppClass.label")}
+          </dt>
+          <dd data-ocid="approvals.signup.ppClass.picked">
+            {pickedPpClass
+              ? formatPpClassWithPast(
+                  pickedPpClass,
+                  timeZone,
+                  t("roadie.ppClass.past"),
+                )
+              : t("approvals.signup.ppClass.notPicked")}
+          </dd>
+        </div>
       </dl>
+
+      <div className="mt-4 space-y-2" data-ocid="approvals.signup.availability">
+        <p className="text-xs uppercase tracking-wide text-muted-foreground">
+          {t("roadie.field.availability")}
+        </p>
+        <AvailabilityLines signup={signup} />
+      </div>
+
+      {canEdit && (
+        <div className="mt-4 flex flex-wrap gap-2">
+          <Button
+            type="button"
+            variant="outline"
+            className="touch-target"
+            data-ocid="approvals.signup.edit_button"
+            onClick={() => {
+              setEditError(null);
+              setEditing((current) => !current);
+            }}
+          >
+            <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t("roadie.answers.edit")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="touch-target"
+            data-ocid="approvals.signup.adjust_photo_button"
+            onClick={() => void openPhoto()}
+          >
+            <Camera className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t("roadie.answers.photo")}
+          </Button>
+        </div>
+      )}
+
+      {canEdit && editing && (
+        <div className="mt-4 rounded-lg border border-border bg-muted/30 p-4">
+          <SignupAnswersForm
+            profile={signup.profile}
+            contactSet={signup.contactSet}
+            saving={updateSignup.isPending}
+            error={editError}
+            onSave={saveAnswers}
+            onCancel={() => setEditing(false)}
+            ocidPrefix="approvals.signup.answers"
+          />
+        </div>
+      )}
 
       <div className="mt-4">
         {duplicatesLoading ? (
@@ -599,10 +822,9 @@ function PendingSignupCard({
               </Label>
               <Select
                 value={crewId || NO_CREW}
-                onValueChange={(value) => {
-                  setCrewTouched(true);
-                  setCrewId(value === NO_CREW ? "" : value);
-                }}
+                onValueChange={(value) =>
+                  setCrewId(value === NO_CREW ? "" : value)
+                }
               >
                 <SelectTrigger
                   id={`crew-${key}`}
@@ -630,11 +852,6 @@ function PendingSignupCard({
                   ))}
                 </SelectContent>
               </Select>
-              {fewestCrewId && (
-                <p className="text-xs text-muted-foreground">
-                  {t("approvals.signup.crew.default")}
-                </p>
-              )}
             </div>
 
             <div className="space-y-1.5">
@@ -672,6 +889,45 @@ function PendingSignupCard({
             </div>
 
             <div className="space-y-1.5">
+              <Label htmlFor={`ppclass-${key}`}>
+                {t("approvals.signup.ppClass.label")}
+              </Label>
+              <Select
+                value={selectedPpClassId || NO_PP_CLASS}
+                onValueChange={(value) =>
+                  setPpClassId(value === NO_PP_CLASS ? "" : value)
+                }
+              >
+                <SelectTrigger
+                  id={`ppclass-${key}`}
+                  data-ocid="approvals.signup.ppClass.select"
+                  className="touch-target w-full"
+                >
+                  <SelectValue
+                    placeholder={t("approvals.signup.ppClass.placeholder")}
+                  />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NO_PP_CLASS}>
+                    {t("approvals.signup.ppClass.none")}
+                  </SelectItem>
+                  {ppClassOptions.map((option) => (
+                    <SelectItem
+                      key={option.id.toString()}
+                      value={option.id.toString()}
+                    >
+                      {formatPpClass(option, timeZone)} ·{" "}
+                      {ppClassSeatsLabel(option)}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {t("approvals.signup.ppClass.hint")}
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
               <Label htmlFor={`start-${key}`}>
                 {t("approvals.signup.start.label")}
               </Label>
@@ -686,6 +942,35 @@ function PendingSignupCard({
                 data-ocid="approvals.signup.start.input"
                 className="touch-target"
               />
+            </div>
+
+            <div className="space-y-1.5">
+              <Label htmlFor={`hourly-${key}`}>
+                {t("approvals.signup.hourly.label")}
+              </Label>
+              <Select
+                value={isHourly ? "hourly" : "not-hourly"}
+                onValueChange={(value) => setIsHourly(value === "hourly")}
+              >
+                <SelectTrigger
+                  id={`hourly-${key}`}
+                  data-ocid="approvals.signup.hourly.select"
+                  className="touch-target w-full"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="hourly">
+                    {t("approvals.signup.hourly.yes")}
+                  </SelectItem>
+                  <SelectItem value="not-hourly">
+                    {t("approvals.signup.hourly.no")}
+                  </SelectItem>
+                </SelectContent>
+              </Select>
+              <p className="text-xs text-muted-foreground">
+                {t("approvals.signup.hourly.hint")}
+              </p>
             </div>
           </div>
 
@@ -745,6 +1030,17 @@ function PendingSignupCard({
         onOpenChange={setRejectOpen}
         onConfirm={confirmReject}
       />
+
+      {canEdit && (
+        <PhotoCropDialog
+          open={photoOpen}
+          onOpenChange={setPhotoOpen}
+          initialFile={photoFile}
+          onSaved={(photo) => void savePhoto(photo)}
+          saving={photoSaving}
+          error={photoError}
+        />
+      )}
     </li>
   );
 }
@@ -755,8 +1051,11 @@ function PendingSignupList({
   positions,
   crews,
   sessions,
+  ppClassOptions,
+  allPpClasses,
   timeZone,
   canApprove,
+  canEdit,
   isLoading,
   isError,
   onRetry,
@@ -765,8 +1064,11 @@ function PendingSignupList({
   positions: Position[];
   crews: CrewSummary[];
   sessions: ScheduleEvent[];
+  ppClassOptions: PpClassOption[];
+  allPpClasses: PpClassOption[];
   timeZone: string;
   canApprove: boolean;
+  canEdit: boolean;
   isLoading: boolean;
   isError: boolean;
   onRetry: () => void;
@@ -796,8 +1098,11 @@ function PendingSignupList({
           positions={positions}
           crews={crews}
           sessions={sessions}
+          ppClassOptions={ppClassOptions}
+          allPpClasses={allPpClasses}
           timeZone={timeZone}
           canApprove={canApprove}
+          canEdit={canEdit}
         />
       ))}
     </ul>
@@ -819,6 +1124,8 @@ export default function ApprovalsPage() {
   // Approve and reject are writes: Leadership reads the queue but never decides
   // a sign-up, so the decision form and its buttons stay behind this gate.
   const canApprove = canApproveSignups(role);
+  // Edit answers and Adjust photo are Managing-Partner-only writes.
+  const canEdit = canEditAnswers(role);
 
   const { data: storeInfo } = useStoreInfo();
   const timeZone = storeInfo?.timeZone || DEFAULT_TIME_ZONE;
@@ -838,6 +1145,10 @@ export default function ApprovalsPage() {
   const { data: positions } = usePositions();
   const { data: crews } = useCrewSummaries();
   const { data: schedule } = useSchedule();
+  const { data: ppClassOptions } = usePpClassOptions();
+  // Every P&P class, past and upcoming, so a picked class stays visible after
+  // its date passes. Readable by the same roles as leader talks.
+  const { data: allPpClasses } = useAllPpClasses(canLeaderTalks(role));
 
   const sessions = useMemo(
     () => upcomingOrientations(schedule ?? []),
@@ -860,8 +1171,11 @@ export default function ApprovalsPage() {
           positions={positions ?? []}
           crews={crews ?? []}
           sessions={sessions}
+          ppClassOptions={ppClassOptions ?? []}
+          allPpClasses={allPpClasses ?? []}
           timeZone={timeZone}
           canApprove={canApprove}
+          canEdit={canEdit}
           isLoading={signupsLoading}
           isError={signupsError}
           onRetry={() => void refetchSignups()}

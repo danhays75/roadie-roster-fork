@@ -4,17 +4,17 @@
     "connector-googlecalendar": {
       "source": "caffeinelabs/skills",
       "sourceType": "github",
-      "computedHash": "dabe489755ea4faf9ee2d11b71d7d9c6709eaf9a706f9a62c31d698854103dac"
+      "computedHash": "e3787eb142a89c6e180ea90758c9b4ec35b67a8bd2247b316f44b880c4ac6e92"
     },
     "connector-googledrive": {
       "source": "caffeinelabs/skills",
       "sourceType": "github",
-      "computedHash": "3b72f7f52c4271f1f5593512834dad49654802c9ceff33373d0cf49e1eaa159c"
+      "computedHash": "d3c7cfcccb37b2e62873ee4448c6c2117fd2ba1869326b3fc9808d8b467191b2"
     },
     "connector-googlemail": {
       "source": "caffeinelabs/skills",
       "sourceType": "github",
-      "computedHash": "563793d6c69d847bc1bb049bd1684335f802ae496d6df06bbeaeb9711cecd9e8"
+      "computedHash": "d210cb108d114e8e24176dccb3ea3725f99eead810f4477e470de1a7469589fa"
     },
     "connector-quickbooks": {
       "source": "caffeinelabs/skills",
@@ -64,7 +64,7 @@
     "extension-core-infrastructure": {
       "source": "caffeinelabs/skills",
       "sourceType": "github",
-      "computedHash": "00f62fa97fb77f25ac28c8bd66d2f0f121933e3ab1c413d539731cf78429f47a"
+      "computedHash": "b3928d2dfcd97279dfa56e6049703190b342c34ac80612a3dc024724d6bc7aeb"
     },
     "extension-email": {
       "source": "caffeinelabs/skills",
@@ -99,7 +99,7 @@
     "extension-http-outcalls": {
       "source": "caffeinelabs/skills",
       "sourceType": "github",
-      "computedHash": "397a5690d32baec19f8a16d22c2fd0b60503ed39f653970774d7046319babf06"
+      "computedHash": "57f89936a766581120f332e424dcfd9fadca5715ea0807c2bd0c7a680c6b015f"
     },
     "extension-inference": {
       "source": "caffeinelabs/skills",
@@ -144,7 +144,7 @@
     "extension-stripe": {
       "source": "caffeinelabs/skills",
       "sourceType": "github",
-      "computedHash": "89c56eed4bdbb394238f239b396073c8dc79cdc5a2ac577fb690a5af892038f6"
+      "computedHash": "644683992d29106f9d1e4955d9f9329c02d70b44e2e397af9f0b0cb6642ee9d4"
     },
     "extension-user-approval": {
       "source": "caffeinelabs/skills",
@@ -154,17 +154,22 @@
     "migrating-motoko-actors": {
       "source": "caffeinelabs/skills",
       "sourceType": "github",
-      "computedHash": "4e87e7dfcb3d80026245aea967e3a3d7bcb2bd403ffc08de552501afb74bdf2f"
+      "computedHash": "5f403d119215011720fc0649d766b01c51884dc543a72713d626241c2b217e40"
     },
     "troubleshooting-motoko-migrations": {
       "source": "caffeinelabs/skills",
       "sourceType": "github",
-      "computedHash": "e5aa4d26773d9355eaebdb6e398817ccd28c3712579e842f412b830121f5c6e5"
+      "computedHash": "553f6aa5bf09533fa827c4bbe9b725e55555a6a2df0c2a88760d01306bbcb77c"
     },
     "writing-motoko": {
       "source": "caffeinelabs/skills",
       "sourceType": "github",
-      "computedHash": "8013752bfaecae503dfaa53b7ac965012d86f93235f9fc62ac94c36570665b6d"
+      "computedHash": "fea9ff386f636ced69d16ff452d6bf6635ffea7fce2c82bc7ea6d7b422c64972"
+    },
+    "shortening-motoko-migration-chains": {
+      "source": "caffeinelabs/skills",
+      "sourceType": "github",
+      "computedHash": "247d688c32938a898adf49e32d5b5370dee8efbb5e309db6d38323fa71f439ce"
     }
   }
 }

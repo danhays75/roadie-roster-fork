@@ -1,24 +1,57 @@
-import { Shift, Weekday } from "@/backend";
+import { type AvailabilityHours, Shift, Weekday } from "@/backend";
 import { WEEKDAY_ORDER } from "@/components/kiosk/KioskAvailabilityStep";
 import type { KioskContact } from "@/components/kiosk/KioskContactStep";
 import type { KioskDetails } from "@/components/kiosk/KioskDetailsStep";
 import { hatSizeLabel, useKioskCopy } from "@/components/kiosk/copy";
+import { formatAvailabilityTime, hoursForDay } from "@/lib/availabilityHours";
+import { useEffect, useState } from "react";
+
+/** Read a `File` into a data URL for previewing without a storage round trip. */
+function fileToDataUrl(file: File): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result));
+    reader.onerror = () => reject(new Error("Could not read the photo"));
+    reader.readAsDataURL(file);
+  });
+}
 
 /** Review step: a read-only summary of everything the roadie entered. */
 export function KioskReviewStep({
   details,
   contact,
   availability,
-  hasPhoto,
+  availabilityHours,
+  photo,
   hasSignature,
+  ppClassLabel,
 }: {
   details: KioskDetails;
   contact: KioskContact;
   availability: Set<string>;
-  hasPhoto: boolean;
+  availabilityHours: AvailabilityHours[];
+  photo: File | null;
   hasSignature: boolean;
+  ppClassLabel?: string;
 }) {
   const t = useKioskCopy();
+
+  // The saved photo (camera or upload) previews here exactly as it does on the
+  // photo step, so the roadie sees the same image the sign-up will submit.
+  const [photoUrl, setPhotoUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!photo) {
+      setPhotoUrl(null);
+      return;
+    }
+    let active = true;
+    void fileToDataUrl(photo).then((url) => {
+      if (active) setPhotoUrl(url);
+    });
+    return () => {
+      active = false;
+    };
+  }, [photo]);
 
   const fullName = [details.firstName.trim(), details.lastName.trim()]
     .filter(Boolean)
@@ -34,6 +67,9 @@ export function KioskReviewStep({
       label: t("field.position"),
       value: details.positionAppliedFor,
     },
+    ...(ppClassLabel
+      ? [{ label: t("field.ppClass"), value: ppClassLabel }]
+      : []),
     {
       label: t("field.hometown"),
       value: details.hometown || t("common.none"),
@@ -62,15 +98,13 @@ export function KioskReviewStep({
             : t("common.none"),
     },
     { label: t("field.email"), value: contact.email },
-    { label: t("field.phone"), value: contact.phone },
-    { label: t("field.dateOfBirth"), value: contact.dateOfBirth },
     {
-      label: t("field.emergencyContact"),
-      value: contact.emergencyContactName,
+      label: t("field.is18OrOlder"),
+      value: contact.is18OrOlder === "yes" ? t("common.yes") : t("common.no"),
     },
     {
-      label: t("field.emergencyPhone"),
-      value: contact.emergencyContactPhone,
+      label: t("field.is21OrOlder"),
+      value: contact.is21OrOlder === "yes" ? t("common.yes") : t("common.no"),
     },
     {
       label: t("field.hobbies"),
@@ -102,16 +136,26 @@ export function KioskReviewStep({
     },
   ];
 
-  const availabilityLabel = WEEKDAY_ORDER.flatMap((day) =>
-    ([Shift.am, Shift.pm] as Shift[])
-      .filter((shift) => availability.has(`${day}-${shift}`))
-      .map(
-        (shift) =>
-          `${t(`kiosk.weekday.${day}`)} ${
-            shift === Shift.am ? t("availability.am") : t("availability.pm")
-          }`,
-      ),
-  );
+  const availabilityLines = WEEKDAY_ORDER.flatMap((day) => {
+    const shifts = ([Shift.am, Shift.pm] as Shift[]).filter((shift) =>
+      availability.has(`${day}-${shift}`),
+    );
+    const hours = hoursForDay(availabilityHours, day);
+    if (shifts.length === 0 && !hours) return [];
+    const shiftText = shifts
+      .map((shift) =>
+        shift === Shift.am ? t("availability.am") : t("availability.pm"),
+      )
+      .join(", ");
+    const timesText = hours
+      ? t("availability.summary.times", {
+          earliest: formatAvailabilityTime(Number(hours.earliestStart)),
+          latest: formatAvailabilityTime(Number(hours.latestEnd)),
+        })
+      : t("availability.summary.timesNotGiven");
+    const parts = [shiftText, timesText].filter(Boolean);
+    return [`${t(`kiosk.weekday.${day}`)}: ${parts.join(" · ")}`];
+  });
 
   return (
     <div className="space-y-6" data-ocid="kiosk.review_step">
@@ -127,9 +171,20 @@ export function KioskReviewStep({
           <p className="font-display text-xs font-semibold uppercase tracking-wider text-muted-foreground">
             {t("review.photo")}
           </p>
-          <p className="mt-1 text-sm text-foreground">
-            {hasPhoto ? t("review.photoReady") : t("common.none")}
-          </p>
+          {photoUrl ? (
+            <div className="mt-2 flex items-center gap-3">
+              <img
+                src={photoUrl}
+                alt={t("photo.previewAlt")}
+                className="h-16 w-16 shrink-0 rounded-md border border-border object-cover"
+              />
+              <p className="text-sm text-foreground">
+                {t("review.photoReady")}
+              </p>
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-foreground">{t("common.none")}</p>
+          )}
         </div>
         <div className="rounded-lg border border-border bg-card p-4">
           <p className="font-display text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -161,11 +216,19 @@ export function KioskReviewStep({
         <p className="font-display text-xs font-semibold uppercase tracking-wider text-muted-foreground">
           {t("availability.title")}
         </p>
-        <p className="mt-2 text-sm text-foreground">
-          {availabilityLabel.length > 0
-            ? availabilityLabel.join(" · ")
-            : t("availability.noneSelected")}
-        </p>
+        {availabilityLines.length > 0 ? (
+          <ul className="mt-2 space-y-1 text-sm text-foreground">
+            {availabilityLines.map((line) => (
+              <li key={line} className="break-words">
+                {line}
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-foreground">
+            {t("availability.noneSelected")}
+          </p>
+        )}
       </div>
     </div>
   );

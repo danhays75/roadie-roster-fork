@@ -4,6 +4,7 @@ import Common "../types/common";
 import Store "../types/store";
 import Roadie "../types/roadie";
 import Phase23 "../types/phase23";
+import Signup "../types/signup";
 import Access "../types/access";
 import StoreLib "../lib/store";
 
@@ -19,6 +20,7 @@ mixin (
   storeTemplates : Map.Map<Text, Store.StoreTemplate>,
   roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
   attendance : Map.Map<Nat, Phase23.AttendanceRecord>,
+  signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
   changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
   counters : StoreLib.Counters,
   demoState : Common.DemoState,
@@ -86,6 +88,20 @@ mixin (
     StoreLib.listSchedule(accessGrants, demoState, schedule, caller);
   };
 
+  /// List the upcoming P&P class options (id, name, start, end, seats taken and
+  /// seats left) for the kiosk picker and the manager class dropdown. Readable
+  /// by Kiosk, Store Manager, Managing Partner and Admin. No people data.
+  public query ({ caller }) func listPpClassOptions() : async [Store.PpClassOption] {
+    StoreLib.listPpClassOptions(accessGrants, demoState, schedule, roadies, signups, storeInfo, caller);
+  };
+
+  /// List every P&P class, past and upcoming, sorted by start, with seat
+  /// counts. Readable by the manager roles; refused for Kiosk, Integration,
+  /// unregistered and anonymous callers. No people data.
+  public query ({ caller }) func listAllPpClasses() : async [Store.PpClassListItem] {
+    StoreLib.listAllPpClasses(accessGrants, demoState, schedule, roadies, signups, storeInfo, caller);
+  };
+
   /// Create a schedule event (Admin only).
   public shared ({ caller }) func createScheduleEvent(event : Store.ScheduleEvent) : async Common.EventId {
     StoreLib.createScheduleEvent(accessGrants, demoState, schedule, changeLog, counters, caller, event);
@@ -98,7 +114,7 @@ mixin (
 
   /// Delete a schedule event (Admin only).
   public shared ({ caller }) func deleteScheduleEvent(id : Common.EventId) : async () {
-    StoreLib.deleteScheduleEvent(accessGrants, demoState, schedule, roadies, attendance, changeLog, counters, caller, id);
+    StoreLib.deleteScheduleEvent(accessGrants, demoState, schedule, roadies, attendance, signups, changeLog, counters, caller, id);
   };
 
   /// Read the editable checklists.

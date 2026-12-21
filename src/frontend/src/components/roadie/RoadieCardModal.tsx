@@ -16,7 +16,7 @@ import {
   usePositions,
   useRoadiePhoto,
 } from "@/hooks/useQueries";
-import { staffDisplayName } from "@/lib/format";
+import { roadieDisplayName, staffDisplayName } from "@/lib/format";
 import { Link } from "@tanstack/react-router";
 import { ChevronLeft, ChevronRight, ExternalLink, X } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useMemo, useRef } from "react";
@@ -278,7 +278,7 @@ export function RoadieCardModal({
   const { data: signOff } = useFinalSignOff(roadie?.id, open && !!roadie);
   const futureTrainer = signOff?.futureTrainer ?? false;
   const title = roadie
-    ? roadie.profile.preferredName || roadie.profile.name
+    ? roadieDisplayName(roadie.profile)
     : leader
       ? staffDisplayName(leader.staffProfile, t("profile.unnamed"))
       : "";
@@ -339,10 +339,10 @@ export function RoadieCardModal({
                   ? undefined
                   : positionById.get(roadie.crossTrainedPositionId.toString())
               }
-              crew={
+              crewName={
                 roadie.crewId === undefined
                   ? undefined
-                  : crewById.get(roadie.crewId.toString())
+                  : crewById.get(roadie.crewId.toString())?.name
               }
               futureTrainer={futureTrainer}
               leaderTalkLine={leaderTalkLines.get(roadie.id.toString())}

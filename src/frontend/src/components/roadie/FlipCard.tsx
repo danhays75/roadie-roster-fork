@@ -1,5 +1,4 @@
 import {
-  type Crew,
   type LeaderSummary,
   type Position,
   type Roadie,
@@ -10,10 +9,18 @@ import { Button } from "@/components/ui/button";
 import { useI18n } from "@/hooks/useI18n";
 import { useRoadiePhoto, useStoreInfo } from "@/hooks/useQueries";
 import {
+  backNameFontSize,
+  crewPillFontSize,
+  crewPillText,
+  singularPositionLabel,
+} from "@/lib/cardDisplay";
+import {
   formatDateOnly,
   formatDateOnlyMonthDay,
   formatTimestampDateOnly,
   refToDataUrl,
+  roadieDisplayName,
+  roadieNumberTag,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { RotateCcw } from "lucide-react";
@@ -173,7 +180,9 @@ function leaderTier(role: Role): { variant: string; labelKey: string } {
   }
 }
 
-/** The plate font size for a name, shrinking long names without truncation. */
+/**
+ * The plate font size for a name, shrinking long names without truncation.
+ */
 function plateFontSize(name: string): string | undefined {
   if (name.length > 18) return "6.2cqw";
   if (name.length > 14) return "7.5cqw";
@@ -191,7 +200,8 @@ function plateFontSize(name: string): string | undefined {
  *
  * The card never renders the contact set: phone, email and date of birth are
  * deliberately absent. The Minor badge comes from the roadie's non-sensitive
- * `isMinor` field.
+ * `isMinor` field. A roadie whose Needs contact mark is on shows a small red
+ * tag on the front and a line with its reason on the back.
  */
 export function FlipCard({
   roadie,
@@ -199,7 +209,7 @@ export function FlipCard({
   position,
   secondPosition,
   crossTrainedPosition,
-  crew,
+  crewName,
   trainerPositions,
   futureTrainer,
   leaderTalkLine,
@@ -209,7 +219,8 @@ export function FlipCard({
   position?: Position;
   secondPosition?: Position;
   crossTrainedPosition?: Position;
-  crew?: Crew;
+  /** The roadie's crew name, shown as "Crew: <name>"; omitted when no crew. */
+  crewName?: string;
   trainerPositions?: Position[];
   /** Whether the roadie was signed off as a future trainer; shows a chip. */
   futureTrainer?: boolean;
@@ -247,12 +258,17 @@ export function FlipCard({
     ? leaderProfile?.preferredName?.trim() ||
       leaderProfile?.fullName?.trim() ||
       ""
-    : roadieProfile?.preferredName?.trim() || roadieProfile?.name?.trim() || "";
+    : roadieDisplayName(roadieProfile);
   const nameParts = name.trim().split(/\s+/).filter(Boolean);
   const firstName = nameParts[0] ?? name;
   const lastName = nameParts.slice(1).join(" ");
   const initials = initialsOf(name);
   const isMinor = roadie?.isMinor ?? false;
+  // The small gold number tag under the back headshot. A leader, a non-hourly
+  // roadie and a roadie with no number (such as a demo roadie) render no tag.
+  const numberTag = isLeader
+    ? null
+    : roadieNumberTag(roadie?.roadieNumber, roadie?.isHourly);
 
   // The About Me answers shared by both profile shapes.
   const about = isLeader ? leaderProfile : roadieProfile;
@@ -280,12 +296,23 @@ export function FlipCard({
     ? leaderTier(leader.role)
     : { variant: "roadie", labelKey: "roadie.card.tier.roadie" };
 
-  // The front main pill: a leader's current Role, or the roadie's main
-  // position. A leader's stored title text is never shown here, so a stale or
-  // contradictory title can never contradict the badge.
-  const mainPill = isLeader
+  // The front ribbon: a leader's Role label, or the roadie's singular uppercase
+  // main position, falling back to ROADIE when the roadie has no position.
+  const ribbonLabel = isLeader
     ? t(tier.labelKey)
-    : (position?.name ?? t("roadie.field.none"));
+    : (position?.name ? singularPositionLabel(position.name) : "") ||
+      t("roadie.card.tier.roadie");
+
+  // The front main pill: a leader's current Role, or the roadie's crew as a
+  // gold "<CREW NAME> CREW" pill, or "CREW: NOT ASSIGNED" when there is none.
+  // A leader's stored title text is never shown here, so a stale or
+  // contradictory title can never contradict the badge.
+  const crewPill = crewPillText(
+    crewName,
+    t("roadie.card.crewSuffix"),
+    t("roadie.card.crewNotAssigned"),
+  );
+  const mainPill = isLeader ? t(tier.labelKey) : crewPill;
 
   // Trainers list the stations they train in a small pill, joined by " · ".
   const stationNames = (trainerPositions ?? [])
@@ -322,7 +349,6 @@ export function FlipCard({
 
   const profileRows = [
     { label: t("roadie.field.hometown"), value: about?.hometown },
-    { label: t("roadie.field.crew"), value: crew?.name },
     { label: t("roadie.field.dayOff"), value: about?.hobbies },
     { label: t("roadie.field.favoriteTeam"), value: about?.favoriteTeam },
     { label: t("roadie.field.favoriteSnack"), value: about?.favoriteSnack },
@@ -380,9 +406,7 @@ export function FlipCard({
               </div>
 
               <div className="f-stage">
-                <span className={cn("tier", tier.variant)}>
-                  {t(tier.labelKey)}
-                </span>
+                <span className={cn("tier", tier.variant)}>{ribbonLabel}</span>
 
                 <div className="stars" aria-hidden="true">
                   {STARS.map((star, index) => (
@@ -414,6 +438,15 @@ export function FlipCard({
                     data-ocid="roadie.future_trainer_chip"
                   >
                     {t("signOff.chip.futureTrainer")}
+                  </span>
+                )}
+
+                {!isLeader && roadie?.needsContact.active && (
+                  <span
+                    className="tag contact"
+                    data-ocid="roadie.needs_contact_badge"
+                  >
+                    {t("roadie.needsContact.on")}
                   </span>
                 )}
 
@@ -461,7 +494,16 @@ export function FlipCard({
                 </div>
 
                 <div className="pills">
-                  <span className="pill">{mainPill}</span>
+                  <span
+                    className={cn("pill", !isLeader && "gold")}
+                    style={
+                      !isLeader && crewPillFontSize(mainPill)
+                        ? { fontSize: crewPillFontSize(mainPill) }
+                        : undefined
+                    }
+                  >
+                    {mainPill}
+                  </span>
                   {stationsPill && (
                     <span className="pill sm">{stationsPill}</span>
                   )}
@@ -491,30 +533,76 @@ export function FlipCard({
           <div className="rc-face rc-back" aria-hidden={!flipped}>
             <div className="frame">
               <div className="b-top">
-                <h2 className="b-name">
-                  {firstName}
-                  {lastName ? (
-                    <>
-                      <br />
-                      {lastName}
-                    </>
-                  ) : null}
-                </h2>
-                <div
-                  className="b-head"
-                  data-ocid="roadie.card.headshot"
-                  style={
-                    photoUrl
-                      ? {
-                          backgroundImage: `url(${photoUrl})`,
-                          backgroundPosition: "center top",
-                        }
-                      : undefined
-                  }
-                />
+                <div className="b-name-wrap">
+                  <h2 className="b-name">
+                    <span
+                      style={
+                        backNameFontSize(firstName)
+                          ? { fontSize: backNameFontSize(firstName) }
+                          : undefined
+                      }
+                    >
+                      {firstName}
+                    </span>
+                    {lastName ? (
+                      <>
+                        <br />
+                        <span
+                          style={
+                            backNameFontSize(lastName)
+                              ? { fontSize: backNameFontSize(lastName) }
+                              : undefined
+                          }
+                        >
+                          {lastName}
+                        </span>
+                      </>
+                    ) : null}
+                  </h2>
+                  {!isLeader && (
+                    <div className="b-crew" data-ocid="roadie.card.crew_line">
+                      {crewPill}
+                    </div>
+                  )}
+                </div>
+                <div className="b-head-wrap">
+                  <div
+                    className="b-head"
+                    data-ocid="roadie.card.headshot"
+                    style={
+                      photoUrl
+                        ? {
+                            backgroundImage: `url(${photoUrl})`,
+                            backgroundPosition: "center top",
+                          }
+                        : undefined
+                    }
+                  />
+                  {numberTag && (
+                    <span
+                      className="b-no"
+                      data-ocid="roadie.card.number"
+                      aria-label={numberTag}
+                    >
+                      {numberTag}
+                    </span>
+                  )}
+                </div>
               </div>
 
               <div className="b-body">
+                {!isLeader && roadie?.needsContact.active && (
+                  <div
+                    className="b-contact"
+                    data-ocid="roadie.card.needs_contact"
+                  >
+                    <b>{t("roadie.needsContact.on")}</b>
+                    {roadie.needsContact.reason && (
+                      <span>{roadie.needsContact.reason}</span>
+                    )}
+                  </div>
+                )}
+
                 {profileRows.length > 0 && (
                   <div className={cn("tbl", profileRows.length > 7 && "dense")}>
                     {profileRows.map((row) => (

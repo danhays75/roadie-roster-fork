@@ -80,6 +80,27 @@ mixin (
     RoadieLib.rehireRoadie(accessGrants, demoState, roadies, finalSignOffs, schedule, storeInfo.value, changeLog, counters, caller, id, reason);
   };
 
+  /// Set or clear a roadie's P&P class (Admin, Managing Partner, Store Manager,
+  /// Training Manager, Kitchen Manager or Service Manager). Managers may
+  /// overbook a full class. Logged.
+  public shared ({ caller }) func setRoadiePpClass(id : Common.RoadieId, eventId : ?Common.EventId) : async () {
+    RoadieLib.setRoadiePpClass(accessGrants, demoState, roadies, schedule, changeLog, counters, caller, id, eventId);
+  };
+
+  /// Set whether a roadie is an hourly employee (Admin/Store Manager only).
+  /// Only hourly roadies are issued a roadie number; a non-hourly person never
+  /// receives one and never consumes a number in the sequence. Logged.
+  public shared ({ caller }) func setRoadieHourly(id : Common.RoadieId, isHourly : Bool) : async () {
+    RoadieLib.setRoadieHourly(accessGrants, demoState, roadies, changeLog, counters, caller, id, isHourly);
+  };
+
+  /// Set the "Needs contact" mark on a roadie (any role that can approve
+  /// sign-ups). `reason` is an optional short note of at most 200 characters.
+  /// Logged.
+  public shared ({ caller }) func setNeedsContact(id : Common.RoadieId, active : Bool, reason : ?Text) : async () {
+    RoadieLib.setNeedsContact(accessGrants, demoState, roadies, changeLog, counters, caller, id, active, reason);
+  };
+
   /// Read a roadie's contact set. Admin and Store Manager receive the contact
   /// set; every other read-capable role receives an empty array.
   public query ({ caller }) func getContactSet(id : Common.RoadieId) : async [Roadie.ContactSet] {
@@ -94,6 +115,22 @@ mixin (
   /// Update a roadie's contact set (Admin/Store Manager only).
   public shared ({ caller }) func updateContactSet(id : Common.RoadieId, contactSet : Roadie.ContactSet) : async () {
     RoadieLib.updateContactSet(accessGrants, demoState, roadies, changeLog, counters, caller, id, contactSet);
+  };
+
+  /// Edit a roadie's kiosk sign-up answers (Managing Partner only). Merges only
+  /// the fields the caller changed, keeping the photo and both signatures.
+  public shared ({ caller }) func editRoadieAnswers(
+    id : Common.RoadieId,
+    profile : Roadie.RoadieProfile,
+    contactSet : Roadie.ContactSet,
+  ) : async () {
+    RoadieLib.editRoadieAnswers(accessGrants, demoState, roadies, positions, storeInfo.value, changeLog, counters, caller, id, profile, contactSet);
+  };
+
+  /// Set a roadie's cropped photo (Managing Partner only), keeping the
+  /// uncropped original in `photoOriginal`.
+  public shared ({ caller }) func setRoadiePhoto(id : Common.RoadieId, photo : Common.PhotoRef) : async () {
+    RoadieLib.setRoadiePhoto(accessGrants, demoState, roadies, changeLog, counters, caller, id, photo);
   };
 
   /// Re-sign a roadie's availability (Admin/Store Manager only).

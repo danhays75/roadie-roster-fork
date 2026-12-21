@@ -22,10 +22,13 @@ mixin (
   public shared ({ caller }) func submitSignup(
     profile : Roadie.RoadieProfile,
     photo : ?Common.PhotoRef,
+    photoOriginal : ?Common.PhotoRef,
     signature : ?Common.SignatureRef,
     contactSet : Roadie.ContactSet,
+    ppClassEventId : ?Common.EventId,
+    isHourly : Bool,
   ) : async Common.SignupId {
-    SignupLib.submitSignup(accessGrants, demoState, signups, counters, storeInfo.value, caller, profile, photo, signature, contactSet);
+    SignupLib.submitSignup(accessGrants, demoState, signups, roadies, schedule, counters, storeInfo.value, caller, profile, photo, photoOriginal, signature, contactSet, ppClassEventId, isHourly);
   };
 
   /// List pending sign-up submissions (Admin/Store Manager only).
@@ -62,5 +65,17 @@ mixin (
   /// Reject a pending submission (Admin/Store Manager only).
   public shared ({ caller }) func rejectSignup(id : Common.SignupId) : async () {
     SignupLib.rejectSignup(accessGrants, demoState, signups, changeLog, counters, caller, id);
+  };
+
+  /// Edit a pending sign-up's answers (Managing Partner only). Works only while
+  /// the sign-up is still pending; keeps the photo and the roadie's signature,
+  /// and accepts an optional replacement photo.
+  public shared ({ caller }) func updatePendingSignup(
+    id : Common.SignupId,
+    profile : Roadie.RoadieProfile,
+    contactSet : Roadie.ContactSet,
+    photo : ?Common.PhotoRef,
+  ) : async () {
+    SignupLib.updatePendingSignup(accessGrants, demoState, signups, changeLog, counters, caller, id, profile, contactSet, photo);
   };
 };

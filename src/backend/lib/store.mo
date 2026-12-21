@@ -8,10 +8,12 @@ import Time "mo:core/Time";
 import Common "../types/common";
 import Store "../types/store";
 import Roadie "../types/roadie";
+import Signup "../types/signup";
 import Phase23 "../types/phase23";
 import Access "../types/access";
 import Auth "auth";
 import ChangeLog "changelog";
+import Clock "clock";
 
 module {
   public type Counters = {
@@ -238,6 +240,95 @@ module {
     best;
   };
 
+  /// The number of seats taken in P&P class `eventId`: pending sign-ups that
+  /// picked the class plus non-archived roadies assigned to it, in the current
+  /// demo partition.
+  public func ppClassSeatsTaken(
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
+    demo : Bool,
+    eventId : Common.EventId,
+  ) : Nat {
+    let pendingPicks = signups.values()
+      .filter(func(s) = s.isDemo == demo and s.status == #pending and s.ppClassEventId == ?eventId)
+      .size();
+    let roadiePicks = roadies.values()
+      .filter(func(r) = r.isDemo == demo and r.status != #archived and r.ppClassEventId == ?eventId)
+      .size();
+    pendingPicks + roadiePicks;
+  };
+
+  /// List the upcoming P&P class options for the kiosk picker and the manager
+  /// class dropdown: every #ppClass schedule event whose start is after `now`,
+  /// sorted by start, each with its id, name, start, end and seat counts. No
+  /// people data. Readable by Kiosk, Store Manager, Managing Partner and Admin,
+  /// the same way `listPositionOptions` is. `seatsLeft` is the store's P&P class
+  /// size minus `seatsTaken`, never below zero.
+  public func listPpClassOptions(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
+    storeInfo : { var value : Store.StoreInfo },
+    caller : Principal,
+  ) : [Store.PpClassOption] {
+    Auth.requirePositionOptionReader(accessGrants, demoState, caller);
+    let now = Clock.effectiveNow(demoState, storeInfo.value);
+    let demo = Auth.demoActive(demoState);
+    let size = storeInfo.value.ppClassSize;
+    let upcoming = schedule.values()
+      .filter(func(e) = e.kind == #ppClass and e.start > now)
+      .toArray();
+    let sorted = upcoming.sort(func(a, b) = Int.compare(a.start, b.start));
+    sorted.map(func(e) {
+      let taken = ppClassSeatsTaken(roadies, signups, demo, e.id);
+      {
+        id = e.id;
+        name = e.name;
+        start = e.start;
+        end = e.end;
+        seatsTaken = taken;
+        seatsLeft = saturatingSub(size, taken);
+      };
+    });
+  };
+
+  /// List every P&P class, past and upcoming, sorted by start, each with its
+  /// id, name, start, end and seat counts. No people data. Readable by Admin,
+  /// Managing Partner, Store Manager, Training Manager, Kitchen Manager,
+  /// Service Manager, Leadership and Visiting Manager; refused for Kiosk,
+  /// Integration, unregistered and anonymous callers. `seatsTaken` and
+  /// `seatsLeft` use the same counting rule as `listPpClassOptions`.
+  public func listAllPpClasses(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
+    storeInfo : { var value : Store.StoreInfo },
+    caller : Principal,
+  ) : [Store.PpClassListItem] {
+    Auth.requireLeaderTalkReader(accessGrants, demoState, caller);
+    let demo = Auth.demoActive(demoState);
+    let size = storeInfo.value.ppClassSize;
+    let classes = schedule.values()
+      .filter(func(e) = e.kind == #ppClass)
+      .toArray();
+    let sorted = classes.sort(func(a, b) = Int.compare(a.start, b.start));
+    sorted.map(func(e) {
+      let taken = ppClassSeatsTaken(roadies, signups, demo, e.id);
+      {
+        id = e.id;
+        name = e.name;
+        start = e.start;
+        end = e.end;
+        seatsTaken = taken;
+        seatsLeft = saturatingSub(size, taken);
+      };
+    });
+  };
+
   /// List the opening schedule (any role except Kiosk).
   public func listSchedule(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
@@ -292,6 +383,7 @@ module {
     schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
     roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
     attendance : Map.Map<Nat, Phase23.AttendanceRecord>,
+    signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
     changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
     counters : Counters,
     caller : Principal,
@@ -299,9 +391,12 @@ module {
   ) : () {
     Auth.requireRealSettingsAdmin(accessGrants, demoState, caller);
     let event = schedule.get(id) ?? Runtime.trap("Schedule event not found");
-    let referencedByRoadie = roadies.values().any(func(r) = r.isDemo == Auth.demoActive(demoState) and r.orientationEventId == ?id);
-    let referencedByAttendance = attendance.values().any(func(a) = a.isDemo == Auth.demoActive(demoState) and a.eventId == ?id);
-    if (referencedByRoadie or referencedByAttendance) {
+    let demo = Auth.demoActive(demoState);
+    let referencedByRoadie = roadies.values().any(func(r) = r.isDemo == demo and r.orientationEventId == ?id);
+    let referencedByAttendance = attendance.values().any(func(a) = a.isDemo == demo and a.eventId == ?id);
+    let referencedByPpRoadie = roadies.values().any(func(r) = r.isDemo == demo and r.ppClassEventId == ?id);
+    let referencedByPpSignup = signups.values().any(func(s) = s.isDemo == demo and s.ppClassEventId == ?id);
+    if (referencedByRoadie or referencedByAttendance or referencedByPpRoadie or referencedByPpSignup) {
       Runtime.trap("Schedule event is referenced by one or more records");
     };
     schedule.remove(id);

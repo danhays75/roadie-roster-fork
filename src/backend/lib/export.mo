@@ -26,13 +26,14 @@ module {
     positions : Map.Map<Common.PositionId, Store.Position>,
     checklists : Store.Checklists,
     checkoffs : Map.Map<Common.RoadieId, Phase23.OrientationCheckoff>,
+    schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
     caller : Principal,
   ) : Export.ExportData {
     let role = Auth.requireRegistered(accessGrants, demoState, caller);
     if (role == #kiosk) {
       Runtime.trap("Access denied: Kiosk logins may only submit a sign-up");
     };
-    build(roadies, positions, checklists, checkoffs, false, Auth.demoActive(demoState));
+    build(roadies, positions, checklists, checkoffs, schedule, false, Auth.demoActive(demoState));
   };
 
   /// Build the Full export including contact set (Admin/Store Manager only).
@@ -45,6 +46,7 @@ module {
     checkoffs : Map.Map<Common.RoadieId, Phase23.OrientationCheckoff>,
     changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
     counters : Counters,
+    schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
     caller : Principal,
   ) : Export.ExportData {
     Auth.requireManagerReader(accessGrants, demoState, caller);
@@ -53,7 +55,7 @@ module {
     } else {
       ignore ChangeLog.record(changeLog, counters, caller, "buildFullExport", null, true, "Built the Full export");
     };
-    build(roadies, positions, checklists, checkoffs, true, Auth.demoActive(demoState));
+    build(roadies, positions, checklists, checkoffs, schedule, true, Auth.demoActive(demoState));
   };
 
   /// Internal: assemble the export payload. Availability (by shift and by day)
@@ -64,6 +66,7 @@ module {
     positions : Map.Map<Common.PositionId, Store.Position>,
     checklists : Store.Checklists,
     checkoffs : Map.Map<Common.RoadieId, Phase23.OrientationCheckoff>,
+    schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
     includeContactSet : Bool,
     demoActive : Bool,
   ) : Export.ExportData {
@@ -94,7 +97,7 @@ module {
     // Group rows by position name, in position-id order.
     let groups = sortedPositions.map(func(p) {
       let rows = active.filter(func(r) = r.mainPositionId == p.id).map(func(r) {
-        toRow(r, positions, checklists, checkoffs.get(r.id), includeContactSet);
+        toRow(r, positions, checklists, checkoffs.get(r.id), schedule, includeContactSet);
       });
       (p.name, rows);
     });
@@ -121,6 +124,7 @@ module {
     positions : Map.Map<Common.PositionId, Store.Position>,
     checklists : Store.Checklists,
     checkoff : ?Phase23.OrientationCheckoff,
+    schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
     includeContactSet : Bool,
   ) : Export.ExportRow {
     let contact = roadie.contactSet;
@@ -140,6 +144,14 @@ module {
     } else {
       [];
     };
+    let availabilityHours : ?Text = if (includeContactSet) {
+      switch (contact) {
+        case (?cs) { hoursText(cs.availabilityHours) };
+        case null { null };
+      };
+    } else {
+      null;
+    };
     let checked : [Text] = switch (checkoff) {
       case (?c) { c.paperworkItems };
       case null { [] };
@@ -158,6 +170,16 @@ module {
     let alcoholCert = checklists.paperwork.any(func(item) =
       item.enabled and item.text.toLower().contains(#text "alcohol") and isChecked(item)
     );
+    // The picked P&P class start (date and time), or null when none is picked.
+    let ppClassStart : ?Common.DateTime = switch (roadie.ppClassEventId) {
+      case (?eventId) {
+        switch (schedule.get(eventId)) {
+          case (?event) { ?event.start };
+          case null { null };
+        };
+      };
+      case null { null };
+    };
     {
       dateHired = roadie.startDate;
       shirtSize = roadie.profile.shirtSize;
@@ -167,16 +189,18 @@ module {
       favoriteSnack = roadie.profile.favoriteSnack;
       favoriteDrink = roadie.profile.favoriteDrink;
       favoriteColor = roadie.profile.favoriteColor;
-      phone = if (includeContactSet) { switch (contact) { case (?cs) { ?cs.phone }; case null { null } } } else { null };
       email = if (includeContactSet) { switch (contact) { case (?cs) { ?cs.email }; case null { null } } } else { null };
-      emergencyContactName = if (includeContactSet) { switch (contact) { case (?cs) { ?cs.emergencyContactName }; case null { null } } } else { null };
-      emergencyContactPhone = if (includeContactSet) { switch (contact) { case (?cs) { ?cs.emergencyContactPhone }; case null { null } } } else { null };
-      dateOfBirth = if (includeContactSet) { switch (contact) { case (?cs) { ?cs.dateOfBirth }; case null { null } } } else { null };
+      is18OrOlder = if (includeContactSet) { switch (contact) { case (?cs) { ?cs.is18OrOlder }; case null { null } } } else { null };
+      is21OrOlder = if (includeContactSet) { switch (contact) { case (?cs) { ?cs.is21OrOlder }; case null { null } } } else { null };
+      needsContact = roadie.needsContact.active;
+      needsContactReason = roadie.needsContact.reason;
       availabilityByDay;
       onboardingComplete;
       policiesComplete;
       alcoholCert;
       foodHandlers = false;
+      ppClassStart;
+      availabilityHours;
       availability;
     };
   };
@@ -193,5 +217,46 @@ module {
       let shifts = slots.filter(func(s) = s.day == day).map(func(s) = s.shift);
       (day, shifts);
     });
+  };
+
+  /// Internal: render the per-day earliest start and latest finish times as one
+  /// compact text, in the fixed Wed–Tue order, or null when no times were given.
+  func hoursText(hours : [Roadie.AvailabilityHours]) : ?Text {
+    if (hours.size() == 0) {
+      return null;
+    };
+    let order : [Common.Weekday] = [#wed, #thu, #fri, #sat, #sun, #mon, #tue];
+    let parts = order.filterMap(func(day) {
+      switch (hours.find(func(h) = h.day == day)) {
+        case (?h) { ?(weekdayLabel(day) # ": " # timeLabel(h.earliestStart) # " to " # timeLabel(h.latestEnd)) };
+        case null { null };
+      };
+    });
+    if (parts.size() == 0) { null } else { ?parts.values().join("; ") };
+  };
+
+  /// Internal: the short weekday label for the export.
+  func weekdayLabel(day : Common.Weekday) : Text {
+    switch (day) {
+      case (#wed) "Wed";
+      case (#thu) "Thu";
+      case (#fri) "Fri";
+      case (#sat) "Sat";
+      case (#sun) "Sun";
+      case (#mon) "Mon";
+      case (#tue) "Tue";
+    };
+  };
+
+  /// Internal: a minutes-after-midnight time as "h:mm AM/PM", where 1440 or more
+  /// is after midnight of the same day (1:00 AM = 1500).
+  func timeLabel(minutes : Nat) : Text {
+    let m = minutes % 1440;
+    let hour24 = m / 60;
+    let minute = m % 60;
+    let suffix = if (hour24 < 12) { "AM" } else { "PM" };
+    let hour12 = if (hour24 % 12 == 0) { 12 } else { hour24 % 12 };
+    let mm = if (minute < 10) { "0" # minute.toText() } else { minute.toText() };
+    hour12.toText() # ":" # mm # " " # suffix;
   };
 };

@@ -23,13 +23,18 @@ import {
 import { useI18n } from "@/hooks/useI18n";
 import {
   useCheckInRoadie,
+  useCrewSummaries,
   useCrews,
   useFinalSignOff,
   usePositions,
   useRoadie,
   useStoreInfo,
 } from "@/hooks/useQueries";
-import { formatTimestamp } from "@/lib/format";
+import {
+  formatTimestamp,
+  roadieDisplayName,
+  roadieNumberLabel,
+} from "@/lib/format";
 import { Link, useParams } from "@tanstack/react-router";
 import { ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
 import { Component, type ReactNode, useState } from "react";
@@ -139,6 +144,7 @@ function RoadieCardContent() {
   const { data: roadie, isLoading, isError, refetch } = useRoadie(id);
   const { data: positions } = usePositions();
   const { data: crews } = useCrews();
+  const { data: crewSummaries } = useCrewSummaries();
   const { data: store } = useStoreInfo();
   const access = useAccessState();
   const role = access.kind === "granted" ? access.grant.role : undefined;
@@ -163,6 +169,12 @@ function RoadieCardContent() {
         crew.leaderPrincipal?.toText() === callerPrincipal,
     ) === true;
   const mayCheckIn = canManageCheckIns(role) || leadsRoadieCrew;
+
+  // The roadie's crew name, shown as the Crew value.
+  const crewName =
+    roadie?.crewId === undefined
+      ? undefined
+      : crews?.find((option) => option.id === roadie.crewId)?.name;
 
   const positionList = positions ?? [];
   const positionById = (positionId: bigint | undefined) =>
@@ -218,10 +230,18 @@ function RoadieCardContent() {
       {roadie && (
         <>
           <PageHeader
-            title={roadie.profile.preferredName || roadie.profile.name}
+            title={roadieDisplayName(roadie.profile)}
             subtitle={positionById(roadie.mainPositionId)?.name}
             action={
               <div className="flex flex-wrap items-center gap-3">
+                {roadieNumberLabel(roadie.roadieNumber, roadie.isHourly) && (
+                  <span
+                    data-ocid="roadie.number"
+                    className="inline-flex items-center rounded-full border border-[#c9a45c] bg-[#c9a45c]/10 px-3 py-1 font-mono text-sm font-semibold tracking-wide text-[#8a6d2f]"
+                  >
+                    {roadieNumberLabel(roadie.roadieNumber, roadie.isHourly)}
+                  </span>
+                )}
                 {mayCheckIn && roadie.status !== RoadieStatus.archived && (
                   <CheckInControl
                     roadieId={roadie.id}
@@ -241,7 +261,7 @@ function RoadieCardContent() {
           <RoadieActions
             roadie={roadie}
             positions={positionList}
-            crews={crews ?? []}
+            crewSummaries={crewSummaries ?? []}
             canEdit={mayEdit}
             canArchive={mayArchive}
           />
@@ -283,11 +303,7 @@ function RoadieCardContent() {
                 crossTrainedPosition={positionById(
                   roadie.crossTrainedPositionId,
                 )}
-                crew={
-                  roadie.crewId === undefined
-                    ? undefined
-                    : crews?.find((crew) => crew.id === roadie.crewId)
-                }
+                crewName={crewName}
                 futureTrainer={signOff?.futureTrainer ?? false}
                 leaderTalkLine={leaderTalkLines.get(roadie.id.toString())}
               />

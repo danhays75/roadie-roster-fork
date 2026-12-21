@@ -5384,7 +5384,7 @@ function sqrt5mod8(Fp, n) {
 	return root;
 }
 function sqrt9mod16(P) {
-	const Fp_ = Field$1(P);
+	const Fp_ = Field$2(P);
 	const tn = tonelliShanks(P);
 	const c1 = tn(Fp_, Fp_.neg(Fp_.ONE));
 	const c2 = tn(Fp_, c1);
@@ -5421,7 +5421,7 @@ function tonelliShanks(P) {
 		S++;
 	}
 	let Z = _2n$6;
-	const _Fp = Field$1(P);
+	const _Fp = Field$2(P);
 	while (FpLegendre(_Fp, Z) === 1) if (Z++ > 1e3) throw new Error("Cannot find square root: probably non-prime P");
 	if (S === 1) return sqrt3mod4;
 	let cc = _Fp.pow(Z, Q);
@@ -5583,7 +5583,7 @@ function nLength(n, nBitLength) {
 * @param isLE (default: false) if encoding / decoding should be in little-endian
 * @param redef optional faster redefinitions of sqrt and other methods
 */
-function Field$1(ORDER, bitLenOrOpts, isLE = false, opts = {}) {
+function Field$2(ORDER, bitLenOrOpts, isLE = false, opts = {}) {
 	if (ORDER <= _0n$7) throw new Error("invalid field: expected ORDER > 0, got " + ORDER);
 	let _nbitLength = void 0;
 	let _sqrt = void 0;
@@ -5986,7 +5986,7 @@ function createField(order, field, isLE) {
 		if (field.ORDER !== order) throw new Error("Field.ORDER must match order: Fp == p, Fn == n");
 		validateField(field);
 		return field;
-	} else return Field$1(order, { isLE });
+	} else return Field$2(order, { isLE });
 }
 /** Validates CURVE opts and creates fields */
 function _createCurveFields(type, CURVE, curveOpts = {}, FpFnLE) {
@@ -6814,7 +6814,7 @@ function _weierstrass_legacy_opts_to_new(c) {
 		CURVE,
 		curveOpts: {
 			Fp,
-			Fn: Field$1(CURVE.n, {
+			Fn: Field$2(CURVE.n, {
 				BITS: c.nBitLength,
 				allowedLengths,
 				modFromBytes: c.wrapPrivateKey
@@ -7924,7 +7924,7 @@ var _Field12 = class {
 	}
 };
 function tower12(opts) {
-	const Fp = Field$1(opts.ORDER);
+	const Fp = Field$2(opts.ORDER);
 	const Fp2 = new _Field2(Fp, opts);
 	const Fp6 = new _Field6(Fp2);
 	return {
@@ -8031,7 +8031,7 @@ var bls12_381_CURVE_G1 = {
 	Gx: BigInt("0x17f1d3a73197d7942695638c4fa9ac0fc3688c4f9774b905a14e3a3f171bac586c55e83ff97a1aeffb3af00adb22c6bb"),
 	Gy: BigInt("0x08b3f481e3aaa0f1a09e30ed741d8ae4fcf5e095d5d00af600db18cb2c04b3edd03cc744a2888ae40caa232946c5e7e1")
 };
-var bls12_381_Fr = Field$1(bls12_381_CURVE_G1.n, {
+var bls12_381_Fr = Field$2(bls12_381_CURVE_G1.n, {
 	modFromBytes: true,
 	isLE: true
 });
@@ -9843,7 +9843,7 @@ function _eddsa_legacy_opts_to_new(c) {
 	};
 	const curveOpts = {
 		Fp: c.Fp,
-		Fn: Field$1(CURVE.n, c.nBitLength, true),
+		Fn: Field$2(CURVE.n, c.nBitLength, true),
 		uvRatio: c.uvRatio
 	};
 	const eddsaOpts = {
@@ -9938,8 +9938,8 @@ function uvRatio(u, v) {
 		value: x
 	};
 }
-var Fp = /* @__PURE__ */ (() => Field$1(ed25519_CURVE.p, { isLE: true }))();
-var Fn = /* @__PURE__ */ (() => Field$1(ed25519_CURVE.n, { isLE: true }))();
+var Fp = /* @__PURE__ */ (() => Field$2(ed25519_CURVE.p, { isLE: true }))();
+var Fn = /* @__PURE__ */ (() => Field$2(ed25519_CURVE.n, { isLE: true }))();
 var ed25519Defaults = /* @__PURE__ */ (() => ({
 	...ed25519_CURVE,
 	Fp,
@@ -16842,9 +16842,15 @@ var StorageClient = class {
 	}
 };
 //#endregion
-//#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@caffeineai+core-infrastructure@2.0.1_@caffeineai+object-storage@1.1.2/node_modules/@caffeineai/core-infrastructure/dist/config.js
+//#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@caffeineai+core-infrastructure@2.1.0_@caffeineai+object-storage@1.1.2/node_modules/@caffeineai/core-infrastructure/dist/config.js
 var DEFAULT_BUCKET_NAME = "default-bucket";
 var DEFAULT_PROJECT_ID = "0000000-0000-0000-0000-00000000000";
+function normalizeEnvValue(value) {
+	if (typeof value !== "string") return;
+	const trimmed = value.trim();
+	if (!trimmed || trimmed === "undefined") return;
+	return trimmed;
+}
 var configCache = null;
 /**
 * Synchronous access to the config cached by a previous `loadConfig()` call.
@@ -16857,23 +16863,20 @@ function getCachedConfig() {
 }
 async function loadConfig() {
 	if (configCache) return configCache;
-	const backendCanisterId = {}.CANISTER_ID_BACKEND;
+	const backendCanisterId = normalizeEnvValue({}.CANISTER_ID_BACKEND);
 	const envBaseUrl = {}.BASE_URL || "/";
 	const baseUrl = envBaseUrl.endsWith("/") ? envBaseUrl : `${envBaseUrl}/`;
 	try {
 		const config = await (await fetch(`${baseUrl}env.json`)).json();
-		if (!backendCanisterId && config.backend_canister_id === "undefined") {
-			console.error("CANISTER_ID_BACKEND is not set");
-			throw new Error("CANISTER_ID_BACKEND is not set");
-		}
-		const runtimeStorageGatewayUrl = config.storage_gateway_url && config.storage_gateway_url !== "undefined" ? config.storage_gateway_url : void 0;
+		const resolvedBackendCanisterId = normalizeEnvValue(config?.backend_canister_id) ?? backendCanisterId;
+		if (!resolvedBackendCanisterId) throw new Error("CANISTER_ID_BACKEND is not set");
 		const fullConfig = {
-			backend_host: config.backend_host === "undefined" ? void 0 : config.backend_host,
-			backend_canister_id: config.backend_canister_id === "undefined" ? backendCanisterId : config.backend_canister_id,
-			storage_gateway_url: runtimeStorageGatewayUrl ?? "nogateway",
+			backend_host: normalizeEnvValue(config?.backend_host),
+			backend_canister_id: resolvedBackendCanisterId,
+			storage_gateway_url: normalizeEnvValue(config?.storage_gateway_url) ?? "nogateway",
 			bucket_name: DEFAULT_BUCKET_NAME,
-			project_id: config.project_id !== "undefined" ? config.project_id : DEFAULT_PROJECT_ID,
-			ii_derivation_origin: config.ii_derivation_origin === "undefined" ? void 0 : config.ii_derivation_origin
+			project_id: normalizeEnvValue(config?.project_id) ?? DEFAULT_PROJECT_ID,
+			ii_derivation_origin: normalizeEnvValue(config?.ii_derivation_origin)
 		};
 		configCache = fullConfig;
 		return fullConfig;
@@ -23606,7 +23609,7 @@ function nextLoginStatus(sessionState, previous) {
 	return "idle";
 }
 //#endregion
-//#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@caffeineai+core-infrastructure@2.0.1_@caffeineai+object-storage@1.1.2/node_modules/@caffeineai/core-infrastructure/dist/hooks/useInternetIdentity.js
+//#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@caffeineai+core-infrastructure@2.1.0_@caffeineai+object-storage@1.1.2/node_modules/@caffeineai/core-infrastructure/dist/hooks/useInternetIdentity.js
 var iiAttributesIDL = ({ IDL: I }) => I.Service({
 	_internet_identity_sign_in_start: I.Func([], [I.Vec(I.Nat8)], []),
 	_internet_identity_sign_in_finish: I.Func([], [I.Variant({
@@ -23894,7 +23897,7 @@ function InternetIdentityProvider({ children, createOptions, withAttributes = {}
 	});
 }
 //#endregion
-//#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@caffeineai+core-infrastructure@2.0.1_@caffeineai+object-storage@1.1.2/node_modules/@caffeineai/core-infrastructure/dist/hooks/useActor.js
+//#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@caffeineai+core-infrastructure@2.1.0_@caffeineai+object-storage@1.1.2/node_modules/@caffeineai/core-infrastructure/dist/hooks/useActor.js
 var ACTOR_QUERY_KEY = "actor";
 function useActor(createActor, options) {
 	const { identity, isAuthenticated } = useInternetIdentity();
@@ -33358,6 +33361,8 @@ var CrewId = Nat;
 var ApprovalDecision = Record({
 	"orientationEventId": Opt(EventId),
 	"mainPositionId": PositionId,
+	"isHourly": Opt(Bool),
+	"ppClassEventId": Opt(EventId),
 	"crewId": Opt(CrewId),
 	"secondPositionId": Opt(PositionId),
 	"startDate": Opt(DateOnly)
@@ -33378,7 +33383,7 @@ var Role$1 = Variant({
 });
 var Email = Text;
 var PersonName = Text;
-var Phone$1 = Text;
+var Phone = Text;
 var ShirtSize = Text;
 var HatSize = Text;
 var PhotoRef = Vec(Nat8);
@@ -33393,7 +33398,7 @@ var StaffProfile = Record({
 	"hometown": Opt(Text),
 	"fullName": PersonName,
 	"favoriteTeam": Opt(Text),
-	"workPhone": Opt(Phone$1),
+	"workPhone": Opt(Phone),
 	"favoriteDrink": Opt(Text),
 	"trainerPositionIds": Vec(PositionId),
 	"preferredName": Opt(Text),
@@ -33424,7 +33429,7 @@ var ArchiveReason = Variant({
 	"ncnsOrientation": Null,
 	"tookAnotherJob": Null
 });
-var UserRole = Variant({
+var UserRole$1 = Variant({
 	"admin": Null,
 	"user": Null,
 	"guest": Null
@@ -33438,23 +33443,26 @@ var Weekday$1 = Variant({
 	"tue": Null,
 	"wed": Null
 });
+var DateTime = Int;
 var ExportRow = Record({
 	"dateHired": Opt(DateOnly),
+	"needsContactReason": Opt(Text),
 	"favoriteSnack": Opt(Text),
-	"dateOfBirth": Opt(DateOnly),
 	"availabilityByDay": Vec(Tuple(Weekday$1, Vec(Shift$1))),
 	"name": Text,
 	"onboardingComplete": Bool,
+	"is18OrOlder": Opt(Bool),
 	"favoriteTeam": Opt(Text),
 	"email": Opt(Email),
 	"availability": Vec(Shift$1),
 	"foodHandlers": Bool,
 	"favoriteDrink": Opt(Text),
+	"is21OrOlder": Opt(Bool),
 	"shirtSize": Opt(Text),
-	"emergencyContactPhone": Opt(Phone$1),
-	"emergencyContactName": Opt(Text),
+	"availabilityHours": Opt(Text),
 	"policiesComplete": Bool,
-	"phone": Opt(Phone$1),
+	"ppClassStart": Opt(DateTime),
+	"needsContact": Bool,
 	"alcoholCert": Bool,
 	"favoriteColor": Opt(Text),
 	"weekdayLunch": Opt(Bool)
@@ -33486,7 +33494,6 @@ var DemoDataSummary = Record({
 	"attendance": Nat,
 	"notes": Nat
 });
-var DateTime = Int;
 var CrewEventId = Nat;
 var LeaderTalkId = Nat;
 var LeaderTalk = Record({
@@ -33524,6 +33531,7 @@ var EventKind$1 = Variant({
 	"deadline": Null,
 	"friendsAndFamily": Null,
 	"openingDay": Null,
+	"ppClass": Null,
 	"trainingDay": Null,
 	"orientation": Null
 });
@@ -33582,6 +33590,46 @@ var StoreTemplateFile = Record({
 	"positions": Vec(TemplatePosition),
 	"checklists": Checklists
 });
+var RoadieProfile = Record({
+	"favoriteSnack": Opt(Text),
+	"positionAppliedFor": Opt(Text),
+	"goalHere": Opt(Text),
+	"name": PersonName,
+	"hometown": Opt(Text),
+	"favoriteTeam": Opt(Text),
+	"favoriteDrink": Opt(Text),
+	"preferredName": Opt(Text),
+	"shirtSize": Opt(ShirtSize),
+	"hatSize": Opt(HatSize),
+	"shiftsWantedPerWeek": Opt(Nat),
+	"favoriteMovie": Opt(Text),
+	"funFact": Opt(Text),
+	"hobbies": Opt(Text),
+	"favoriteColor": Opt(Text),
+	"weekdayLunch": Opt(Bool)
+});
+var AvailabilitySlot = Record({
+	"day": Weekday$1,
+	"shift": Shift$1
+});
+var AvailabilityHours = Record({
+	"day": Weekday$1,
+	"earliestStart": Nat,
+	"latestEnd": Nat
+});
+var ContactSet = Record({
+	"managerSignedAt": Opt(Timestamp),
+	"managerSignedBy": Opt(Principal),
+	"availabilitySignedAt": Opt(Timestamp),
+	"is18OrOlder": Bool,
+	"email": Email,
+	"availabilitySignature": Opt(SignatureRef),
+	"availability": Vec(AvailabilitySlot),
+	"availabilityResignPending": Bool,
+	"is21OrOlder": Bool,
+	"availabilityHours": Vec(AvailabilityHours),
+	"managerSignature": Opt(SignatureRef)
+});
 var Result = Record({
 	"hasMore": Bool,
 	"rows": Vec(Vec(Record({
@@ -33639,24 +33687,6 @@ var CheckInBoardView = Record({
 	"locked": Bool,
 	"shift": Shift$1,
 	"shiftLabel": Text
-});
-var AvailabilitySlot = Record({
-	"day": Weekday$1,
-	"shift": Shift$1
-});
-var ContactSet = Record({
-	"managerSignedAt": Opt(Timestamp),
-	"managerSignedBy": Opt(Principal),
-	"availabilitySignedAt": Opt(Timestamp),
-	"dateOfBirth": DateOnly,
-	"email": Email,
-	"availabilitySignature": Opt(SignatureRef),
-	"availability": Vec(AvailabilitySlot),
-	"availabilityResignPending": Bool,
-	"emergencyContactPhone": Phone$1,
-	"emergencyContactName": Text,
-	"phone": Phone$1,
-	"managerSignature": Opt(SignatureRef)
 });
 var CoverageTotals = Record({
 	"shiftsNeeded": Nat,
@@ -33859,7 +33889,8 @@ var MyCrewView = Record({
 		"paperworkTotal": Nat,
 		"absentToday": Bool,
 		"checkIns": Vec(WeeklyCheckIn),
-		"photo": Opt(PhotoRef)
+		"photo": Opt(PhotoRef),
+		"needsContact": Bool
 	})),
 	"crewId": CrewId,
 	"crewName": Text
@@ -33954,7 +33985,7 @@ var FinishByView = Record({
 	"finishBy": Opt(DateOnly),
 	"daysLeft": Nat
 });
-var QuestionChangeKind = Variant({
+var QuestionChangeKind$1 = Variant({
 	"reopened": Null,
 	"answerEdited": Null,
 	"markedFinal": Null,
@@ -33970,7 +34001,7 @@ var QuestionHistoryEntry = Record({
 	"by": Principal,
 	"id": Nat,
 	"newAnswer": Opt(Text),
-	"kind": QuestionChangeKind,
+	"kind": QuestionChangeKind$1,
 	"oldAnswer": Opt(Text),
 	"questionId": QuestionId
 });
@@ -34064,23 +34095,11 @@ var RoadieStatus$1 = Variant({
 	"needsMoreTime": Null,
 	"archived": Null
 });
-var RoadieProfile = Record({
-	"favoriteSnack": Opt(Text),
-	"positionAppliedFor": Opt(Text),
-	"goalHere": Opt(Text),
-	"name": PersonName,
-	"hometown": Opt(Text),
-	"favoriteTeam": Opt(Text),
-	"favoriteDrink": Opt(Text),
-	"preferredName": Opt(Text),
-	"shirtSize": Opt(ShirtSize),
-	"hatSize": Opt(HatSize),
-	"shiftsWantedPerWeek": Opt(Nat),
-	"favoriteMovie": Opt(Text),
-	"funFact": Opt(Text),
-	"hobbies": Opt(Text),
-	"favoriteColor": Opt(Text),
-	"weekdayLunch": Opt(Bool)
+var NeedsContact = Record({
+	"active": Bool,
+	"setAt": Opt(Timestamp),
+	"setBy": Opt(Principal),
+	"reason": Opt(Text)
 });
 var Roadie = Record({
 	"id": RoadieId,
@@ -34089,10 +34108,14 @@ var Roadie = Record({
 	"mainPositionId": PositionId,
 	"demoPhotoUrl": Opt(Text),
 	"crossTrainedPositionId": Opt(PositionId),
+	"roadieNumber": Opt(Nat),
+	"isHourly": Bool,
 	"hireDate": Opt(Timestamp),
 	"corporateEmployeeId": Opt(Text),
 	"contactSet": Opt(ContactSet),
 	"isDemo": Bool,
+	"ppClassEventId": Opt(EventId),
+	"photoOriginal": Opt(PhotoRef),
 	"crewId": Opt(CrewId),
 	"stage": Opt(RoadieStage$1),
 	"rosterState": RosterState$1,
@@ -34106,6 +34129,7 @@ var Roadie = Record({
 	"hiredAt": Timestamp,
 	"secondPositionId": Opt(PositionId),
 	"profile": RoadieProfile,
+	"needsContact": NeedsContact,
 	"startDate": Opt(DateOnly),
 	"archivedAt": Opt(Timestamp)
 });
@@ -34141,9 +34165,12 @@ var SignupSubmission = Record({
 	}),
 	"signature": Opt(SignatureRef),
 	"demoPhotoUrl": Opt(Text),
+	"isHourly": Bool,
 	"contactSet": ContactSet,
 	"submittedAt": Timestamp,
 	"isDemo": Bool,
+	"ppClassEventId": Opt(EventId),
+	"photoOriginal": Opt(PhotoRef),
 	"photo": Opt(PhotoRef),
 	"profile": RoadieProfile
 });
@@ -34158,6 +34185,7 @@ var StoreDemoView = Record({
 });
 var TimeOfDay = Nat;
 var StoreInfo = Record({
+	"ppClassSize": Nat,
 	"amShiftEnd": TimeOfDay,
 	"pmShiftStart": TimeOfDay,
 	"storeNumber": Text,
@@ -34173,7 +34201,7 @@ var StoreInfo = Record({
 	"secondaryLogo": Opt(PhotoRef),
 	"locationName": Text,
 	"timeZone": TimeZone,
-	"storePhone": Phone$1
+	"storePhone": Phone
 });
 var StoreLogos = Record({
 	"logo": Opt(PhotoRef),
@@ -34204,7 +34232,6 @@ var AbsentAlertView = Record({
 	"shift": Shift$1,
 	"shiftLabel": Text,
 	"excused": Opt(Text),
-	"phone": Opt(Phone$1),
 	"photo": Opt(PhotoRef),
 	"archived": Bool
 });
@@ -34340,6 +34367,14 @@ var Alert = Record({
 	"acknowledged": Bool,
 	"message": Text
 });
+var PpClassListItem = Record({
+	"id": EventId,
+	"end": Opt(DateTime),
+	"name": Text,
+	"start": DateTime,
+	"seatsTaken": Nat,
+	"seatsLeft": Nat
+});
 var AtRiskRoadie = Record({
 	"demoPhotoUrl": Opt(Text),
 	"roadieId": RoadieId,
@@ -34347,7 +34382,7 @@ var AtRiskRoadie = Record({
 	"atRiskEvents": Nat,
 	"photo": Opt(PhotoRef)
 });
-var AttendanceState = Variant({
+var AttendanceState$1 = Variant({
 	"present": Null,
 	"late": Null,
 	"absent": Null
@@ -34359,7 +34394,7 @@ var AttendanceRecord = Record({
 	"recordedAt": Timestamp,
 	"recordedBy": Principal,
 	"shift": Opt(Shift$1),
-	"state": AttendanceState
+	"state": AttendanceState$1
 });
 var ChangeLogEntry = Record({
 	"at": Timestamp,
@@ -34523,6 +34558,14 @@ var PositionOption = Record({
 	"id": PositionId,
 	"name": Text
 });
+var PpClassOption = Record({
+	"id": EventId,
+	"end": Opt(DateTime),
+	"name": Text,
+	"start": DateTime,
+	"seatsTaken": Nat,
+	"seatsLeft": Nat
+});
 var TrainerNoteView = Record({
 	"id": Nat,
 	"day": DateOnly,
@@ -34624,7 +34667,7 @@ Service({
 	"archiveAbsentAlert": Func([AlertId], [], []),
 	"archiveNoShows": Func([EventId], [Vec(RoadieId)], []),
 	"archiveRoadie": Func([RoadieId, ArchiveReason], [], []),
-	"assignCallerUserRole": Func([Principal, UserRole], [], []),
+	"assignCallerUserRole": Func([Principal, UserRole$1], [], []),
 	"autoFillShiftBoard": Func([EventId, Shift$1], [], []),
 	"bootstrapAdmin": Func([], [Bool], []),
 	"buildFullExport": Func([], [ExportData], []),
@@ -34668,6 +34711,11 @@ Service({
 	"deleteScheduleEvent": Func([EventId], [], []),
 	"dismissGroupChangeNotice": Func([Nat], [], []),
 	"downloadStoreTemplate": Func([], [StoreTemplateFile], ["query"]),
+	"editRoadieAnswers": Func([
+		RoadieId,
+		RoadieProfile,
+		ContactSet
+	], [], []),
 	"endActivityPageView": Func([SessionId, PageVisitId], [], []),
 	"endActivitySession": Func([SessionId], [], []),
 	"ensureSeeded": Func([], [Bool], []),
@@ -34676,7 +34724,7 @@ Service({
 	"exportActivitySessionsCsv": Func([SessionFilter], [Vec(CsvRow)], ["query"]),
 	"findDuplicates": Func([SignupId], [Vec(DuplicateMatch)], ["query"]),
 	"getApiDoc": Func([], [Text], ["query"]),
-	"getCallerUserRole": Func([], [UserRole], ["query"]),
+	"getCallerUserRole": Func([], [UserRole$1], ["query"]),
 	"getCheckInBoard": Func([EventId, Shift$1], [Opt(CheckInBoardView)], ["query"]),
 	"getChecklists": Func([], [Checklists], ["query"]),
 	"getContactSet": Func([RoadieId], [Vec(ContactSet)], ["query"]),
@@ -34731,6 +34779,7 @@ Service({
 		Nat
 	], [SessionPage], ["query"]),
 	"listAlerts": Func([], [Vec(Alert)], ["query"]),
+	"listAllPpClasses": Func([], [Vec(PpClassListItem)], ["query"]),
 	"listAtRiskRoadies": Func([], [Vec(AtRiskRoadie)], ["query"]),
 	"listAttendanceForEvent": Func([EventId], [Vec(AttendanceRecord)], ["query"]),
 	"listChangeLog": Func([], [Vec(ChangeLogEntry)], ["query"]),
@@ -34746,6 +34795,7 @@ Service({
 	"listPendingUsers": Func([], [Vec(PendingUser)], ["query"]),
 	"listPositionOptions": Func([], [Vec(PositionOption)], ["query"]),
 	"listPositions": Func([], [Vec(Position)], ["query"]),
+	"listPpClassOptions": Func([], [Vec(PpClassOption)], ["query"]),
 	"listRoadies": Func([], [Vec(Roadie)], ["query"]),
 	"listRosterForPosition": Func([PositionId], [Vec(Roadie)], ["query"]),
 	"listSchedule": Func([], [Vec(ScheduleEvent)], ["query"]),
@@ -34833,6 +34883,11 @@ Service({
 		Text,
 		Vec(RoadieId)
 	], [], []),
+	"setNeedsContact": Func([
+		RoadieId,
+		Bool,
+		Opt(Text)
+	], [], []),
 	"setOpeningQuestionFinishBy": Func([Opt(DateOnly)], [], []),
 	"setPaperworkItemDate": Func([
 		RoadieId,
@@ -34847,6 +34902,9 @@ Service({
 	], [], []),
 	"setPaySetup": Func([RoadieId, PaySetup$1], [], []),
 	"setPretendDate": Func([Opt(PretendDate)], [DemoActionResult], []),
+	"setRoadieHourly": Func([RoadieId, Bool], [], []),
+	"setRoadiePhoto": Func([RoadieId, PhotoRef], [], []),
+	"setRoadiePpClass": Func([RoadieId, Opt(EventId)], [], []),
 	"startActivityPageView": Func([
 		SessionId,
 		Text,
@@ -34856,8 +34914,11 @@ Service({
 	"submitSignup": Func([
 		RoadieProfile,
 		Opt(PhotoRef),
+		Opt(PhotoRef),
 		Opt(SignatureRef),
-		ContactSet
+		ContactSet,
+		Opt(EventId),
+		Bool
 	], [SignupId], []),
 	"submitStaffProfile": Func([StaffProfile], [], []),
 	"undoPresent": Func([RoadieId, EventId], [], []),
@@ -34878,6 +34939,12 @@ Service({
 	], [], []),
 	"updateMyStaffProfile": Func([StaffProfile], [], []),
 	"updateOpeningQuestionEmailSettings": Func([EmailSettings], [], []),
+	"updatePendingSignup": Func([
+		SignupId,
+		RoadieProfile,
+		ContactSet,
+		Opt(PhotoRef)
+	], [], []),
 	"updatePosition": Func([Position], [], []),
 	"updateRetentionSettings": Func([RetentionSettings], [], []),
 	"updateRoadieDetails": Func([RoadieId, RoadieProfile], [], []),
@@ -34953,6 +35020,8 @@ var idlFactory = ({ IDL }) => {
 	const ApprovalDecision = IDL.Record({
 		"orientationEventId": IDL.Opt(EventId),
 		"mainPositionId": PositionId,
+		"isHourly": IDL.Opt(IDL.Bool),
+		"ppClassEventId": IDL.Opt(EventId),
 		"crewId": IDL.Opt(CrewId),
 		"secondPositionId": IDL.Opt(PositionId),
 		"startDate": IDL.Opt(DateOnly)
@@ -35033,23 +35102,26 @@ var idlFactory = ({ IDL }) => {
 		"tue": IDL.Null,
 		"wed": IDL.Null
 	});
+	const DateTime = IDL.Int;
 	const ExportRow = IDL.Record({
 		"dateHired": IDL.Opt(DateOnly),
+		"needsContactReason": IDL.Opt(IDL.Text),
 		"favoriteSnack": IDL.Opt(IDL.Text),
-		"dateOfBirth": IDL.Opt(DateOnly),
 		"availabilityByDay": IDL.Vec(IDL.Tuple(Weekday, IDL.Vec(Shift))),
 		"name": IDL.Text,
 		"onboardingComplete": IDL.Bool,
+		"is18OrOlder": IDL.Opt(IDL.Bool),
 		"favoriteTeam": IDL.Opt(IDL.Text),
 		"email": IDL.Opt(Email),
 		"availability": IDL.Vec(Shift),
 		"foodHandlers": IDL.Bool,
 		"favoriteDrink": IDL.Opt(IDL.Text),
+		"is21OrOlder": IDL.Opt(IDL.Bool),
 		"shirtSize": IDL.Opt(IDL.Text),
-		"emergencyContactPhone": IDL.Opt(Phone),
-		"emergencyContactName": IDL.Opt(IDL.Text),
+		"availabilityHours": IDL.Opt(IDL.Text),
 		"policiesComplete": IDL.Bool,
-		"phone": IDL.Opt(Phone),
+		"ppClassStart": IDL.Opt(DateTime),
+		"needsContact": IDL.Bool,
 		"alcoholCert": IDL.Bool,
 		"favoriteColor": IDL.Opt(IDL.Text),
 		"weekdayLunch": IDL.Opt(IDL.Bool)
@@ -35081,7 +35153,6 @@ var idlFactory = ({ IDL }) => {
 		"attendance": IDL.Nat,
 		"notes": IDL.Nat
 	});
-	const DateTime = IDL.Int;
 	const CrewEventId = IDL.Nat;
 	const LeaderTalkId = IDL.Nat;
 	const LeaderTalk = IDL.Record({
@@ -35119,6 +35190,7 @@ var idlFactory = ({ IDL }) => {
 		"deadline": IDL.Null,
 		"friendsAndFamily": IDL.Null,
 		"openingDay": IDL.Null,
+		"ppClass": IDL.Null,
 		"trainingDay": IDL.Null,
 		"orientation": IDL.Null
 	});
@@ -35176,6 +35248,46 @@ var idlFactory = ({ IDL }) => {
 		"schedule": IDL.Vec(TemplateScheduleEvent),
 		"positions": IDL.Vec(TemplatePosition),
 		"checklists": Checklists
+	});
+	const RoadieProfile = IDL.Record({
+		"favoriteSnack": IDL.Opt(IDL.Text),
+		"positionAppliedFor": IDL.Opt(IDL.Text),
+		"goalHere": IDL.Opt(IDL.Text),
+		"name": PersonName,
+		"hometown": IDL.Opt(IDL.Text),
+		"favoriteTeam": IDL.Opt(IDL.Text),
+		"favoriteDrink": IDL.Opt(IDL.Text),
+		"preferredName": IDL.Opt(IDL.Text),
+		"shirtSize": IDL.Opt(ShirtSize),
+		"hatSize": IDL.Opt(HatSize),
+		"shiftsWantedPerWeek": IDL.Opt(IDL.Nat),
+		"favoriteMovie": IDL.Opt(IDL.Text),
+		"funFact": IDL.Opt(IDL.Text),
+		"hobbies": IDL.Opt(IDL.Text),
+		"favoriteColor": IDL.Opt(IDL.Text),
+		"weekdayLunch": IDL.Opt(IDL.Bool)
+	});
+	const AvailabilitySlot = IDL.Record({
+		"day": Weekday,
+		"shift": Shift
+	});
+	const AvailabilityHours = IDL.Record({
+		"day": Weekday,
+		"earliestStart": IDL.Nat,
+		"latestEnd": IDL.Nat
+	});
+	const ContactSet = IDL.Record({
+		"managerSignedAt": IDL.Opt(Timestamp),
+		"managerSignedBy": IDL.Opt(IDL.Principal),
+		"availabilitySignedAt": IDL.Opt(Timestamp),
+		"is18OrOlder": IDL.Bool,
+		"email": Email,
+		"availabilitySignature": IDL.Opt(SignatureRef),
+		"availability": IDL.Vec(AvailabilitySlot),
+		"availabilityResignPending": IDL.Bool,
+		"is21OrOlder": IDL.Bool,
+		"availabilityHours": IDL.Vec(AvailabilityHours),
+		"managerSignature": IDL.Opt(SignatureRef)
 	});
 	const Value = IDL.Variant({
 		"int": IDL.Int,
@@ -35237,24 +35349,6 @@ var idlFactory = ({ IDL }) => {
 		"locked": IDL.Bool,
 		"shift": Shift,
 		"shiftLabel": IDL.Text
-	});
-	const AvailabilitySlot = IDL.Record({
-		"day": Weekday,
-		"shift": Shift
-	});
-	const ContactSet = IDL.Record({
-		"managerSignedAt": IDL.Opt(Timestamp),
-		"managerSignedBy": IDL.Opt(IDL.Principal),
-		"availabilitySignedAt": IDL.Opt(Timestamp),
-		"dateOfBirth": DateOnly,
-		"email": Email,
-		"availabilitySignature": IDL.Opt(SignatureRef),
-		"availability": IDL.Vec(AvailabilitySlot),
-		"availabilityResignPending": IDL.Bool,
-		"emergencyContactPhone": Phone,
-		"emergencyContactName": IDL.Text,
-		"phone": Phone,
-		"managerSignature": IDL.Opt(SignatureRef)
 	});
 	const CoverageTotals = IDL.Record({
 		"shiftsNeeded": IDL.Nat,
@@ -35459,7 +35553,8 @@ var idlFactory = ({ IDL }) => {
 		"paperworkTotal": IDL.Nat,
 		"absentToday": IDL.Bool,
 		"checkIns": IDL.Vec(WeeklyCheckIn),
-		"photo": IDL.Opt(PhotoRef)
+		"photo": IDL.Opt(PhotoRef),
+		"needsContact": IDL.Bool
 	});
 	const MyCrewView = IDL.Record({
 		"roadies": IDL.Vec(MyCrewRoadieRow),
@@ -35668,23 +35763,11 @@ var idlFactory = ({ IDL }) => {
 		"needsMoreTime": IDL.Null,
 		"archived": IDL.Null
 	});
-	const RoadieProfile = IDL.Record({
-		"favoriteSnack": IDL.Opt(IDL.Text),
-		"positionAppliedFor": IDL.Opt(IDL.Text),
-		"goalHere": IDL.Opt(IDL.Text),
-		"name": PersonName,
-		"hometown": IDL.Opt(IDL.Text),
-		"favoriteTeam": IDL.Opt(IDL.Text),
-		"favoriteDrink": IDL.Opt(IDL.Text),
-		"preferredName": IDL.Opt(IDL.Text),
-		"shirtSize": IDL.Opt(ShirtSize),
-		"hatSize": IDL.Opt(HatSize),
-		"shiftsWantedPerWeek": IDL.Opt(IDL.Nat),
-		"favoriteMovie": IDL.Opt(IDL.Text),
-		"funFact": IDL.Opt(IDL.Text),
-		"hobbies": IDL.Opt(IDL.Text),
-		"favoriteColor": IDL.Opt(IDL.Text),
-		"weekdayLunch": IDL.Opt(IDL.Bool)
+	const NeedsContact = IDL.Record({
+		"active": IDL.Bool,
+		"setAt": IDL.Opt(Timestamp),
+		"setBy": IDL.Opt(IDL.Principal),
+		"reason": IDL.Opt(IDL.Text)
 	});
 	const Roadie = IDL.Record({
 		"id": RoadieId,
@@ -35693,10 +35776,14 @@ var idlFactory = ({ IDL }) => {
 		"mainPositionId": PositionId,
 		"demoPhotoUrl": IDL.Opt(IDL.Text),
 		"crossTrainedPositionId": IDL.Opt(PositionId),
+		"roadieNumber": IDL.Opt(IDL.Nat),
+		"isHourly": IDL.Bool,
 		"hireDate": IDL.Opt(Timestamp),
 		"corporateEmployeeId": IDL.Opt(IDL.Text),
 		"contactSet": IDL.Opt(ContactSet),
 		"isDemo": IDL.Bool,
+		"ppClassEventId": IDL.Opt(EventId),
+		"photoOriginal": IDL.Opt(PhotoRef),
 		"crewId": IDL.Opt(CrewId),
 		"stage": IDL.Opt(RoadieStage),
 		"rosterState": RosterState,
@@ -35710,6 +35797,7 @@ var idlFactory = ({ IDL }) => {
 		"hiredAt": Timestamp,
 		"secondPositionId": IDL.Opt(PositionId),
 		"profile": RoadieProfile,
+		"needsContact": NeedsContact,
 		"startDate": IDL.Opt(DateOnly),
 		"archivedAt": IDL.Opt(Timestamp)
 	});
@@ -35746,9 +35834,12 @@ var idlFactory = ({ IDL }) => {
 		"status": SignupStatus,
 		"signature": IDL.Opt(SignatureRef),
 		"demoPhotoUrl": IDL.Opt(IDL.Text),
+		"isHourly": IDL.Bool,
 		"contactSet": ContactSet,
 		"submittedAt": Timestamp,
 		"isDemo": IDL.Bool,
+		"ppClassEventId": IDL.Opt(EventId),
+		"photoOriginal": IDL.Opt(PhotoRef),
 		"photo": IDL.Opt(PhotoRef),
 		"profile": RoadieProfile
 	});
@@ -35763,6 +35854,7 @@ var idlFactory = ({ IDL }) => {
 	});
 	const TimeOfDay = IDL.Nat;
 	const StoreInfo = IDL.Record({
+		"ppClassSize": IDL.Nat,
 		"amShiftEnd": TimeOfDay,
 		"pmShiftStart": TimeOfDay,
 		"storeNumber": IDL.Text,
@@ -35809,7 +35901,6 @@ var idlFactory = ({ IDL }) => {
 		"shift": Shift,
 		"shiftLabel": IDL.Text,
 		"excused": IDL.Opt(IDL.Text),
-		"phone": IDL.Opt(Phone),
 		"photo": IDL.Opt(PhotoRef),
 		"archived": IDL.Bool
 	});
@@ -35950,6 +36041,14 @@ var idlFactory = ({ IDL }) => {
 		"createdAt": Timestamp,
 		"acknowledged": IDL.Bool,
 		"message": IDL.Text
+	});
+	const PpClassListItem = IDL.Record({
+		"id": EventId,
+		"end": IDL.Opt(DateTime),
+		"name": IDL.Text,
+		"start": DateTime,
+		"seatsTaken": IDL.Nat,
+		"seatsLeft": IDL.Nat
 	});
 	const AtRiskRoadie = IDL.Record({
 		"demoPhotoUrl": IDL.Opt(IDL.Text),
@@ -36137,6 +36236,14 @@ var idlFactory = ({ IDL }) => {
 		"id": PositionId,
 		"name": IDL.Text
 	});
+	const PpClassOption = IDL.Record({
+		"id": EventId,
+		"end": IDL.Opt(DateTime),
+		"name": IDL.Text,
+		"start": DateTime,
+		"seatsTaken": IDL.Nat,
+		"seatsLeft": IDL.Nat
+	});
 	const TrainerNoteView = IDL.Record({
 		"id": IDL.Nat,
 		"day": DateOnly,
@@ -36284,6 +36391,11 @@ var idlFactory = ({ IDL }) => {
 		"deleteScheduleEvent": IDL.Func([EventId], [], []),
 		"dismissGroupChangeNotice": IDL.Func([IDL.Nat], [], []),
 		"downloadStoreTemplate": IDL.Func([], [StoreTemplateFile], ["query"]),
+		"editRoadieAnswers": IDL.Func([
+			RoadieId,
+			RoadieProfile,
+			ContactSet
+		], [], []),
 		"endActivityPageView": IDL.Func([SessionId, PageVisitId], [], []),
 		"endActivitySession": IDL.Func([SessionId], [], []),
 		"ensureSeeded": IDL.Func([], [IDL.Bool], []),
@@ -36347,6 +36459,7 @@ var idlFactory = ({ IDL }) => {
 			IDL.Nat
 		], [SessionPage], ["query"]),
 		"listAlerts": IDL.Func([], [IDL.Vec(Alert)], ["query"]),
+		"listAllPpClasses": IDL.Func([], [IDL.Vec(PpClassListItem)], ["query"]),
 		"listAtRiskRoadies": IDL.Func([], [IDL.Vec(AtRiskRoadie)], ["query"]),
 		"listAttendanceForEvent": IDL.Func([EventId], [IDL.Vec(AttendanceRecord)], ["query"]),
 		"listChangeLog": IDL.Func([], [IDL.Vec(ChangeLogEntry)], ["query"]),
@@ -36362,6 +36475,7 @@ var idlFactory = ({ IDL }) => {
 		"listPendingUsers": IDL.Func([], [IDL.Vec(PendingUser)], ["query"]),
 		"listPositionOptions": IDL.Func([], [IDL.Vec(PositionOption)], ["query"]),
 		"listPositions": IDL.Func([], [IDL.Vec(Position)], ["query"]),
+		"listPpClassOptions": IDL.Func([], [IDL.Vec(PpClassOption)], ["query"]),
 		"listRoadies": IDL.Func([], [IDL.Vec(Roadie)], ["query"]),
 		"listRosterForPosition": IDL.Func([PositionId], [IDL.Vec(Roadie)], ["query"]),
 		"listSchedule": IDL.Func([], [IDL.Vec(ScheduleEvent)], ["query"]),
@@ -36449,6 +36563,11 @@ var idlFactory = ({ IDL }) => {
 			IDL.Text,
 			IDL.Vec(RoadieId)
 		], [], []),
+		"setNeedsContact": IDL.Func([
+			RoadieId,
+			IDL.Bool,
+			IDL.Opt(IDL.Text)
+		], [], []),
 		"setOpeningQuestionFinishBy": IDL.Func([IDL.Opt(DateOnly)], [], []),
 		"setPaperworkItemDate": IDL.Func([
 			RoadieId,
@@ -36463,6 +36582,9 @@ var idlFactory = ({ IDL }) => {
 		], [], []),
 		"setPaySetup": IDL.Func([RoadieId, PaySetup], [], []),
 		"setPretendDate": IDL.Func([IDL.Opt(PretendDate)], [DemoActionResult], []),
+		"setRoadieHourly": IDL.Func([RoadieId, IDL.Bool], [], []),
+		"setRoadiePhoto": IDL.Func([RoadieId, PhotoRef], [], []),
+		"setRoadiePpClass": IDL.Func([RoadieId, IDL.Opt(EventId)], [], []),
 		"startActivityPageView": IDL.Func([
 			SessionId,
 			IDL.Text,
@@ -36472,8 +36594,11 @@ var idlFactory = ({ IDL }) => {
 		"submitSignup": IDL.Func([
 			RoadieProfile,
 			IDL.Opt(PhotoRef),
+			IDL.Opt(PhotoRef),
 			IDL.Opt(SignatureRef),
-			ContactSet
+			ContactSet,
+			IDL.Opt(EventId),
+			IDL.Bool
 		], [SignupId], []),
 		"submitStaffProfile": IDL.Func([StaffProfile], [], []),
 		"undoPresent": IDL.Func([RoadieId, EventId], [], []),
@@ -36494,6 +36619,12 @@ var idlFactory = ({ IDL }) => {
 		], [], []),
 		"updateMyStaffProfile": IDL.Func([StaffProfile], [], []),
 		"updateOpeningQuestionEmailSettings": IDL.Func([EmailSettings], [], []),
+		"updatePendingSignup": IDL.Func([
+			SignupId,
+			RoadieProfile,
+			ContactSet,
+			IDL.Opt(PhotoRef)
+		], [], []),
 		"updatePosition": IDL.Func([Position], [], []),
 		"updateRetentionSettings": IDL.Func([RetentionSettings], [], []),
 		"updateRoadieDetails": IDL.Func([RoadieId, RoadieProfile], [], []),
@@ -36507,7 +36638,7 @@ var idlFactory = ({ IDL }) => {
 	});
 };
 //#endregion
-//#region src/backend.ts
+//#region src/backend.js
 function candid_some(value) {
 	return [value];
 }
@@ -36517,13 +36648,20 @@ function candid_none() {
 function record_opt_to_undefined(arg) {
 	return arg == null ? void 0 : arg;
 }
-var CheckInState = /* @__PURE__ */ function(CheckInState) {
+var AttendanceState;
+((AttendanceState) => {
+	AttendanceState["present"] = "present";
+	AttendanceState["late"] = "late";
+	AttendanceState["absent"] = "absent";
+})(AttendanceState || (AttendanceState = {}));
+var CheckInState;
+((CheckInState) => {
 	CheckInState["present"] = "present";
 	CheckInState["late"] = "late";
 	CheckInState["absent"] = "absent";
-	return CheckInState;
-}({});
-var DemoRole = /* @__PURE__ */ function(DemoRole) {
+})(CheckInState || (CheckInState = {}));
+var DemoRole;
+((DemoRole) => {
 	DemoRole["admin"] = "admin";
 	DemoRole["trainingManager"] = "trainingManager";
 	DemoRole["trainer"] = "trainer";
@@ -36531,90 +36669,103 @@ var DemoRole = /* @__PURE__ */ function(DemoRole) {
 	DemoRole["visitingManager"] = "visitingManager";
 	DemoRole["storeManager"] = "storeManager";
 	DemoRole["kiosk"] = "kiosk";
-	return DemoRole;
-}({});
-var DemoShift = /* @__PURE__ */ function(DemoShift) {
+})(DemoRole || (DemoRole = {}));
+var DemoShift;
+((DemoShift) => {
 	DemoShift["am"] = "am";
 	DemoShift["pm"] = "pm";
-	return DemoShift;
-}({});
-var EventAnswer = /* @__PURE__ */ function(EventAnswer) {
+})(DemoShift || (DemoShift = {}));
+var EventAnswer;
+((EventAnswer) => {
 	EventAnswer["noAnswer"] = "noAnswer";
 	EventAnswer["going"] = "going";
 	EventAnswer["cantGo"] = "cantGo";
-	return EventAnswer;
-}({});
-var EventAttendance = /* @__PURE__ */ function(EventAttendance) {
+})(EventAnswer || (EventAnswer = {}));
+var EventAttendance;
+((EventAttendance) => {
 	EventAttendance["no"] = "no";
 	EventAttendance["yes"] = "yes";
 	EventAttendance["notMarked"] = "notMarked";
-	return EventAttendance;
-}({});
-var EventKind = /* @__PURE__ */ function(EventKind) {
+})(EventAttendance || (EventAttendance = {}));
+var EventKind;
+((EventKind) => {
 	EventKind["other"] = "other";
 	EventKind["signOff"] = "signOff";
 	EventKind["deadline"] = "deadline";
 	EventKind["friendsAndFamily"] = "friendsAndFamily";
 	EventKind["openingDay"] = "openingDay";
+	EventKind["ppClass"] = "ppClass";
 	EventKind["trainingDay"] = "trainingDay";
 	EventKind["orientation"] = "orientation";
-	return EventKind;
-}({});
-var GiftBagCategory = /* @__PURE__ */ function(GiftBagCategory) {
+})(EventKind || (EventKind = {}));
+var GiftBagCategory;
+((GiftBagCategory) => {
 	GiftBagCategory["color"] = "color";
 	GiftBagCategory["candySnack"] = "candySnack";
 	GiftBagCategory["shirtSize"] = "shirtSize";
 	GiftBagCategory["hatSize"] = "hatSize";
 	GiftBagCategory["sportsTeam"] = "sportsTeam";
 	GiftBagCategory["drink"] = "drink";
-	return GiftBagCategory;
-}({});
-var House = /* @__PURE__ */ function(House) {
+})(GiftBagCategory || (GiftBagCategory = {}));
+var House;
+((House) => {
 	House["boh"] = "boh";
 	House["foh"] = "foh";
-	return House;
-}({});
-var PaperworkStatus = /* @__PURE__ */ function(PaperworkStatus) {
+})(House || (House = {}));
+var PaperworkStatus;
+((PaperworkStatus) => {
 	PaperworkStatus["incomplete"] = "incomplete";
 	PaperworkStatus["complete"] = "complete";
-	return PaperworkStatus;
-}({});
-var PaySetup = /* @__PURE__ */ function(PaySetup) {
+})(PaperworkStatus || (PaperworkStatus = {}));
+var PaySetup;
+((PaySetup) => {
 	PaySetup["directDeposit"] = "directDeposit";
 	PaySetup["notSet"] = "notSet";
 	PaySetup["payCard"] = "payCard";
-	return PaySetup;
-}({});
-var QuestionArea = /* @__PURE__ */ function(QuestionArea) {
+})(PaySetup || (PaySetup = {}));
+var QuestionArea;
+((QuestionArea) => {
 	QuestionArea["dan"] = "dan";
 	QuestionArea["service"] = "service";
 	QuestionArea["both"] = "both";
 	QuestionArea["kitchen"] = "kitchen";
-	return QuestionArea;
-}({});
-var QuestionTab = /* @__PURE__ */ function(QuestionTab) {
+})(QuestionArea || (QuestionArea = {}));
+var QuestionChangeKind;
+((QuestionChangeKind) => {
+	QuestionChangeKind["reopened"] = "reopened";
+	QuestionChangeKind["answerEdited"] = "answerEdited";
+	QuestionChangeKind["markedFinal"] = "markedFinal";
+	QuestionChangeKind["approved"] = "approved";
+	QuestionChangeKind["approvalWithdrawn"] = "approvalWithdrawn";
+	QuestionChangeKind["suggestionReviewed"] = "suggestionReviewed";
+	QuestionChangeKind["suggestionAccepted"] = "suggestionAccepted";
+	QuestionChangeKind["suggestionDeclined"] = "suggestionDeclined";
+	QuestionChangeKind["suggestionWorkedIn"] = "suggestionWorkedIn";
+})(QuestionChangeKind || (QuestionChangeKind = {}));
+var QuestionTab;
+((QuestionTab) => {
 	QuestionTab["all"] = "all";
 	QuestionTab["final"] = "final";
 	QuestionTab["myQuestions"] = "myQuestions";
 	QuestionTab["decisionDue"] = "decisionDue";
 	QuestionTab["readyForFinal"] = "readyForFinal";
 	QuestionTab["needsMyApproval"] = "needsMyApproval";
-	return QuestionTab;
-}({});
-var ReviewChoice = /* @__PURE__ */ function(ReviewChoice) {
+})(QuestionTab || (QuestionTab = {}));
+var ReviewChoice;
+((ReviewChoice) => {
 	ReviewChoice["support"] = "support";
 	ReviewChoice["dontSupport"] = "dontSupport";
-	return ReviewChoice;
-}({});
-var RoadieStage = /* @__PURE__ */ function(RoadieStage) {
+})(ReviewChoice || (ReviewChoice = {}));
+var RoadieStage;
+((RoadieStage) => {
 	RoadieStage["hired"] = "hired";
 	RoadieStage["inTraining"] = "inTraining";
 	RoadieStage["paperworkDone"] = "paperworkDone";
 	RoadieStage["oriented"] = "oriented";
 	RoadieStage["certified"] = "certified";
-	return RoadieStage;
-}({});
-var RoadieStatus = /* @__PURE__ */ function(RoadieStatus) {
+})(RoadieStage || (RoadieStage = {}));
+var RoadieStatus;
+((RoadieStatus) => {
 	RoadieStatus["active"] = "active";
 	RoadieStatus["hired"] = "hired";
 	RoadieStatus["inTraining"] = "inTraining";
@@ -36623,9 +36774,9 @@ var RoadieStatus = /* @__PURE__ */ function(RoadieStatus) {
 	RoadieStatus["certified"] = "certified";
 	RoadieStatus["needsMoreTime"] = "needsMoreTime";
 	RoadieStatus["archived"] = "archived";
-	return RoadieStatus;
-}({});
-var Role = /* @__PURE__ */ function(Role) {
+})(RoadieStatus || (RoadieStatus = {}));
+var Role;
+((Role) => {
 	Role["integration"] = "integration";
 	Role["admin"] = "admin";
 	Role["managingPartner"] = "managingPartner";
@@ -36637,41 +36788,47 @@ var Role = /* @__PURE__ */ function(Role) {
 	Role["visitingManager"] = "visitingManager";
 	Role["storeManager"] = "storeManager";
 	Role["kiosk"] = "kiosk";
-	return Role;
-}({});
-var RosterState = /* @__PURE__ */ function(RosterState) {
+})(Role || (Role = {}));
+var RosterState;
+((RosterState) => {
 	RosterState["active"] = "active";
 	RosterState["pending"] = "pending";
-	return RosterState;
-}({});
-var Shift = /* @__PURE__ */ function(Shift) {
+})(RosterState || (RosterState = {}));
+var Shift;
+((Shift) => {
 	Shift["am"] = "am";
 	Shift["pm"] = "pm";
-	return Shift;
-}({});
-var SuggestionClosure = /* @__PURE__ */ function(SuggestionClosure) {
+})(Shift || (Shift = {}));
+var SuggestionClosure;
+((SuggestionClosure) => {
 	SuggestionClosure["incorporated"] = "incorporated";
 	SuggestionClosure["notAdopted"] = "notAdopted";
-	return SuggestionClosure;
-}({});
-var SuggestionState = /* @__PURE__ */ function(SuggestionState) {
+})(SuggestionClosure || (SuggestionClosure = {}));
+var SuggestionState;
+((SuggestionState) => {
 	SuggestionState["open"] = "open";
 	SuggestionState["accepted"] = "accepted";
 	SuggestionState["declined"] = "declined";
-	return SuggestionState;
-}({});
-var UniformHouseFilter = /* @__PURE__ */ function(UniformHouseFilter) {
+})(SuggestionState || (SuggestionState = {}));
+var UniformHouseFilter;
+((UniformHouseFilter) => {
 	UniformHouseFilter["all"] = "all";
 	UniformHouseFilter["boh"] = "boh";
 	UniformHouseFilter["foh"] = "foh";
-	return UniformHouseFilter;
-}({});
-var UniformItemType = /* @__PURE__ */ function(UniformItemType) {
+})(UniformHouseFilter || (UniformHouseFilter = {}));
+var UniformItemType;
+((UniformItemType) => {
 	UniformItemType["count"] = "count";
 	UniformItemType["checkbox"] = "checkbox";
-	return UniformItemType;
-}({});
-var Weekday = /* @__PURE__ */ function(Weekday) {
+})(UniformItemType || (UniformItemType = {}));
+var UserRole;
+((UserRole) => {
+	UserRole["admin"] = "admin";
+	UserRole["user"] = "user";
+	UserRole["guest"] = "guest";
+})(UserRole || (UserRole = {}));
+var Weekday;
+((Weekday) => {
 	Weekday["fri"] = "fri";
 	Weekday["mon"] = "mon";
 	Weekday["sat"] = "sat";
@@ -36679,8 +36836,7 @@ var Weekday = /* @__PURE__ */ function(Weekday) {
 	Weekday["thu"] = "thu";
 	Weekday["tue"] = "tue";
 	Weekday["wed"] = "wed";
-	return Weekday;
-}({});
+})(Weekday || (Weekday = {}));
 var Backend = class {
 	actor;
 	_uploadFile;
@@ -37126,6 +37282,15 @@ var Backend = class {
 			return from_candid_StoreTemplateFile_n50(this._uploadFile, this._downloadFile, result);
 		}
 	}
+	async editRoadieAnswers(arg0, arg1, arg2) {
+		if (this.processError) try {
+			return await this.actor.editRoadieAnswers(arg0, to_candid_RoadieProfile_n67(this._uploadFile, this._downloadFile, arg1), to_candid_ContactSet_n69(this._uploadFile, this._downloadFile, arg2));
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.editRoadieAnswers(arg0, to_candid_RoadieProfile_n67(this._uploadFile, this._downloadFile, arg1), to_candid_ContactSet_n69(this._uploadFile, this._downloadFile, arg2));
+	}
 	async endActivityPageView(arg0, arg1) {
 		if (this.processError) try {
 			return await this.actor.endActivityPageView(arg0, arg1);
@@ -37165,40 +37330,40 @@ var Backend = class {
 	async execute(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.execute(arg0);
-			return from_candid_Result_n67(this._uploadFile, this._downloadFile, result);
+			return from_candid_Result_n78(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.execute(arg0);
-			return from_candid_Result_n67(this._uploadFile, this._downloadFile, result);
+			return from_candid_Result_n78(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async exportActivitySessionsCsv(arg0) {
 		if (this.processError) try {
-			const result = await this.actor.exportActivitySessionsCsv(to_candid_SessionFilter_n75(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_vec_n77(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.exportActivitySessionsCsv(to_candid_SessionFilter_n86(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_vec_n88(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.exportActivitySessionsCsv(to_candid_SessionFilter_n75(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_vec_n77(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.exportActivitySessionsCsv(to_candid_SessionFilter_n86(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_vec_n88(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async findDuplicates(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.findDuplicates(arg0);
-			return from_candid_vec_n81(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n92(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.findDuplicates(arg0);
-			return from_candid_vec_n81(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n92(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getApiDoc() {
@@ -37213,27 +37378,27 @@ var Backend = class {
 	async getCallerUserRole() {
 		if (this.processError) try {
 			const result = await this.actor.getCallerUserRole();
-			return from_candid_UserRole_n84(this._uploadFile, this._downloadFile, result);
+			return from_candid_UserRole_n95(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getCallerUserRole();
-			return from_candid_UserRole_n84(this._uploadFile, this._downloadFile, result);
+			return from_candid_UserRole_n95(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getCheckInBoard(arg0, arg1) {
 		if (this.processError) try {
 			const result = await this.actor.getCheckInBoard(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n85(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n96(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getCheckInBoard(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n85(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n96(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getChecklists() {
@@ -37252,40 +37417,40 @@ var Backend = class {
 	async getContactSet(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getContactSet(arg0);
-			return from_candid_vec_n94(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n105(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getContactSet(arg0);
-			return from_candid_vec_n94(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n105(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getCoverage() {
 		if (this.processError) try {
 			const result = await this.actor.getCoverage();
-			return from_candid_CoverageView_n102(this._uploadFile, this._downloadFile, result);
+			return from_candid_CoverageView_n116(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getCoverage();
-			return from_candid_CoverageView_n102(this._uploadFile, this._downloadFile, result);
+			return from_candid_CoverageView_n116(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getDashboard() {
 		if (this.processError) try {
 			const result = await this.actor.getDashboard();
-			return from_candid_DashboardView_n113(this._uploadFile, this._downloadFile, result);
+			return from_candid_DashboardView_n127(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getDashboard();
-			return from_candid_DashboardView_n113(this._uploadFile, this._downloadFile, result);
+			return from_candid_DashboardView_n127(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getDemoDataSummary() {
@@ -37300,92 +37465,92 @@ var Backend = class {
 	async getDemoState() {
 		if (this.processError) try {
 			const result = await this.actor.getDemoState();
-			return from_candid_DemoStateView_n118(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoStateView_n132(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getDemoState();
-			return from_candid_DemoStateView_n118(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoStateView_n132(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getEventCrew(arg0, arg1) {
 		if (this.processError) try {
 			const result = await this.actor.getEventCrew(arg0, to_candid_opt_n42(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n126(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n140(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getEventCrew(arg0, to_candid_opt_n42(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n126(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n140(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getFinalSignOff(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getFinalSignOff(arg0);
-			return from_candid_opt_n134(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n148(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getFinalSignOff(arg0);
-			return from_candid_opt_n134(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n148(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getGiftBags(arg0) {
 		if (this.processError) try {
-			const result = await this.actor.getGiftBags(to_candid_GiftBagFilter_n139(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_GiftBagsData_n141(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.getGiftBags(to_candid_GiftBagFilter_n153(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_GiftBagsData_n155(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.getGiftBags(to_candid_GiftBagFilter_n139(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_GiftBagsData_n141(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.getGiftBags(to_candid_GiftBagFilter_n153(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_GiftBagsData_n155(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getMyAccess() {
 		if (this.processError) try {
 			const result = await this.actor.getMyAccess();
-			return from_candid_MyAccessView_n150(this._uploadFile, this._downloadFile, result);
+			return from_candid_MyAccessView_n164(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getMyAccess();
-			return from_candid_MyAccessView_n150(this._uploadFile, this._downloadFile, result);
+			return from_candid_MyAccessView_n164(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getMyCrew() {
 		if (this.processError) try {
 			const result = await this.actor.getMyCrew();
-			return from_candid_opt_n162(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n177(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getMyCrew();
-			return from_candid_opt_n162(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n177(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getMyGroup() {
 		if (this.processError) try {
 			const result = await this.actor.getMyGroup();
-			return from_candid_opt_n171(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n186(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getMyGroup();
-			return from_candid_opt_n171(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n186(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getMyOpeningQuestionNudges() {
@@ -37409,14 +37574,14 @@ var Backend = class {
 	async getMyPendingRequest() {
 		if (this.processError) try {
 			const result = await this.actor.getMyPendingRequest();
-			return from_candid_opt_n177(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n192(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getMyPendingRequest();
-			return from_candid_opt_n177(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n192(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionAlerts() {
@@ -37431,27 +37596,27 @@ var Backend = class {
 	async getOpeningQuestionDailyEmailStatus() {
 		if (this.processError) try {
 			const result = await this.actor.getOpeningQuestionDailyEmailStatus();
-			return from_candid_DailyEmailStatus_n178(this._uploadFile, this._downloadFile, result);
+			return from_candid_DailyEmailStatus_n193(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOpeningQuestionDailyEmailStatus();
-			return from_candid_DailyEmailStatus_n178(this._uploadFile, this._downloadFile, result);
+			return from_candid_DailyEmailStatus_n193(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionDiscussion(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getOpeningQuestionDiscussion(arg0);
-			return from_candid_QuestionDiscussion_n180(this._uploadFile, this._downloadFile, result);
+			return from_candid_QuestionDiscussion_n195(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOpeningQuestionDiscussion(arg0);
-			return from_candid_QuestionDiscussion_n180(this._uploadFile, this._downloadFile, result);
+			return from_candid_QuestionDiscussion_n195(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionEmailSettings() {
@@ -37466,40 +37631,40 @@ var Backend = class {
 	async getOpeningQuestionFinishBy() {
 		if (this.processError) try {
 			const result = await this.actor.getOpeningQuestionFinishBy();
-			return from_candid_FinishByView_n196(this._uploadFile, this._downloadFile, result);
+			return from_candid_FinishByView_n211(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOpeningQuestionFinishBy();
-			return from_candid_FinishByView_n196(this._uploadFile, this._downloadFile, result);
+			return from_candid_FinishByView_n211(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionHistory(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getOpeningQuestionHistory(arg0);
-			return from_candid_vec_n198(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n213(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOpeningQuestionHistory(arg0);
-			return from_candid_vec_n198(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n213(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionManagerScoreboard() {
 		if (this.processError) try {
 			const result = await this.actor.getOpeningQuestionManagerScoreboard();
-			return from_candid_vec_n202(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n217(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOpeningQuestionManagerScoreboard();
-			return from_candid_vec_n202(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n217(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOpeningQuestionsProgress() {
@@ -37514,40 +37679,40 @@ var Backend = class {
 	async getOrientationCheckoff(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getOrientationCheckoff(arg0);
-			return from_candid_opt_n205(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n220(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOrientationCheckoff(arg0);
-			return from_candid_opt_n205(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n220(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getOrientationSessionView(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getOrientationSessionView(arg0);
-			return from_candid_opt_n211(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n226(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getOrientationSessionView(arg0);
-			return from_candid_opt_n211(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n226(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getPhoto(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getPhoto(arg0);
-			return from_candid_opt_n93(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n104(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getPhoto(arg0);
-			return from_candid_opt_n93(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n104(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getRetentionSettings() {
@@ -37562,14 +37727,14 @@ var Backend = class {
 	async getRoadie(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getRoadie(arg0);
-			return from_candid_opt_n220(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n234(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getRoadie(arg0);
-			return from_candid_opt_n220(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n234(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getRosterSummary() {
@@ -37584,118 +37749,118 @@ var Backend = class {
 	async getShiftBoard(arg0, arg1) {
 		if (this.processError) try {
 			const result = await this.actor.getShiftBoard(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n232(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n248(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getShiftBoard(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_opt_n232(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n248(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getSignup(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getSignup(arg0);
-			return from_candid_opt_n238(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n254(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getSignup(arg0);
-			return from_candid_opt_n238(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n254(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getSignupPhoto(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getSignupPhoto(arg0);
-			return from_candid_opt_n93(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n104(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getSignupPhoto(arg0);
-			return from_candid_opt_n93(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n104(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getStoreDemoView() {
 		if (this.processError) try {
 			const result = await this.actor.getStoreDemoView();
-			return from_candid_StoreDemoView_n243(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreDemoView_n259(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getStoreDemoView();
-			return from_candid_StoreDemoView_n243(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreDemoView_n259(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getStoreInfo() {
 		if (this.processError) try {
 			const result = await this.actor.getStoreInfo();
-			return from_candid_StoreInfo_n245(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreInfo_n261(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getStoreInfo();
-			return from_candid_StoreInfo_n245(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreInfo_n261(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getStoreLogo() {
 		if (this.processError) try {
 			const result = await this.actor.getStoreLogo();
-			return from_candid_StoreLogos_n247(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreLogos_n263(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getStoreLogo();
-			return from_candid_StoreLogos_n247(this._uploadFile, this._downloadFile, result);
+			return from_candid_StoreLogos_n263(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getToday() {
 		if (this.processError) try {
 			const result = await this.actor.getToday();
-			return from_candid_TodayView_n249(this._uploadFile, this._downloadFile, result);
+			return from_candid_TodayView_n265(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getToday();
-			return from_candid_TodayView_n249(this._uploadFile, this._downloadFile, result);
+			return from_candid_TodayView_n265(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getUniformCheckoff(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.getUniformCheckoff(arg0);
-			return from_candid_opt_n258(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n274(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.getUniformCheckoff(arg0);
-			return from_candid_opt_n258(this._uploadFile, this._downloadFile, result);
+			return from_candid_opt_n274(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getUniformOrder(arg0) {
 		if (this.processError) try {
-			const result = await this.actor.getUniformOrder(to_candid_UniformHouseFilter_n264(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_UniformOrderView_n265(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.getUniformOrder(to_candid_UniformHouseFilter_n280(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_UniformOrderView_n281(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.getUniformOrder(to_candid_UniformHouseFilter_n264(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_UniformOrderView_n265(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.getUniformOrder(to_candid_UniformHouseFilter_n280(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_UniformOrderView_n281(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async getUniformSettings() {
@@ -37718,15 +37883,15 @@ var Backend = class {
 	}
 	async importOpeningQuestions(arg0) {
 		if (this.processError) try {
-			const result = await this.actor.importOpeningQuestions(to_candid_ImportFile_n268(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_ImportValidation_n276(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.importOpeningQuestions(to_candid_ImportFile_n284(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_ImportValidation_n292(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.importOpeningQuestions(to_candid_ImportFile_n268(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_ImportValidation_n276(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.importOpeningQuestions(to_candid_ImportFile_n284(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_ImportValidation_n292(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async isCallerAdmin() {
@@ -37750,66 +37915,66 @@ var Backend = class {
 	async listAbsentAlerts() {
 		if (this.processError) try {
 			const result = await this.actor.listAbsentAlerts();
-			return from_candid_vec_n255(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n271(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listAbsentAlerts();
-			return from_candid_vec_n255(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n271(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listAccessGrants() {
 		if (this.processError) try {
 			const result = await this.actor.listAccessGrants();
-			return from_candid_vec_n280(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n296(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listAccessGrants();
-			return from_candid_vec_n280(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n296(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listActivityOnlineNow() {
 		if (this.processError) try {
 			const result = await this.actor.listActivityOnlineNow();
-			return from_candid_vec_n281(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n297(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listActivityOnlineNow();
-			return from_candid_vec_n281(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n297(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listActivitySessionPageVisits(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.listActivitySessionPageVisits(arg0);
-			return from_candid_vec_n284(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n300(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listActivitySessionPageVisits(arg0);
-			return from_candid_vec_n284(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n300(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listActivitySessions(arg0, arg1, arg2) {
 		if (this.processError) try {
-			const result = await this.actor.listActivitySessions(to_candid_SessionFilter_n75(this._uploadFile, this._downloadFile, arg0), arg1, arg2);
-			return from_candid_SessionPage_n287(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.listActivitySessions(to_candid_SessionFilter_n86(this._uploadFile, this._downloadFile, arg0), arg1, arg2);
+			return from_candid_SessionPage_n303(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.listActivitySessions(to_candid_SessionFilter_n75(this._uploadFile, this._downloadFile, arg0), arg1, arg2);
-			return from_candid_SessionPage_n287(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.listActivitySessions(to_candid_SessionFilter_n86(this._uploadFile, this._downloadFile, arg0), arg1, arg2);
+			return from_candid_SessionPage_n303(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listAlerts() {
@@ -37821,95 +37986,108 @@ var Backend = class {
 		}
 		else return await this.actor.listAlerts();
 	}
+	async listAllPpClasses() {
+		if (this.processError) try {
+			const result = await this.actor.listAllPpClasses();
+			return from_candid_vec_n308(this._uploadFile, this._downloadFile, result);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else {
+			const result = await this.actor.listAllPpClasses();
+			return from_candid_vec_n308(this._uploadFile, this._downloadFile, result);
+		}
+	}
 	async listAtRiskRoadies() {
 		if (this.processError) try {
 			const result = await this.actor.listAtRiskRoadies();
-			return from_candid_vec_n292(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n311(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listAtRiskRoadies();
-			return from_candid_vec_n292(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n311(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listAttendanceForEvent(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.listAttendanceForEvent(arg0);
-			return from_candid_vec_n295(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n314(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listAttendanceForEvent(arg0);
-			return from_candid_vec_n295(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n314(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listChangeLog() {
 		if (this.processError) try {
 			const result = await this.actor.listChangeLog();
-			return from_candid_vec_n300(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n319(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listChangeLog();
-			return from_candid_vec_n300(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n319(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listCrewEvents() {
 		if (this.processError) try {
 			const result = await this.actor.listCrewEvents();
-			return from_candid_vec_n303(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n322(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listCrewEvents();
-			return from_candid_vec_n303(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n322(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listCrewSummaries() {
 		if (this.processError) try {
 			const result = await this.actor.listCrewSummaries();
-			return from_candid_vec_n306(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n325(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listCrewSummaries();
-			return from_candid_vec_n306(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n325(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listCrews() {
 		if (this.processError) try {
 			const result = await this.actor.listCrews();
-			return from_candid_vec_n309(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n328(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listCrews();
-			return from_candid_vec_n309(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n328(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listGroupChangeNotices() {
 		if (this.processError) try {
 			const result = await this.actor.listGroupChangeNotices();
-			return from_candid_vec_n312(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n331(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listGroupChangeNotices();
-			return from_candid_vec_n312(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n331(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listLeaderTalks() {
@@ -37924,66 +38102,66 @@ var Backend = class {
 	async listLeaders() {
 		if (this.processError) try {
 			const result = await this.actor.listLeaders();
-			return from_candid_vec_n315(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n334(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listLeaders();
-			return from_candid_vec_n315(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n334(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listOpeningQuestions(arg0, arg1) {
 		if (this.processError) try {
-			const result = await this.actor.listOpeningQuestions(to_candid_QuestionTab_n318(this._uploadFile, this._downloadFile, arg0), to_candid_QuestionFilter_n319(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_vec_n322(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.listOpeningQuestions(to_candid_QuestionTab_n337(this._uploadFile, this._downloadFile, arg0), to_candid_QuestionFilter_n338(this._uploadFile, this._downloadFile, arg1));
+			return from_candid_vec_n341(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.listOpeningQuestions(to_candid_QuestionTab_n318(this._uploadFile, this._downloadFile, arg0), to_candid_QuestionFilter_n319(this._uploadFile, this._downloadFile, arg1));
-			return from_candid_vec_n322(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.listOpeningQuestions(to_candid_QuestionTab_n337(this._uploadFile, this._downloadFile, arg0), to_candid_QuestionFilter_n338(this._uploadFile, this._downloadFile, arg1));
+			return from_candid_vec_n341(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listOrientationSessions() {
 		if (this.processError) try {
 			const result = await this.actor.listOrientationSessions();
-			return from_candid_vec_n335(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n354(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listOrientationSessions();
-			return from_candid_vec_n335(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n354(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listPendingSignups() {
 		if (this.processError) try {
 			const result = await this.actor.listPendingSignups();
-			return from_candid_vec_n338(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n357(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listPendingSignups();
-			return from_candid_vec_n338(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n357(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listPendingUsers() {
 		if (this.processError) try {
 			const result = await this.actor.listPendingUsers();
-			return from_candid_vec_n339(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n358(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listPendingUsers();
-			return from_candid_vec_n339(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n358(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listPositionOptions() {
@@ -37998,92 +38176,105 @@ var Backend = class {
 	async listPositions() {
 		if (this.processError) try {
 			const result = await this.actor.listPositions();
-			return from_candid_vec_n115(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n129(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listPositions();
-			return from_candid_vec_n115(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n129(this._uploadFile, this._downloadFile, result);
+		}
+	}
+	async listPpClassOptions() {
+		if (this.processError) try {
+			const result = await this.actor.listPpClassOptions();
+			return from_candid_vec_n361(this._uploadFile, this._downloadFile, result);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else {
+			const result = await this.actor.listPpClassOptions();
+			return from_candid_vec_n361(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listRoadies() {
 		if (this.processError) try {
 			const result = await this.actor.listRoadies();
-			return from_candid_vec_n342(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n363(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listRoadies();
-			return from_candid_vec_n342(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n363(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listRosterForPosition(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.listRosterForPosition(arg0);
-			return from_candid_vec_n342(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n363(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listRosterForPosition(arg0);
-			return from_candid_vec_n342(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n363(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listSchedule() {
 		if (this.processError) try {
 			const result = await this.actor.listSchedule();
-			return from_candid_vec_n343(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n364(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listSchedule();
-			return from_candid_vec_n343(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n364(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listShiftBoards() {
 		if (this.processError) try {
 			const result = await this.actor.listShiftBoards();
-			return from_candid_vec_n346(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n367(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listShiftBoards();
-			return from_candid_vec_n346(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n367(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listTrainerNotes(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.listTrainerNotes(arg0);
-			return from_candid_vec_n347(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n368(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listTrainerNotes(arg0);
-			return from_candid_vec_n347(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n368(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listUnassignedPendingRoadies() {
 		if (this.processError) try {
 			const result = await this.actor.listUnassignedPendingRoadies();
-			return from_candid_vec_n350(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n371(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.listUnassignedPendingRoadies();
-			return from_candid_vec_n350(this._uploadFile, this._downloadFile, result);
+			return from_candid_vec_n371(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async listUpcomingEvents() {
@@ -38106,25 +38297,25 @@ var Backend = class {
 	}
 	async loadStoreTemplate(arg0) {
 		if (this.processError) try {
-			const result = await this.actor.loadStoreTemplate(to_candid_StoreTemplateFile_n353(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_TemplateLoadResult_n367(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.loadStoreTemplate(to_candid_StoreTemplateFile_n374(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_TemplateLoadResult_n388(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.loadStoreTemplate(to_candid_StoreTemplateFile_n353(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_TemplateLoadResult_n367(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.loadStoreTemplate(to_candid_StoreTemplateFile_n374(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_TemplateLoadResult_n388(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async markEventAttendance(arg0, arg1, arg2) {
 		if (this.processError) try {
-			return await this.actor.markEventAttendance(arg0, arg1, to_candid_EventAttendance_n369(this._uploadFile, this._downloadFile, arg2));
+			return await this.actor.markEventAttendance(arg0, arg1, to_candid_EventAttendance_n390(this._uploadFile, this._downloadFile, arg2));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.markEventAttendance(arg0, arg1, to_candid_EventAttendance_n369(this._uploadFile, this._downloadFile, arg2));
+		else return await this.actor.markEventAttendance(arg0, arg1, to_candid_EventAttendance_n390(this._uploadFile, this._downloadFile, arg2));
 	}
 	async markOpeningQuestionFinal(arg0) {
 		if (this.processError) try {
@@ -38209,30 +38400,30 @@ var Backend = class {
 	}
 	async recordAttendance(arg0) {
 		if (this.processError) try {
-			return await this.actor.recordAttendance(to_candid_AttendanceRecord_n370(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.recordAttendance(to_candid_AttendanceRecord_n391(this._uploadFile, this._downloadFile, arg0));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.recordAttendance(to_candid_AttendanceRecord_n370(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.recordAttendance(to_candid_AttendanceRecord_n391(this._uploadFile, this._downloadFile, arg0));
 	}
 	async recordCheckIn(arg0, arg1, arg2, arg3, arg4, arg5) {
 		if (this.processError) try {
-			return await this.actor.recordCheckIn(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1), arg2, to_candid_CheckInState_n373(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n374(this._uploadFile, this._downloadFile, arg4), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg5));
+			return await this.actor.recordCheckIn(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1), arg2, to_candid_CheckInState_n394(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n395(this._uploadFile, this._downloadFile, arg4), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg5));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.recordCheckIn(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1), arg2, to_candid_CheckInState_n373(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n374(this._uploadFile, this._downloadFile, arg4), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg5));
+		else return await this.actor.recordCheckIn(arg0, to_candid_Shift_n14(this._uploadFile, this._downloadFile, arg1), arg2, to_candid_CheckInState_n394(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n395(this._uploadFile, this._downloadFile, arg4), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg5));
 	}
 	async recordFinalSignOff(arg0) {
 		if (this.processError) try {
-			return await this.actor.recordFinalSignOff(to_candid_FinalSignOff_n375(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.recordFinalSignOff(to_candid_FinalSignOff_n396(this._uploadFile, this._downloadFile, arg0));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.recordFinalSignOff(to_candid_FinalSignOff_n375(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.recordFinalSignOff(to_candid_FinalSignOff_n396(this._uploadFile, this._downloadFile, arg0));
 	}
 	async rehireRoadie(arg0, arg1) {
 		if (this.processError) try {
@@ -38299,21 +38490,21 @@ var Backend = class {
 	}
 	async reviewOpeningQuestionSuggestion(arg0, arg1, arg2, arg3) {
 		if (this.processError) try {
-			return await this.actor.reviewOpeningQuestionSuggestion(arg0, arg1, to_candid_ReviewChoice_n379(this._uploadFile, this._downloadFile, arg2), arg3);
+			return await this.actor.reviewOpeningQuestionSuggestion(arg0, arg1, to_candid_ReviewChoice_n400(this._uploadFile, this._downloadFile, arg2), arg3);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.reviewOpeningQuestionSuggestion(arg0, arg1, to_candid_ReviewChoice_n379(this._uploadFile, this._downloadFile, arg2), arg3);
+		else return await this.actor.reviewOpeningQuestionSuggestion(arg0, arg1, to_candid_ReviewChoice_n400(this._uploadFile, this._downloadFile, arg2), arg3);
 	}
 	async saveEventAnswer(arg0, arg1, arg2, arg3, arg4) {
 		if (this.processError) try {
-			return await this.actor.saveEventAnswer(arg0, arg1, to_candid_EventAnswer_n380(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg4));
+			return await this.actor.saveEventAnswer(arg0, arg1, to_candid_EventAnswer_n401(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg4));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.saveEventAnswer(arg0, arg1, to_candid_EventAnswer_n380(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg4));
+		else return await this.actor.saveEventAnswer(arg0, arg1, to_candid_EventAnswer_n401(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg3), to_candid_opt_n43(this._uploadFile, this._downloadFile, arg4));
 	}
 	async saveOpeningQuestionAnswer(arg0, arg1) {
 		if (this.processError) try {
@@ -38326,12 +38517,12 @@ var Backend = class {
 	}
 	async saveShiftBoard(arg0) {
 		if (this.processError) try {
-			return await this.actor.saveShiftBoard(to_candid_ShiftBoard_n381(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.saveShiftBoard(to_candid_ShiftBoard_n402(this._uploadFile, this._downloadFile, arg0));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.saveShiftBoard(to_candid_ShiftBoard_n381(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.saveShiftBoard(to_candid_ShiftBoard_n402(this._uploadFile, this._downloadFile, arg0));
 	}
 	async saveStoreTemplate(arg0) {
 		if (this.processError) try {
@@ -38390,53 +38581,53 @@ var Backend = class {
 	async setDemoManagerAs(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.setDemoManagerAs(arg0);
-			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n404(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.setDemoManagerAs(arg0);
-			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n404(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async setDemoMode(arg0, arg1) {
 		if (this.processError) try {
 			const result = await this.actor.setDemoMode(arg0, arg1);
-			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n404(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.setDemoMode(arg0, arg1);
-			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n404(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async setDemoRole(arg0, arg1) {
 		if (this.processError) try {
-			const result = await this.actor.setDemoRole(to_candid_DemoRole_n385(this._uploadFile, this._downloadFile, arg0), arg1);
-			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.setDemoRole(to_candid_DemoRole_n406(this._uploadFile, this._downloadFile, arg0), arg1);
+			return from_candid_DemoActionResult_n404(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.setDemoRole(to_candid_DemoRole_n385(this._uploadFile, this._downloadFile, arg0), arg1);
-			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.setDemoRole(to_candid_DemoRole_n406(this._uploadFile, this._downloadFile, arg0), arg1);
+			return from_candid_DemoActionResult_n404(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async setDemoTrainerAs(arg0) {
 		if (this.processError) try {
 			const result = await this.actor.setDemoTrainerAs(arg0);
-			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n404(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
 			const result = await this.actor.setDemoTrainerAs(arg0);
-			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
+			return from_candid_DemoActionResult_n404(this._uploadFile, this._downloadFile, result);
 		}
 	}
 	async setKioskPin(arg0) {
@@ -38457,23 +38648,32 @@ var Backend = class {
 		}
 		else return await this.actor.setLeaderTalkAttendance(arg0, arg1, arg2);
 	}
-	async setOpeningQuestionFinishBy(arg0) {
+	async setNeedsContact(arg0, arg1, arg2) {
 		if (this.processError) try {
-			return await this.actor.setOpeningQuestionFinishBy(to_candid_opt_n386(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.setNeedsContact(arg0, arg1, to_candid_opt_n43(this._uploadFile, this._downloadFile, arg2));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.setOpeningQuestionFinishBy(to_candid_opt_n386(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.setNeedsContact(arg0, arg1, to_candid_opt_n43(this._uploadFile, this._downloadFile, arg2));
+	}
+	async setOpeningQuestionFinishBy(arg0) {
+		if (this.processError) try {
+			return await this.actor.setOpeningQuestionFinishBy(to_candid_opt_n407(this._uploadFile, this._downloadFile, arg0));
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.setOpeningQuestionFinishBy(to_candid_opt_n407(this._uploadFile, this._downloadFile, arg0));
 	}
 	async setPaperworkItemDate(arg0, arg1, arg2) {
 		if (this.processError) try {
-			return await this.actor.setPaperworkItemDate(arg0, arg1, to_candid_opt_n386(this._uploadFile, this._downloadFile, arg2));
+			return await this.actor.setPaperworkItemDate(arg0, arg1, to_candid_opt_n407(this._uploadFile, this._downloadFile, arg2));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.setPaperworkItemDate(arg0, arg1, to_candid_opt_n386(this._uploadFile, this._downloadFile, arg2));
+		else return await this.actor.setPaperworkItemDate(arg0, arg1, to_candid_opt_n407(this._uploadFile, this._downloadFile, arg2));
 	}
 	async setPaperworkItems(arg0, arg1) {
 		if (this.processError) try {
@@ -38486,34 +38686,61 @@ var Backend = class {
 	}
 	async setPaperworkPaidDate(arg0, arg1, arg2) {
 		if (this.processError) try {
-			return await this.actor.setPaperworkPaidDate(arg0, arg1, to_candid_opt_n386(this._uploadFile, this._downloadFile, arg2));
+			return await this.actor.setPaperworkPaidDate(arg0, arg1, to_candid_opt_n407(this._uploadFile, this._downloadFile, arg2));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.setPaperworkPaidDate(arg0, arg1, to_candid_opt_n386(this._uploadFile, this._downloadFile, arg2));
+		else return await this.actor.setPaperworkPaidDate(arg0, arg1, to_candid_opt_n407(this._uploadFile, this._downloadFile, arg2));
 	}
 	async setPaySetup(arg0, arg1) {
 		if (this.processError) try {
-			return await this.actor.setPaySetup(arg0, to_candid_PaySetup_n387(this._uploadFile, this._downloadFile, arg1));
+			return await this.actor.setPaySetup(arg0, to_candid_PaySetup_n408(this._uploadFile, this._downloadFile, arg1));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.setPaySetup(arg0, to_candid_PaySetup_n387(this._uploadFile, this._downloadFile, arg1));
+		else return await this.actor.setPaySetup(arg0, to_candid_PaySetup_n408(this._uploadFile, this._downloadFile, arg1));
 	}
 	async setPretendDate(arg0) {
 		if (this.processError) try {
-			const result = await this.actor.setPretendDate(to_candid_opt_n388(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.setPretendDate(to_candid_opt_n409(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_DemoActionResult_n404(this._uploadFile, this._downloadFile, result);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
 		else {
-			const result = await this.actor.setPretendDate(to_candid_opt_n388(this._uploadFile, this._downloadFile, arg0));
-			return from_candid_DemoActionResult_n383(this._uploadFile, this._downloadFile, result);
+			const result = await this.actor.setPretendDate(to_candid_opt_n409(this._uploadFile, this._downloadFile, arg0));
+			return from_candid_DemoActionResult_n404(this._uploadFile, this._downloadFile, result);
 		}
+	}
+	async setRoadieHourly(arg0, arg1) {
+		if (this.processError) try {
+			return await this.actor.setRoadieHourly(arg0, arg1);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.setRoadieHourly(arg0, arg1);
+	}
+	async setRoadiePhoto(arg0, arg1) {
+		if (this.processError) try {
+			return await this.actor.setRoadiePhoto(arg0, arg1);
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.setRoadiePhoto(arg0, arg1);
+	}
+	async setRoadiePpClass(arg0, arg1) {
+		if (this.processError) try {
+			return await this.actor.setRoadiePpClass(arg0, to_candid_opt_n413(this._uploadFile, this._downloadFile, arg1));
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.setRoadiePpClass(arg0, to_candid_opt_n413(this._uploadFile, this._downloadFile, arg1));
 	}
 	async startActivityPageView(arg0, arg1, arg2) {
 		if (this.processError) try {
@@ -38533,14 +38760,14 @@ var Backend = class {
 		}
 		else return await this.actor.startActivitySession();
 	}
-	async submitSignup(arg0, arg1, arg2, arg3) {
+	async submitSignup(arg0, arg1, arg2, arg3, arg4, arg5, arg6) {
 		if (this.processError) try {
-			return await this.actor.submitSignup(to_candid_RoadieProfile_n392(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n394(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n395(this._uploadFile, this._downloadFile, arg2), to_candid_ContactSet_n396(this._uploadFile, this._downloadFile, arg3));
+			return await this.actor.submitSignup(to_candid_RoadieProfile_n67(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n414(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n414(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n415(this._uploadFile, this._downloadFile, arg3), to_candid_ContactSet_n69(this._uploadFile, this._downloadFile, arg4), to_candid_opt_n413(this._uploadFile, this._downloadFile, arg5), arg6);
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.submitSignup(to_candid_RoadieProfile_n392(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n394(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n395(this._uploadFile, this._downloadFile, arg2), to_candid_ContactSet_n396(this._uploadFile, this._downloadFile, arg3));
+		else return await this.actor.submitSignup(to_candid_RoadieProfile_n67(this._uploadFile, this._downloadFile, arg0), to_candid_opt_n414(this._uploadFile, this._downloadFile, arg1), to_candid_opt_n414(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n415(this._uploadFile, this._downloadFile, arg3), to_candid_ContactSet_n69(this._uploadFile, this._downloadFile, arg4), to_candid_opt_n413(this._uploadFile, this._downloadFile, arg5), arg6);
 	}
 	async submitStaffProfile(arg0) {
 		if (this.processError) try {
@@ -38562,39 +38789,39 @@ var Backend = class {
 	}
 	async updateAccessEnd(arg0, arg1) {
 		if (this.processError) try {
-			return await this.actor.updateAccessEnd(arg0, to_candid_opt_n374(this._uploadFile, this._downloadFile, arg1));
+			return await this.actor.updateAccessEnd(arg0, to_candid_opt_n395(this._uploadFile, this._downloadFile, arg1));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateAccessEnd(arg0, to_candid_opt_n374(this._uploadFile, this._downloadFile, arg1));
+		else return await this.actor.updateAccessEnd(arg0, to_candid_opt_n395(this._uploadFile, this._downloadFile, arg1));
 	}
 	async updateChecklists(arg0) {
 		if (this.processError) try {
-			return await this.actor.updateChecklists(to_candid_Checklists_n361(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.updateChecklists(to_candid_Checklists_n382(this._uploadFile, this._downloadFile, arg0));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateChecklists(to_candid_Checklists_n361(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.updateChecklists(to_candid_Checklists_n382(this._uploadFile, this._downloadFile, arg0));
 	}
 	async updateContactSet(arg0, arg1) {
 		if (this.processError) try {
-			return await this.actor.updateContactSet(arg0, to_candid_ContactSet_n396(this._uploadFile, this._downloadFile, arg1));
+			return await this.actor.updateContactSet(arg0, to_candid_ContactSet_n69(this._uploadFile, this._downloadFile, arg1));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateContactSet(arg0, to_candid_ContactSet_n396(this._uploadFile, this._downloadFile, arg1));
+		else return await this.actor.updateContactSet(arg0, to_candid_ContactSet_n69(this._uploadFile, this._downloadFile, arg1));
 	}
 	async updateCrew(arg0, arg1, arg2) {
 		if (this.processError) try {
-			return await this.actor.updateCrew(arg0, arg1, to_candid_opt_n402(this._uploadFile, this._downloadFile, arg2));
+			return await this.actor.updateCrew(arg0, arg1, to_candid_opt_n416(this._uploadFile, this._downloadFile, arg2));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateCrew(arg0, arg1, to_candid_opt_n402(this._uploadFile, this._downloadFile, arg2));
+		else return await this.actor.updateCrew(arg0, arg1, to_candid_opt_n416(this._uploadFile, this._downloadFile, arg2));
 	}
 	async updateCrewEvent(arg0, arg1, arg2, arg3, arg4) {
 		if (this.processError) try {
@@ -38623,6 +38850,15 @@ var Backend = class {
 		}
 		else return await this.actor.updateOpeningQuestionEmailSettings(arg0);
 	}
+	async updatePendingSignup(arg0, arg1, arg2, arg3) {
+		if (this.processError) try {
+			return await this.actor.updatePendingSignup(arg0, to_candid_RoadieProfile_n67(this._uploadFile, this._downloadFile, arg1), to_candid_ContactSet_n69(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n414(this._uploadFile, this._downloadFile, arg3));
+		} catch (e) {
+			this.processError(e);
+			throw new Error("unreachable");
+		}
+		else return await this.actor.updatePendingSignup(arg0, to_candid_RoadieProfile_n67(this._uploadFile, this._downloadFile, arg1), to_candid_ContactSet_n69(this._uploadFile, this._downloadFile, arg2), to_candid_opt_n414(this._uploadFile, this._downloadFile, arg3));
+	}
 	async updatePosition(arg0) {
 		if (this.processError) try {
 			return await this.actor.updatePosition(to_candid_Position_n44(this._uploadFile, this._downloadFile, arg0));
@@ -38643,12 +38879,12 @@ var Backend = class {
 	}
 	async updateRoadieDetails(arg0, arg1) {
 		if (this.processError) try {
-			return await this.actor.updateRoadieDetails(arg0, to_candid_RoadieProfile_n392(this._uploadFile, this._downloadFile, arg1));
+			return await this.actor.updateRoadieDetails(arg0, to_candid_RoadieProfile_n67(this._uploadFile, this._downloadFile, arg1));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateRoadieDetails(arg0, to_candid_RoadieProfile_n392(this._uploadFile, this._downloadFile, arg1));
+		else return await this.actor.updateRoadieDetails(arg0, to_candid_RoadieProfile_n67(this._uploadFile, this._downloadFile, arg1));
 	}
 	async updateScheduleEvent(arg0) {
 		if (this.processError) try {
@@ -38661,12 +38897,12 @@ var Backend = class {
 	}
 	async updateStoreInfo(arg0) {
 		if (this.processError) try {
-			return await this.actor.updateStoreInfo(to_candid_StoreInfo_n403(this._uploadFile, this._downloadFile, arg0));
+			return await this.actor.updateStoreInfo(to_candid_StoreInfo_n417(this._uploadFile, this._downloadFile, arg0));
 		} catch (e) {
 			this.processError(e);
 			throw new Error("unreachable");
 		}
-		else return await this.actor.updateStoreInfo(to_candid_StoreInfo_n403(this._uploadFile, this._downloadFile, arg0));
+		else return await this.actor.updateStoreInfo(to_candid_StoreInfo_n417(this._uploadFile, this._downloadFile, arg0));
 	}
 	async updateTrainerNote(arg0) {
 		if (this.processError) try {
@@ -38714,41 +38950,44 @@ var Backend = class {
 		else return await this.actor.withdrawOpeningQuestionApproval(arg0);
 	}
 };
-function from_candid_AbsentAlertView_n256(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n257(_uploadFile, _downloadFile, value);
+function from_candid_AbsentAlertView_n272(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n273(_uploadFile, _downloadFile, value);
 }
-function from_candid_AccessGrant_n153(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n154(_uploadFile, _downloadFile, value);
+function from_candid_AccessGrant_n167(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n168(_uploadFile, _downloadFile, value);
 }
-function from_candid_ArchiveReason_n228(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n229(_uploadFile, _downloadFile, value);
+function from_candid_ArchiveReason_n242(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n243(_uploadFile, _downloadFile, value);
 }
-function from_candid_AtRiskRoadie_n293(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n294(_uploadFile, _downloadFile, value);
+function from_candid_AtRiskRoadie_n312(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n313(_uploadFile, _downloadFile, value);
 }
-function from_candid_AttendanceRecord_n296(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n297(_uploadFile, _downloadFile, value);
+function from_candid_AttendanceRecord_n315(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n316(_uploadFile, _downloadFile, value);
 }
-function from_candid_AttendanceState_n299(_uploadFile, _downloadFile, value) {
-	return "present" in value ? "present" : "late" in value ? "late" : "absent" in value ? "absent" : value;
+function from_candid_AttendanceState_n318(_uploadFile, _downloadFile, value) {
+	return "present" in value ? AttendanceState.present : "late" in value ? AttendanceState.late : "absent" in value ? AttendanceState.absent : value;
 }
-function from_candid_AvailabilitySlot_n100(_uploadFile, _downloadFile, value) {
+function from_candid_AvailabilityHours_n114(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n115(_uploadFile, _downloadFile, value);
+}
+function from_candid_AvailabilitySlot_n111(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n112(_uploadFile, _downloadFile, value);
+}
+function from_candid_Cell_n82(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n83(_uploadFile, _downloadFile, value);
+}
+function from_candid_ChangeLogEntry_n320(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n321(_uploadFile, _downloadFile, value);
+}
+function from_candid_CheckInBoardView_n97(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n98(_uploadFile, _downloadFile, value);
+}
+function from_candid_CheckInRow_n100(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n101(_uploadFile, _downloadFile, value);
 }
-function from_candid_Cell_n71(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n72(_uploadFile, _downloadFile, value);
-}
-function from_candid_ChangeLogEntry_n301(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n302(_uploadFile, _downloadFile, value);
-}
-function from_candid_CheckInBoardView_n86(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n87(_uploadFile, _downloadFile, value);
-}
-function from_candid_CheckInRow_n89(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n90(_uploadFile, _downloadFile, value);
-}
-function from_candid_CheckInState_n92(_uploadFile, _downloadFile, value) {
-	return "present" in value ? "present" : "late" in value ? "late" : "absent" in value ? "absent" : value;
+function from_candid_CheckInState_n103(_uploadFile, _downloadFile, value) {
+	return "present" in value ? CheckInState.present : "late" in value ? CheckInState.late : "absent" in value ? CheckInState.absent : value;
 }
 function from_candid_ChecklistItem_n64(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n65(_uploadFile, _downloadFile, value);
@@ -38756,68 +38995,68 @@ function from_candid_ChecklistItem_n64(_uploadFile, _downloadFile, value) {
 function from_candid_Checklists_n61(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n62(_uploadFile, _downloadFile, value);
 }
-function from_candid_Comment_n193(_uploadFile, _downloadFile, value) {
+function from_candid_Comment_n208(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n209(_uploadFile, _downloadFile, value);
+}
+function from_candid_ContactSet_n106(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n107(_uploadFile, _downloadFile, value);
+}
+function from_candid_CoverageCell_n122(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n123(_uploadFile, _downloadFile, value);
+}
+function from_candid_CoverageView_n116(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n117(_uploadFile, _downloadFile, value);
+}
+function from_candid_CrewEventSummary_n323(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n324(_uploadFile, _downloadFile, value);
+}
+function from_candid_CrewSummary_n326(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n327(_uploadFile, _downloadFile, value);
+}
+function from_candid_Crew_n329(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n330(_uploadFile, _downloadFile, value);
+}
+function from_candid_CsvRow_n89(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n90(_uploadFile, _downloadFile, value);
+}
+function from_candid_DailyEmailStatus_n193(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n194(_uploadFile, _downloadFile, value);
 }
-function from_candid_ContactSet_n95(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n96(_uploadFile, _downloadFile, value);
+function from_candid_DashboardView_n127(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n128(_uploadFile, _downloadFile, value);
 }
-function from_candid_CoverageCell_n108(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n109(_uploadFile, _downloadFile, value);
+function from_candid_DemoActionResult_n404(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n405(_uploadFile, _downloadFile, value);
 }
-function from_candid_CoverageView_n102(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n103(_uploadFile, _downloadFile, value);
+function from_candid_DemoRole_n139(_uploadFile, _downloadFile, value) {
+	return "admin" in value ? DemoRole.admin : "trainingManager" in value ? DemoRole.trainingManager : "trainer" in value ? DemoRole.trainer : "leadership" in value ? DemoRole.leadership : "visitingManager" in value ? DemoRole.visitingManager : "storeManager" in value ? DemoRole.storeManager : "kiosk" in value ? DemoRole.kiosk : value;
 }
-function from_candid_CrewEventSummary_n304(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n305(_uploadFile, _downloadFile, value);
+function from_candid_DemoShift_n137(_uploadFile, _downloadFile, value) {
+	return "am" in value ? DemoShift.am : "pm" in value ? DemoShift.pm : value;
 }
-function from_candid_CrewSummary_n307(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n308(_uploadFile, _downloadFile, value);
+function from_candid_DemoStateView_n132(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n133(_uploadFile, _downloadFile, value);
 }
-function from_candid_Crew_n310(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n311(_uploadFile, _downloadFile, value);
-}
-function from_candid_CsvRow_n78(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n79(_uploadFile, _downloadFile, value);
-}
-function from_candid_DailyEmailStatus_n178(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n179(_uploadFile, _downloadFile, value);
-}
-function from_candid_DashboardView_n113(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n114(_uploadFile, _downloadFile, value);
-}
-function from_candid_DemoActionResult_n383(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n384(_uploadFile, _downloadFile, value);
-}
-function from_candid_DemoRole_n125(_uploadFile, _downloadFile, value) {
-	return "admin" in value ? "admin" : "trainingManager" in value ? "trainingManager" : "trainer" in value ? "trainer" : "leadership" in value ? "leadership" : "visitingManager" in value ? "visitingManager" : "storeManager" in value ? "storeManager" : "kiosk" in value ? "kiosk" : value;
-}
-function from_candid_DemoShift_n123(_uploadFile, _downloadFile, value) {
-	return "am" in value ? "am" : "pm" in value ? "pm" : value;
-}
-function from_candid_DemoStateView_n118(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n119(_uploadFile, _downloadFile, value);
-}
-function from_candid_DuplicateMatch_n82(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n83(_uploadFile, _downloadFile, value);
+function from_candid_DuplicateMatch_n93(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n94(_uploadFile, _downloadFile, value);
 }
 function from_candid_Error_n10(_uploadFile, _downloadFile, value) {
 	return from_candid_variant_n11(_uploadFile, _downloadFile, value);
 }
-function from_candid_EventAnswer_n132(_uploadFile, _downloadFile, value) {
-	return "noAnswer" in value ? "noAnswer" : "going" in value ? "going" : "cantGo" in value ? "cantGo" : value;
+function from_candid_EventAnswer_n146(_uploadFile, _downloadFile, value) {
+	return "noAnswer" in value ? EventAnswer.noAnswer : "going" in value ? EventAnswer.going : "cantGo" in value ? EventAnswer.cantGo : value;
 }
-function from_candid_EventAttendance_n133(_uploadFile, _downloadFile, value) {
-	return "no" in value ? "no" : "yes" in value ? "yes" : "notMarked" in value ? "notMarked" : value;
+function from_candid_EventAttendance_n147(_uploadFile, _downloadFile, value) {
+	return "no" in value ? EventAttendance.no : "yes" in value ? EventAttendance.yes : "notMarked" in value ? EventAttendance.notMarked : value;
 }
-function from_candid_EventCrewRow_n130(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n131(_uploadFile, _downloadFile, value);
+function from_candid_EventCrewRow_n144(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n145(_uploadFile, _downloadFile, value);
 }
-function from_candid_EventCrewView_n127(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n128(_uploadFile, _downloadFile, value);
+function from_candid_EventCrewView_n141(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n142(_uploadFile, _downloadFile, value);
 }
 function from_candid_EventKind_n55(_uploadFile, _downloadFile, value) {
-	return "other" in value ? "other" : "signOff" in value ? "signOff" : "deadline" in value ? "deadline" : "friendsAndFamily" in value ? "friendsAndFamily" : "openingDay" in value ? "openingDay" : "trainingDay" in value ? "trainingDay" : "orientation" in value ? "orientation" : value;
+	return "other" in value ? EventKind.other : "signOff" in value ? EventKind.signOff : "deadline" in value ? EventKind.deadline : "friendsAndFamily" in value ? EventKind.friendsAndFamily : "openingDay" in value ? EventKind.openingDay : "ppClass" in value ? EventKind.ppClass : "trainingDay" in value ? EventKind.trainingDay : "orientation" in value ? EventKind.orientation : value;
 }
 function from_candid_ExportData_n25(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n26(_uploadFile, _downloadFile, value);
@@ -38825,206 +39064,215 @@ function from_candid_ExportData_n25(_uploadFile, _downloadFile, value) {
 function from_candid_ExportRow_n30(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n31(_uploadFile, _downloadFile, value);
 }
-function from_candid_FinalSignOffView_n135(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n136(_uploadFile, _downloadFile, value);
+function from_candid_FinalSignOffView_n149(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n150(_uploadFile, _downloadFile, value);
 }
-function from_candid_FinishByView_n196(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n197(_uploadFile, _downloadFile, value);
+function from_candid_FinishByView_n211(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n212(_uploadFile, _downloadFile, value);
 }
-function from_candid_GiftBagCategory_n146(_uploadFile, _downloadFile, value) {
-	return "color" in value ? "color" : "candySnack" in value ? "candySnack" : "shirtSize" in value ? "shirtSize" : "hatSize" in value ? "hatSize" : "sportsTeam" in value ? "sportsTeam" : "drink" in value ? "drink" : value;
+function from_candid_GiftBagCategory_n160(_uploadFile, _downloadFile, value) {
+	return "color" in value ? GiftBagCategory.color : "candySnack" in value ? GiftBagCategory.candySnack : "shirtSize" in value ? GiftBagCategory.shirtSize : "hatSize" in value ? GiftBagCategory.hatSize : "sportsTeam" in value ? GiftBagCategory.sportsTeam : "drink" in value ? GiftBagCategory.drink : value;
 }
-function from_candid_GiftBagGroup_n144(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n145(_uploadFile, _downloadFile, value);
+function from_candid_GiftBagGroup_n158(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n159(_uploadFile, _downloadFile, value);
 }
-function from_candid_GiftBagLabel_n148(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n149(_uploadFile, _downloadFile, value);
+function from_candid_GiftBagLabel_n162(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n163(_uploadFile, _downloadFile, value);
 }
-function from_candid_GiftBagsData_n141(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n142(_uploadFile, _downloadFile, value);
+function from_candid_GiftBagsData_n155(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n156(_uploadFile, _downloadFile, value);
 }
-function from_candid_GroupChangeNotice_n313(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n314(_uploadFile, _downloadFile, value);
+function from_candid_GroupChangeNotice_n332(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n333(_uploadFile, _downloadFile, value);
 }
 function from_candid_House_n60(_uploadFile, _downloadFile, value) {
-	return "boh" in value ? "boh" : "foh" in value ? "foh" : value;
+	return "boh" in value ? House.boh : "foh" in value ? House.foh : value;
 }
-function from_candid_ImportError_n278(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n279(_uploadFile, _downloadFile, value);
+function from_candid_ImportError_n294(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n295(_uploadFile, _downloadFile, value);
 }
-function from_candid_ImportValidation_n276(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n277(_uploadFile, _downloadFile, value);
+function from_candid_ImportValidation_n292(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n293(_uploadFile, _downloadFile, value);
 }
-function from_candid_LeaderSummary_n316(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n317(_uploadFile, _downloadFile, value);
+function from_candid_LeaderSummary_n335(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n336(_uploadFile, _downloadFile, value);
 }
-function from_candid_ManagerScoreRow_n203(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n204(_uploadFile, _downloadFile, value);
+function from_candid_ManagerScoreRow_n218(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n219(_uploadFile, _downloadFile, value);
 }
-function from_candid_MyAccessView_n150(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n151(_uploadFile, _downloadFile, value);
+function from_candid_MyAccessView_n164(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n165(_uploadFile, _downloadFile, value);
 }
-function from_candid_MyCrewRoadieRow_n166(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n167(_uploadFile, _downloadFile, value);
+function from_candid_MyCrewRoadieRow_n181(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n182(_uploadFile, _downloadFile, value);
 }
-function from_candid_MyCrewView_n163(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n164(_uploadFile, _downloadFile, value);
+function from_candid_MyCrewView_n178(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n179(_uploadFile, _downloadFile, value);
 }
-function from_candid_MyGroupView_n172(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n173(_uploadFile, _downloadFile, value);
+function from_candid_MyGroupView_n187(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n188(_uploadFile, _downloadFile, value);
 }
-function from_candid_OnlineUserView_n282(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n283(_uploadFile, _downloadFile, value);
+function from_candid_NeedsContact_n246(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n247(_uploadFile, _downloadFile, value);
 }
-function from_candid_OpeningQuestion_n325(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n326(_uploadFile, _downloadFile, value);
+function from_candid_OnlineUserView_n298(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n299(_uploadFile, _downloadFile, value);
 }
-function from_candid_OrientationCheckoff_n206(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n207(_uploadFile, _downloadFile, value);
+function from_candid_OpeningQuestion_n344(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n345(_uploadFile, _downloadFile, value);
 }
-function from_candid_OrientationRoadieRow_n216(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n217(_uploadFile, _downloadFile, value);
+function from_candid_OrientationCheckoff_n221(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n222(_uploadFile, _downloadFile, value);
 }
-function from_candid_OrientationSessionOption_n336(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n337(_uploadFile, _downloadFile, value);
+function from_candid_OrientationRoadieRow_n230(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n231(_uploadFile, _downloadFile, value);
 }
-function from_candid_OrientationSessionView_n212(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n213(_uploadFile, _downloadFile, value);
+function from_candid_OrientationSessionOption_n355(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n356(_uploadFile, _downloadFile, value);
 }
-function from_candid_PageVisitView_n285(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n286(_uploadFile, _downloadFile, value);
+function from_candid_OrientationSessionView_n227(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n228(_uploadFile, _downloadFile, value);
 }
-function from_candid_PaperworkStatus_n219(_uploadFile, _downloadFile, value) {
-	return "incomplete" in value ? "incomplete" : "complete" in value ? "complete" : value;
+function from_candid_PageVisitView_n301(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n302(_uploadFile, _downloadFile, value);
 }
-function from_candid_PaySetup_n208(_uploadFile, _downloadFile, value) {
-	return "directDeposit" in value ? "directDeposit" : "notSet" in value ? "notSet" : "payCard" in value ? "payCard" : value;
+function from_candid_PaperworkStatus_n233(_uploadFile, _downloadFile, value) {
+	return "incomplete" in value ? PaperworkStatus.incomplete : "complete" in value ? PaperworkStatus.complete : value;
 }
-function from_candid_PendingUser_n340(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n341(_uploadFile, _downloadFile, value);
+function from_candid_PaySetup_n223(_uploadFile, _downloadFile, value) {
+	return "directDeposit" in value ? PaySetup.directDeposit : "notSet" in value ? PaySetup.notSet : "payCard" in value ? PaySetup.payCard : value;
 }
-function from_candid_PositionCoverage_n105(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n106(_uploadFile, _downloadFile, value);
+function from_candid_PendingUser_n359(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n360(_uploadFile, _downloadFile, value);
 }
-function from_candid_Position_n116(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n117(_uploadFile, _downloadFile, value);
+function from_candid_PositionCoverage_n119(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n120(_uploadFile, _downloadFile, value);
 }
-function from_candid_PretendDate_n121(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n122(_uploadFile, _downloadFile, value);
+function from_candid_Position_n130(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n131(_uploadFile, _downloadFile, value);
 }
-function from_candid_QuestionArea_n327(_uploadFile, _downloadFile, value) {
-	return "dan" in value ? "dan" : "service" in value ? "service" : "both" in value ? "both" : "kitchen" in value ? "kitchen" : value;
+function from_candid_PpClassListItem_n309(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n310(_uploadFile, _downloadFile, value);
 }
-function from_candid_QuestionChangeKind_n201(_uploadFile, _downloadFile, value) {
-	return "reopened" in value ? "reopened" : "answerEdited" in value ? "answerEdited" : "markedFinal" in value ? "markedFinal" : "approved" in value ? "approved" : "approvalWithdrawn" in value ? "approvalWithdrawn" : "suggestionReviewed" in value ? "suggestionReviewed" : "suggestionAccepted" in value ? "suggestionAccepted" : "suggestionDeclined" in value ? "suggestionDeclined" : "suggestionWorkedIn" in value ? "suggestionWorkedIn" : value;
+function from_candid_PpClassOption_n362(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n310(_uploadFile, _downloadFile, value);
 }
-function from_candid_QuestionDiscussion_n180(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n181(_uploadFile, _downloadFile, value);
+function from_candid_PretendDate_n135(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n136(_uploadFile, _downloadFile, value);
 }
-function from_candid_QuestionHistoryEntry_n199(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n200(_uploadFile, _downloadFile, value);
+function from_candid_QuestionArea_n346(_uploadFile, _downloadFile, value) {
+	return "dan" in value ? QuestionArea.dan : "service" in value ? QuestionArea.service : "both" in value ? QuestionArea.both : "kitchen" in value ? QuestionArea.kitchen : value;
 }
-function from_candid_QuestionView_n323(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n324(_uploadFile, _downloadFile, value);
+function from_candid_QuestionChangeKind_n216(_uploadFile, _downloadFile, value) {
+	return "reopened" in value ? QuestionChangeKind.reopened : "answerEdited" in value ? QuestionChangeKind.answerEdited : "markedFinal" in value ? QuestionChangeKind.markedFinal : "approved" in value ? QuestionChangeKind.approved : "approvalWithdrawn" in value ? QuestionChangeKind.approvalWithdrawn : "suggestionReviewed" in value ? QuestionChangeKind.suggestionReviewed : "suggestionAccepted" in value ? QuestionChangeKind.suggestionAccepted : "suggestionDeclined" in value ? QuestionChangeKind.suggestionDeclined : "suggestionWorkedIn" in value ? QuestionChangeKind.suggestionWorkedIn : value;
+}
+function from_candid_QuestionDiscussion_n195(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n196(_uploadFile, _downloadFile, value);
+}
+function from_candid_QuestionHistoryEntry_n214(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n215(_uploadFile, _downloadFile, value);
+}
+function from_candid_QuestionView_n342(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n343(_uploadFile, _downloadFile, value);
 }
 function from_candid_Result__1_n8(_uploadFile, _downloadFile, value) {
 	return from_candid_variant_n9(_uploadFile, _downloadFile, value);
 }
-function from_candid_Result_n67(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n68(_uploadFile, _downloadFile, value);
+function from_candid_Result_n78(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n79(_uploadFile, _downloadFile, value);
 }
-function from_candid_ReviewChoice_n188(_uploadFile, _downloadFile, value) {
-	return "support" in value ? "support" : "dontSupport" in value ? "dontSupport" : value;
+function from_candid_ReviewChoice_n203(_uploadFile, _downloadFile, value) {
+	return "support" in value ? ReviewChoice.support : "dontSupport" in value ? ReviewChoice.dontSupport : value;
 }
-function from_candid_RoadieProfile_n230(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n231(_uploadFile, _downloadFile, value);
+function from_candid_RoadieProfile_n244(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n245(_uploadFile, _downloadFile, value);
 }
-function from_candid_RoadieStage_n169(_uploadFile, _downloadFile, value) {
-	return "hired" in value ? "hired" : "inTraining" in value ? "inTraining" : "paperworkDone" in value ? "paperworkDone" : "oriented" in value ? "oriented" : "certified" in value ? "certified" : value;
+function from_candid_RoadieStage_n184(_uploadFile, _downloadFile, value) {
+	return "hired" in value ? RoadieStage.hired : "inTraining" in value ? RoadieStage.inTraining : "paperworkDone" in value ? RoadieStage.paperworkDone : "oriented" in value ? RoadieStage.oriented : "certified" in value ? RoadieStage.certified : value;
 }
-function from_candid_RoadieStatus_n223(_uploadFile, _downloadFile, value) {
-	return "active" in value ? "active" : "hired" in value ? "hired" : "inTraining" in value ? "inTraining" : "paperworkDone" in value ? "paperworkDone" : "oriented" in value ? "oriented" : "certified" in value ? "certified" : "needsMoreTime" in value ? "needsMoreTime" : "archived" in value ? "archived" : value;
+function from_candid_RoadieStatus_n237(_uploadFile, _downloadFile, value) {
+	return "active" in value ? RoadieStatus.active : "hired" in value ? RoadieStatus.hired : "inTraining" in value ? RoadieStatus.inTraining : "paperworkDone" in value ? RoadieStatus.paperworkDone : "oriented" in value ? RoadieStatus.oriented : "certified" in value ? RoadieStatus.certified : "needsMoreTime" in value ? RoadieStatus.needsMoreTime : "archived" in value ? RoadieStatus.archived : value;
 }
-function from_candid_Roadie_n221(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n222(_uploadFile, _downloadFile, value);
+function from_candid_Roadie_n235(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n236(_uploadFile, _downloadFile, value);
 }
-function from_candid_Role_n156(_uploadFile, _downloadFile, value) {
-	return "integration" in value ? "integration" : "admin" in value ? "admin" : "managingPartner" in value ? "managingPartner" : "trainingManager" in value ? "trainingManager" : "kitchenManager" in value ? "kitchenManager" : "serviceManager" in value ? "serviceManager" : "trainer" in value ? "trainer" : "leadership" in value ? "leadership" : "visitingManager" in value ? "visitingManager" : "storeManager" in value ? "storeManager" : "kiosk" in value ? "kiosk" : value;
+function from_candid_Role_n170(_uploadFile, _downloadFile, value) {
+	return "integration" in value ? Role.integration : "admin" in value ? Role.admin : "managingPartner" in value ? Role.managingPartner : "trainingManager" in value ? Role.trainingManager : "kitchenManager" in value ? Role.kitchenManager : "serviceManager" in value ? Role.serviceManager : "trainer" in value ? Role.trainer : "leadership" in value ? Role.leadership : "visitingManager" in value ? Role.visitingManager : "storeManager" in value ? Role.storeManager : "kiosk" in value ? Role.kiosk : value;
 }
-function from_candid_RosterState_n170(_uploadFile, _downloadFile, value) {
-	return "active" in value ? "active" : "pending" in value ? "pending" : value;
+function from_candid_RosterState_n185(_uploadFile, _downloadFile, value) {
+	return "active" in value ? RosterState.active : "pending" in value ? RosterState.pending : value;
 }
-function from_candid_ScheduleEvent_n344(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n345(_uploadFile, _downloadFile, value);
+function from_candid_ScheduleEvent_n365(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n366(_uploadFile, _downloadFile, value);
 }
-function from_candid_SessionPage_n287(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n288(_uploadFile, _downloadFile, value);
+function from_candid_SessionPage_n303(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n304(_uploadFile, _downloadFile, value);
 }
-function from_candid_SessionView_n290(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n291(_uploadFile, _downloadFile, value);
+function from_candid_SessionView_n306(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n307(_uploadFile, _downloadFile, value);
 }
-function from_candid_ShiftBoardGroupView_n236(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n237(_uploadFile, _downloadFile, value);
+function from_candid_ShiftBoardGroupView_n252(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n253(_uploadFile, _downloadFile, value);
 }
-function from_candid_ShiftBoardRoadie_n175(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n176(_uploadFile, _downloadFile, value);
+function from_candid_ShiftBoardRoadie_n190(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n191(_uploadFile, _downloadFile, value);
 }
-function from_candid_ShiftBoardView_n233(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n234(_uploadFile, _downloadFile, value);
+function from_candid_ShiftBoardView_n249(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n250(_uploadFile, _downloadFile, value);
 }
-function from_candid_ShiftCheckInSummary_n253(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n254(_uploadFile, _downloadFile, value);
+function from_candid_ShiftCheckInSummary_n269(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n270(_uploadFile, _downloadFile, value);
 }
 function from_candid_Shift_n38(_uploadFile, _downloadFile, value) {
-	return "am" in value ? "am" : "pm" in value ? "pm" : value;
+	return "am" in value ? Shift.am : "pm" in value ? Shift.pm : value;
 }
-function from_candid_ShortShift_n111(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n112(_uploadFile, _downloadFile, value);
+function from_candid_ShortShift_n125(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n126(_uploadFile, _downloadFile, value);
 }
-function from_candid_SignOffOutcome_n137(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n138(_uploadFile, _downloadFile, value);
+function from_candid_SignOffOutcome_n151(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n152(_uploadFile, _downloadFile, value);
 }
-function from_candid_SignupStatus_n241(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n242(_uploadFile, _downloadFile, value);
+function from_candid_SignupStatus_n257(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n258(_uploadFile, _downloadFile, value);
 }
-function from_candid_SignupSubmission_n239(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n240(_uploadFile, _downloadFile, value);
+function from_candid_SignupSubmission_n255(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n256(_uploadFile, _downloadFile, value);
 }
-function from_candid_StaffProfile_n158(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n159(_uploadFile, _downloadFile, value);
+function from_candid_StaffProfile_n172(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n173(_uploadFile, _downloadFile, value);
 }
-function from_candid_StoreDemoView_n243(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n244(_uploadFile, _downloadFile, value);
+function from_candid_StoreDemoView_n259(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n260(_uploadFile, _downloadFile, value);
 }
-function from_candid_StoreInfo_n245(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n246(_uploadFile, _downloadFile, value);
+function from_candid_StoreInfo_n261(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n262(_uploadFile, _downloadFile, value);
 }
-function from_candid_StoreLogos_n247(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n248(_uploadFile, _downloadFile, value);
+function from_candid_StoreLogos_n263(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n264(_uploadFile, _downloadFile, value);
 }
 function from_candid_StoreTemplateFile_n50(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n51(_uploadFile, _downloadFile, value);
 }
-function from_candid_SuggestionClosure_n190(_uploadFile, _downloadFile, value) {
-	return "incorporated" in value ? "incorporated" : "notAdopted" in value ? "notAdopted" : value;
+function from_candid_SuggestionClosure_n205(_uploadFile, _downloadFile, value) {
+	return "incorporated" in value ? SuggestionClosure.incorporated : "notAdopted" in value ? SuggestionClosure.notAdopted : value;
 }
-function from_candid_SuggestionReviewStatus_n332(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n333(_uploadFile, _downloadFile, value);
+function from_candid_SuggestionReviewStatus_n351(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n352(_uploadFile, _downloadFile, value);
 }
-function from_candid_SuggestionReviewSummary_n329(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n330(_uploadFile, _downloadFile, value);
+function from_candid_SuggestionReviewSummary_n348(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n349(_uploadFile, _downloadFile, value);
 }
-function from_candid_SuggestionReview_n186(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n187(_uploadFile, _downloadFile, value);
+function from_candid_SuggestionReview_n201(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n202(_uploadFile, _downloadFile, value);
 }
-function from_candid_SuggestionState_n191(_uploadFile, _downloadFile, value) {
-	return "open" in value ? "open" : "accepted" in value ? "accepted" : "declined" in value ? "declined" : value;
+function from_candid_SuggestionState_n206(_uploadFile, _downloadFile, value) {
+	return "open" in value ? SuggestionState.open : "accepted" in value ? SuggestionState.accepted : "declined" in value ? SuggestionState.declined : value;
 }
-function from_candid_Suggestion_n183(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n184(_uploadFile, _downloadFile, value);
+function from_candid_Suggestion_n198(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n199(_uploadFile, _downloadFile, value);
 }
-function from_candid_TemplateLoadResult_n367(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n368(_uploadFile, _downloadFile, value);
+function from_candid_TemplateLoadResult_n388(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n389(_uploadFile, _downloadFile, value);
 }
 function from_candid_TemplatePosition_n58(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n59(_uploadFile, _downloadFile, value);
@@ -39032,127 +39280,139 @@ function from_candid_TemplatePosition_n58(_uploadFile, _downloadFile, value) {
 function from_candid_TemplateScheduleEvent_n53(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n54(_uploadFile, _downloadFile, value);
 }
-function from_candid_TodayView_n249(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n250(_uploadFile, _downloadFile, value);
-}
-function from_candid_TrainerNoteView_n348(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n349(_uploadFile, _downloadFile, value);
-}
-function from_candid_UnassignedRoadieRow_n351(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n352(_uploadFile, _downloadFile, value);
-}
-function from_candid_UniformCheckoffItem_n262(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n263(_uploadFile, _downloadFile, value);
-}
-function from_candid_UniformCheckoffView_n259(_uploadFile, _downloadFile, value) {
-	return from_candid_record_n260(_uploadFile, _downloadFile, value);
-}
-function from_candid_UniformHouseFilter_n267(_uploadFile, _downloadFile, value) {
-	return "all" in value ? "all" : "boh" in value ? "boh" : "foh" in value ? "foh" : value;
-}
-function from_candid_UniformItemType_n66(_uploadFile, _downloadFile, value) {
-	return "count" in value ? "count" : "checkbox" in value ? "checkbox" : value;
-}
-function from_candid_UniformOrderView_n265(_uploadFile, _downloadFile, value) {
+function from_candid_TodayView_n265(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n266(_uploadFile, _downloadFile, value);
 }
-function from_candid_UserRole_n84(_uploadFile, _downloadFile, value) {
-	return "admin" in value ? "admin" : "user" in value ? "user" : "guest" in value ? "guest" : value;
+function from_candid_TrainerNoteView_n369(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n370(_uploadFile, _downloadFile, value);
 }
-function from_candid_Value_n73(_uploadFile, _downloadFile, value) {
-	return from_candid_variant_n74(_uploadFile, _downloadFile, value);
+function from_candid_UnassignedRoadieRow_n372(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n373(_uploadFile, _downloadFile, value);
+}
+function from_candid_UniformCheckoffItem_n278(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n279(_uploadFile, _downloadFile, value);
+}
+function from_candid_UniformCheckoffView_n275(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n276(_uploadFile, _downloadFile, value);
+}
+function from_candid_UniformHouseFilter_n283(_uploadFile, _downloadFile, value) {
+	return "all" in value ? UniformHouseFilter.all : "boh" in value ? UniformHouseFilter.boh : "foh" in value ? UniformHouseFilter.foh : value;
+}
+function from_candid_UniformItemType_n66(_uploadFile, _downloadFile, value) {
+	return "count" in value ? UniformItemType.count : "checkbox" in value ? UniformItemType.checkbox : value;
+}
+function from_candid_UniformOrderView_n281(_uploadFile, _downloadFile, value) {
+	return from_candid_record_n282(_uploadFile, _downloadFile, value);
+}
+function from_candid_UserRole_n95(_uploadFile, _downloadFile, value) {
+	return "admin" in value ? UserRole.admin : "user" in value ? UserRole.user : "guest" in value ? UserRole.guest : value;
+}
+function from_candid_Value_n84(_uploadFile, _downloadFile, value) {
+	return from_candid_variant_n85(_uploadFile, _downloadFile, value);
 }
 function from_candid_Weekday_n36(_uploadFile, _downloadFile, value) {
-	return "fri" in value ? "fri" : "mon" in value ? "mon" : "sat" in value ? "sat" : "sun" in value ? "sun" : "thu" in value ? "thu" : "tue" in value ? "tue" : "wed" in value ? "wed" : value;
+	return "fri" in value ? Weekday.fri : "mon" in value ? Weekday.mon : "sat" in value ? Weekday.sat : "sun" in value ? Weekday.sun : "thu" in value ? Weekday.thu : "tue" in value ? Weekday.tue : "wed" in value ? Weekday.wed : value;
 }
 function from_candid__ImmutableObjectStorageRefillResult_n4(_uploadFile, _downloadFile, value) {
 	return from_candid_record_n5(_uploadFile, _downloadFile, value);
 }
-function from_candid_opt_n120(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_PretendDate_n121(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n102(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_CheckInState_n103(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n124(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_DemoRole_n125(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n104(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n126(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_EventCrewView_n127(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n108(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n109(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
 }
 function from_candid_opt_n134(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_FinalSignOffView_n135(_uploadFile, _downloadFile, value[0]);
+	return value.length === 0 ? null : from_candid_PretendDate_n135(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n152(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_AccessGrant_n153(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n138(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_DemoRole_n139(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n155(_uploadFile, _downloadFile, value) {
+function from_candid_opt_n140(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_EventCrewView_n141(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n148(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_FinalSignOffView_n149(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n166(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_AccessGrant_n167(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n169(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
-}
-function from_candid_opt_n157(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_StaffProfile_n158(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n160(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
-}
-function from_candid_opt_n161(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
-}
-function from_candid_opt_n162(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_MyCrewView_n163(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n168(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_RoadieStage_n169(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_opt_n171(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_MyGroupView_n172(_uploadFile, _downloadFile, value[0]);
+	return value.length === 0 ? null : from_candid_StaffProfile_n172(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n174(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n175(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n176(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
 }
 function from_candid_opt_n177(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_MyCrewView_n178(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n183(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_RoadieStage_n184(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n186(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_MyGroupView_n187(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n192(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n189(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_SuggestionClosure_n190(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n204(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_SuggestionClosure_n205(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n195(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
-}
-function from_candid_opt_n205(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_OrientationCheckoff_n206(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n211(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_OrientationSessionView_n212(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n214(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
-}
-function from_candid_opt_n218(_uploadFile, _downloadFile, value) {
+function from_candid_opt_n210(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
 function from_candid_opt_n220(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_Roadie_n221(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n224(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
-}
-function from_candid_opt_n225(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
+	return value.length === 0 ? null : from_candid_OrientationCheckoff_n221(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_opt_n226(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_ContactSet_n95(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n227(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_ArchiveReason_n228(_uploadFile, _downloadFile, value[0]);
+	return value.length === 0 ? null : from_candid_OrientationSessionView_n227(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_opt_n232(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_ShiftBoardView_n233(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n238(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_SignupSubmission_n239(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n251(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n258(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_UniformCheckoffView_n259(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n234(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_Roadie_n235(_uploadFile, _downloadFile, value[0]);
 }
-function from_candid_opt_n298(_uploadFile, _downloadFile, value) {
+function from_candid_opt_n238(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n239(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n240(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_ContactSet_n106(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n241(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_ArchiveReason_n242(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n248(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_ShiftBoardView_n249(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n254(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_SignupSubmission_n255(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n267(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : value[0];
+}
+function from_candid_opt_n274(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_UniformCheckoffView_n275(_uploadFile, _downloadFile, value[0]);
+}
+function from_candid_opt_n317(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : from_candid_Shift_n38(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_opt_n32(_uploadFile, _downloadFile, value) {
@@ -39161,8 +39421,8 @@ function from_candid_opt_n32(_uploadFile, _downloadFile, value) {
 function from_candid_opt_n33(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n334(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_ReviewChoice_n188(_uploadFile, _downloadFile, value[0]);
+function from_candid_opt_n353(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_ReviewChoice_n203(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_opt_n39(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
@@ -39179,52 +39439,73 @@ function from_candid_opt_n6(_uploadFile, _downloadFile, value) {
 function from_candid_opt_n7(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n80(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
-}
-function from_candid_opt_n85(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_CheckInBoardView_n86(_uploadFile, _downloadFile, value[0]);
-}
 function from_candid_opt_n91(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : from_candid_CheckInState_n92(_uploadFile, _downloadFile, value[0]);
-}
-function from_candid_opt_n93(_uploadFile, _downloadFile, value) {
 	return value.length === 0 ? null : value[0];
 }
-function from_candid_opt_n97(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
-}
-function from_candid_opt_n98(_uploadFile, _downloadFile, value) {
-	return value.length === 0 ? null : value[0];
+function from_candid_opt_n96(_uploadFile, _downloadFile, value) {
+	return value.length === 0 ? null : from_candid_CheckInBoardView_n97(_uploadFile, _downloadFile, value[0]);
 }
 function from_candid_record_n101(_uploadFile, _downloadFile, value) {
+	return {
+		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
+		roadieId: value.roadieId,
+		name: value.name,
+		lateAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.lateAt)),
+		state: record_opt_to_undefined(from_candid_opt_n102(_uploadFile, _downloadFile, value.state)),
+		excused: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.excused)),
+		photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo))
+	};
+}
+function from_candid_record_n107(_uploadFile, _downloadFile, value) {
+	return {
+		managerSignedAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.managerSignedAt)),
+		managerSignedBy: record_opt_to_undefined(from_candid_opt_n108(_uploadFile, _downloadFile, value.managerSignedBy)),
+		availabilitySignedAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.availabilitySignedAt)),
+		is18OrOlder: value.is18OrOlder,
+		email: value.email,
+		availabilitySignature: record_opt_to_undefined(from_candid_opt_n109(_uploadFile, _downloadFile, value.availabilitySignature)),
+		availability: from_candid_vec_n110(_uploadFile, _downloadFile, value.availability),
+		availabilityResignPending: value.availabilityResignPending,
+		is21OrOlder: value.is21OrOlder,
+		availabilityHours: from_candid_vec_n113(_uploadFile, _downloadFile, value.availabilityHours),
+		managerSignature: record_opt_to_undefined(from_candid_opt_n109(_uploadFile, _downloadFile, value.managerSignature))
+	};
+}
+function from_candid_record_n112(_uploadFile, _downloadFile, value) {
 	return {
 		day: from_candid_Weekday_n36(_uploadFile, _downloadFile, value.day),
 		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift)
 	};
 }
-function from_candid_record_n103(_uploadFile, _downloadFile, value) {
+function from_candid_record_n115(_uploadFile, _downloadFile, value) {
+	return {
+		day: from_candid_Weekday_n36(_uploadFile, _downloadFile, value.day),
+		earliestStart: value.earliestStart,
+		latestEnd: value.latestEnd
+	};
+}
+function from_candid_record_n117(_uploadFile, _downloadFile, value) {
 	return {
 		boh: value.boh,
 		foh: value.foh,
-		positions: from_candid_vec_n104(_uploadFile, _downloadFile, value.positions)
+		positions: from_candid_vec_n118(_uploadFile, _downloadFile, value.positions)
 	};
 }
-function from_candid_record_n106(_uploadFile, _downloadFile, value) {
+function from_candid_record_n120(_uploadFile, _downloadFile, value) {
 	return {
 		shiftsNeeded: value.shiftsNeeded,
 		hasGrid: value.hasGrid,
 		shortShifts: value.shortShifts,
 		house: from_candid_House_n60(_uploadFile, _downloadFile, value.house),
-		cells: from_candid_vec_n107(_uploadFile, _downloadFile, value.cells),
-		shortShiftList: from_candid_vec_n110(_uploadFile, _downloadFile, value.shortShiftList),
+		cells: from_candid_vec_n121(_uploadFile, _downloadFile, value.cells),
+		shortShiftList: from_candid_vec_n124(_uploadFile, _downloadFile, value.shortShiftList),
 		positionName: value.positionName,
 		positionId: value.positionId,
 		shiftCapacity: value.shiftCapacity,
 		stillToHire: value.stillToHire
 	};
 }
-function from_candid_record_n109(_uploadFile, _downloadFile, value) {
+function from_candid_record_n123(_uploadFile, _downloadFile, value) {
 	return {
 		day: from_candid_Weekday_n36(_uploadFile, _downloadFile, value.day),
 		needed: value.needed,
@@ -39234,17 +39515,17 @@ function from_candid_record_n109(_uploadFile, _downloadFile, value) {
 		covered: value.covered
 	};
 }
-function from_candid_record_n112(_uploadFile, _downloadFile, value) {
+function from_candid_record_n126(_uploadFile, _downloadFile, value) {
 	return {
 		day: from_candid_Weekday_n36(_uploadFile, _downloadFile, value.day),
 		count: value.count,
 		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift)
 	};
 }
-function from_candid_record_n114(_uploadFile, _downloadFile, value) {
+function from_candid_record_n128(_uploadFile, _downloadFile, value) {
 	return {
-		boh: from_candid_vec_n115(_uploadFile, _downloadFile, value.boh),
-		foh: from_candid_vec_n115(_uploadFile, _downloadFile, value.foh),
+		boh: from_candid_vec_n129(_uploadFile, _downloadFile, value.boh),
+		foh: from_candid_vec_n129(_uploadFile, _downloadFile, value.foh),
 		active: value.active,
 		hired: value.hired,
 		pending: value.pending,
@@ -39254,7 +39535,7 @@ function from_candid_record_n114(_uploadFile, _downloadFile, value) {
 		buildToTotal: value.buildToTotal
 	};
 }
-function from_candid_record_n117(_uploadFile, _downloadFile, value) {
+function from_candid_record_n131(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		openingBuildTo: value.openingBuildTo,
@@ -39274,27 +39555,27 @@ function from_candid_record_n117(_uploadFile, _downloadFile, value) {
 		needsAlcoholCert: value.needsAlcoholCert
 	};
 }
-function from_candid_record_n119(_uploadFile, _downloadFile, value) {
+function from_candid_record_n133(_uploadFile, _downloadFile, value) {
 	return {
-		autoOffAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.autoOffAt)),
-		turnedOnAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.turnedOnAt)),
-		pretendDate: record_opt_to_undefined(from_candid_opt_n120(_uploadFile, _downloadFile, value.pretendDate)),
-		demoRole: record_opt_to_undefined(from_candid_opt_n124(_uploadFile, _downloadFile, value.demoRole)),
-		demoTrainerAs: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.demoTrainerAs)),
+		autoOffAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.autoOffAt)),
+		turnedOnAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.turnedOnAt)),
+		pretendDate: record_opt_to_undefined(from_candid_opt_n134(_uploadFile, _downloadFile, value.pretendDate)),
+		demoRole: record_opt_to_undefined(from_candid_opt_n138(_uploadFile, _downloadFile, value.demoRole)),
+		demoTrainerAs: record_opt_to_undefined(from_candid_opt_n108(_uploadFile, _downloadFile, value.demoTrainerAs)),
 		enabled: value.enabled,
 		demoTrainerStations: value.demoTrainerStations,
-		demoManagerAs: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.demoManagerAs))
+		demoManagerAs: record_opt_to_undefined(from_candid_opt_n108(_uploadFile, _downloadFile, value.demoManagerAs))
 	};
 }
-function from_candid_record_n122(_uploadFile, _downloadFile, value) {
+function from_candid_record_n136(_uploadFile, _downloadFile, value) {
 	return {
 		day: value.day,
-		shift: from_candid_DemoShift_n123(_uploadFile, _downloadFile, value.shift)
+		shift: from_candid_DemoShift_n137(_uploadFile, _downloadFile, value.shift)
 	};
 }
-function from_candid_record_n128(_uploadFile, _downloadFile, value) {
+function from_candid_record_n142(_uploadFile, _downloadFile, value) {
 	return {
-		roadies: from_candid_vec_n129(_uploadFile, _downloadFile, value.roadies),
+		roadies: from_candid_vec_n143(_uploadFile, _downloadFile, value.roadies),
 		eventId: value.eventId,
 		cancelled: value.cancelled,
 		name: value.name,
@@ -39305,46 +39586,46 @@ function from_candid_record_n128(_uploadFile, _downloadFile, value) {
 		place: value.place
 	};
 }
-function from_candid_record_n131(_uploadFile, _downloadFile, value) {
+function from_candid_record_n145(_uploadFile, _downloadFile, value) {
 	return {
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		roadieId: value.roadieId,
 		name: value.name,
-		answer: from_candid_EventAnswer_n132(_uploadFile, _downloadFile, value.answer),
-		updatedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.updatedAt)),
-		updatedBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.updatedBy)),
-		attendance: from_candid_EventAttendance_n133(_uploadFile, _downloadFile, value.attendance),
+		answer: from_candid_EventAnswer_n146(_uploadFile, _downloadFile, value.answer),
+		updatedAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.updatedAt)),
+		updatedBy: record_opt_to_undefined(from_candid_opt_n108(_uploadFile, _downloadFile, value.updatedBy)),
+		attendance: from_candid_EventAttendance_n147(_uploadFile, _downloadFile, value.attendance),
 		followUpDue: value.followUpDue,
-		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo)),
+		photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo)),
 		reason: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.reason)),
 		followUpNote: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.followUpNote))
 	};
 }
-function from_candid_record_n136(_uploadFile, _downloadFile, value) {
+function from_candid_record_n150(_uploadFile, _downloadFile, value) {
 	return {
 		roadieId: value.roadieId,
 		isDemo: value.isDemo,
 		signedByName: value.signedByName,
 		signedAt: value.signedAt,
 		signedBy: value.signedBy,
-		outcome: from_candid_SignOffOutcome_n137(_uploadFile, _downloadFile, value.outcome),
+		outcome: from_candid_SignOffOutcome_n151(_uploadFile, _downloadFile, value.outcome),
 		futureTrainer: value.futureTrainer
 	};
 }
-function from_candid_record_n142(_uploadFile, _downloadFile, value) {
+function from_candid_record_n156(_uploadFile, _downloadFile, value) {
 	return {
-		groups: from_candid_vec_n143(_uploadFile, _downloadFile, value.groups),
-		labels: from_candid_vec_n147(_uploadFile, _downloadFile, value.labels)
+		groups: from_candid_vec_n157(_uploadFile, _downloadFile, value.groups),
+		labels: from_candid_vec_n161(_uploadFile, _downloadFile, value.labels)
 	};
 }
-function from_candid_record_n145(_uploadFile, _downloadFile, value) {
+function from_candid_record_n159(_uploadFile, _downloadFile, value) {
 	return {
 		noAnswer: value.noAnswer,
 		answers: value.answers,
-		category: from_candid_GiftBagCategory_n146(_uploadFile, _downloadFile, value.category)
+		category: from_candid_GiftBagCategory_n160(_uploadFile, _downloadFile, value.category)
 	};
 }
-function from_candid_record_n149(_uploadFile, _downloadFile, value) {
+function from_candid_record_n163(_uploadFile, _downloadFile, value) {
 	return {
 		roadieId: value.roadieId,
 		house: from_candid_House_n60(_uploadFile, _downloadFile, value.house),
@@ -39358,25 +39639,25 @@ function from_candid_record_n149(_uploadFile, _downloadFile, value) {
 		drink: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.drink))
 	};
 }
-function from_candid_record_n151(_uploadFile, _downloadFile, value) {
+function from_candid_record_n165(_uploadFile, _downloadFile, value) {
 	return {
-		demoRole: record_opt_to_undefined(from_candid_opt_n124(_uploadFile, _downloadFile, value.demoRole)),
-		grant: record_opt_to_undefined(from_candid_opt_n152(_uploadFile, _downloadFile, value.grant))
+		demoRole: record_opt_to_undefined(from_candid_opt_n138(_uploadFile, _downloadFile, value.demoRole)),
+		grant: record_opt_to_undefined(from_candid_opt_n166(_uploadFile, _downloadFile, value.grant))
 	};
 }
-function from_candid_record_n154(_uploadFile, _downloadFile, value) {
+function from_candid_record_n168(_uploadFile, _downloadFile, value) {
 	return {
 		principal: value.principal,
-		linkedRoadieId: record_opt_to_undefined(from_candid_opt_n155(_uploadFile, _downloadFile, value.linkedRoadieId)),
+		linkedRoadieId: record_opt_to_undefined(from_candid_opt_n169(_uploadFile, _downloadFile, value.linkedRoadieId)),
 		approvedAt: value.approvedAt,
 		approvedBy: value.approvedBy,
-		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
-		staffProfile: record_opt_to_undefined(from_candid_opt_n157(_uploadFile, _downloadFile, value.staffProfile)),
+		role: from_candid_Role_n170(_uploadFile, _downloadFile, value.role),
+		staffProfile: record_opt_to_undefined(from_candid_opt_n171(_uploadFile, _downloadFile, value.staffProfile)),
 		trainerPositionIds: value.trainerPositionIds,
-		accessEndsAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.accessEndsAt))
+		accessEndsAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.accessEndsAt))
 	};
 }
-function from_candid_record_n159(_uploadFile, _downloadFile, value) {
+function from_candid_record_n173(_uploadFile, _downloadFile, value) {
 	return {
 		title: value.title,
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
@@ -39388,29 +39669,29 @@ function from_candid_record_n159(_uploadFile, _downloadFile, value) {
 		hometown: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.hometown)),
 		fullName: value.fullName,
 		favoriteTeam: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteTeam)),
-		workPhone: record_opt_to_undefined(from_candid_opt_n40(_uploadFile, _downloadFile, value.workPhone)),
+		workPhone: record_opt_to_undefined(from_candid_opt_n174(_uploadFile, _downloadFile, value.workPhone)),
 		favoriteDrink: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteDrink)),
 		trainerPositionIds: value.trainerPositionIds,
 		preferredName: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.preferredName)),
-		shirtSize: record_opt_to_undefined(from_candid_opt_n160(_uploadFile, _downloadFile, value.shirtSize)),
+		shirtSize: record_opt_to_undefined(from_candid_opt_n175(_uploadFile, _downloadFile, value.shirtSize)),
 		homeStoreNumber: value.homeStoreNumber,
-		hatSize: record_opt_to_undefined(from_candid_opt_n161(_uploadFile, _downloadFile, value.hatSize)),
-		requestedRole: from_candid_Role_n156(_uploadFile, _downloadFile, value.requestedRole),
-		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo)),
+		hatSize: record_opt_to_undefined(from_candid_opt_n176(_uploadFile, _downloadFile, value.hatSize)),
+		requestedRole: from_candid_Role_n170(_uploadFile, _downloadFile, value.requestedRole),
+		photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo)),
 		homeStoreCity: value.homeStoreCity,
 		funFact: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.funFact)),
 		hobbies: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.hobbies)),
 		favoriteColor: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteColor))
 	};
 }
-function from_candid_record_n164(_uploadFile, _downloadFile, value) {
+function from_candid_record_n179(_uploadFile, _downloadFile, value) {
 	return {
-		roadies: from_candid_vec_n165(_uploadFile, _downloadFile, value.roadies),
+		roadies: from_candid_vec_n180(_uploadFile, _downloadFile, value.roadies),
 		crewId: value.crewId,
 		crewName: value.crewName
 	};
 }
-function from_candid_record_n167(_uploadFile, _downloadFile, value) {
+function from_candid_record_n182(_uploadFile, _downloadFile, value) {
 	return {
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		roadieId: value.roadieId,
@@ -39419,26 +39700,27 @@ function from_candid_record_n167(_uploadFile, _downloadFile, value) {
 		atRiskEvents: value.atRiskEvents,
 		positionName: value.positionName,
 		positionId: value.positionId,
-		stage: record_opt_to_undefined(from_candid_opt_n168(_uploadFile, _downloadFile, value.stage)),
-		rosterState: from_candid_RosterState_n170(_uploadFile, _downloadFile, value.rosterState),
+		stage: record_opt_to_undefined(from_candid_opt_n183(_uploadFile, _downloadFile, value.stage)),
+		rosterState: from_candid_RosterState_n185(_uploadFile, _downloadFile, value.rosterState),
 		paperworkDone: value.paperworkDone,
 		paperworkStep: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.paperworkStep)),
 		paperworkTotal: value.paperworkTotal,
 		absentToday: value.absentToday,
 		checkIns: value.checkIns,
-		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
+		photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo)),
+		needsContact: value.needsContact
 	};
 }
-function from_candid_record_n173(_uploadFile, _downloadFile, value) {
+function from_candid_record_n188(_uploadFile, _downloadFile, value) {
 	return {
-		roadies: from_candid_vec_n174(_uploadFile, _downloadFile, value.roadies),
+		roadies: from_candid_vec_n189(_uploadFile, _downloadFile, value.roadies),
 		eventId: value.eventId,
 		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift),
 		shiftLabel: value.shiftLabel,
 		capacity: value.capacity
 	};
 }
-function from_candid_record_n176(_uploadFile, _downloadFile, value) {
+function from_candid_record_n191(_uploadFile, _downloadFile, value) {
 	return {
 		markedUnavailable: value.markedUnavailable,
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
@@ -39446,106 +39728,106 @@ function from_candid_record_n176(_uploadFile, _downloadFile, value) {
 		name: value.name,
 		positionCode: value.positionCode,
 		positionId: value.positionId,
-		stage: record_opt_to_undefined(from_candid_opt_n168(_uploadFile, _downloadFile, value.stage)),
+		stage: record_opt_to_undefined(from_candid_opt_n183(_uploadFile, _downloadFile, value.stage)),
 		paperworkStep: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.paperworkStep)),
-		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
-	};
-}
-function from_candid_record_n179(_uploadFile, _downloadFile, value) {
-	return {
-		lastSentAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.lastSentAt)),
-		lastRecipientCount: value.lastRecipientCount
-	};
-}
-function from_candid_record_n181(_uploadFile, _downloadFile, value) {
-	return {
-		suggestions: from_candid_vec_n182(_uploadFile, _downloadFile, value.suggestions),
-		questionId: value.questionId,
-		comments: from_candid_vec_n192(_uploadFile, _downloadFile, value.comments)
-	};
-}
-function from_candid_record_n184(_uploadFile, _downloadFile, value) {
-	return {
-		id: value.id,
-		discussionEndsAt: value.discussionEndsAt,
-		reviews: from_candid_vec_n185(_uploadFile, _downloadFile, value.reviews),
-		note: value.note,
-		createdAt: value.createdAt,
-		author: value.author,
-		closure: record_opt_to_undefined(from_candid_opt_n189(_uploadFile, _downloadFile, value.closure)),
-		state: from_candid_SuggestionState_n191(_uploadFile, _downloadFile, value.state),
-		proposedAnswer: value.proposedAnswer,
-		workedInAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.workedInAt)),
-		workedInBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.workedInBy)),
-		decidedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.decidedAt)),
-		decidedBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.decidedBy))
-	};
-}
-function from_candid_record_n187(_uploadFile, _downloadFile, value) {
-	return {
-		reviewedAt: value.reviewedAt,
-		comment: value.comment,
-		choice: from_candid_ReviewChoice_n188(_uploadFile, _downloadFile, value.choice),
-		reviewer: value.reviewer
+		photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo))
 	};
 }
 function from_candid_record_n194(_uploadFile, _downloadFile, value) {
 	return {
+		lastSentAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.lastSentAt)),
+		lastRecipientCount: value.lastRecipientCount
+	};
+}
+function from_candid_record_n196(_uploadFile, _downloadFile, value) {
+	return {
+		suggestions: from_candid_vec_n197(_uploadFile, _downloadFile, value.suggestions),
+		questionId: value.questionId,
+		comments: from_candid_vec_n207(_uploadFile, _downloadFile, value.comments)
+	};
+}
+function from_candid_record_n199(_uploadFile, _downloadFile, value) {
+	return {
 		id: value.id,
-		suggestionId: record_opt_to_undefined(from_candid_opt_n195(_uploadFile, _downloadFile, value.suggestionId)),
+		discussionEndsAt: value.discussionEndsAt,
+		reviews: from_candid_vec_n200(_uploadFile, _downloadFile, value.reviews),
+		note: value.note,
+		createdAt: value.createdAt,
+		author: value.author,
+		closure: record_opt_to_undefined(from_candid_opt_n204(_uploadFile, _downloadFile, value.closure)),
+		state: from_candid_SuggestionState_n206(_uploadFile, _downloadFile, value.state),
+		proposedAnswer: value.proposedAnswer,
+		workedInAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.workedInAt)),
+		workedInBy: record_opt_to_undefined(from_candid_opt_n108(_uploadFile, _downloadFile, value.workedInBy)),
+		decidedAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.decidedAt)),
+		decidedBy: record_opt_to_undefined(from_candid_opt_n108(_uploadFile, _downloadFile, value.decidedBy))
+	};
+}
+function from_candid_record_n202(_uploadFile, _downloadFile, value) {
+	return {
+		reviewedAt: value.reviewedAt,
+		comment: value.comment,
+		choice: from_candid_ReviewChoice_n203(_uploadFile, _downloadFile, value.choice),
+		reviewer: value.reviewer
+	};
+}
+function from_candid_record_n209(_uploadFile, _downloadFile, value) {
+	return {
+		id: value.id,
+		suggestionId: record_opt_to_undefined(from_candid_opt_n210(_uploadFile, _downloadFile, value.suggestionId)),
 		createdAt: value.createdAt,
 		text: value.text,
 		author: value.author
 	};
 }
-function from_candid_record_n197(_uploadFile, _downloadFile, value) {
+function from_candid_record_n212(_uploadFile, _downloadFile, value) {
 	return {
 		daysOverdue: value.daysOverdue,
 		finishBy: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.finishBy)),
 		daysLeft: value.daysLeft
 	};
 }
-function from_candid_record_n200(_uploadFile, _downloadFile, value) {
+function from_candid_record_n215(_uploadFile, _downloadFile, value) {
 	return {
 		at: value.at,
 		by: value.by,
 		id: value.id,
 		newAnswer: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.newAnswer)),
-		kind: from_candid_QuestionChangeKind_n201(_uploadFile, _downloadFile, value.kind),
+		kind: from_candid_QuestionChangeKind_n216(_uploadFile, _downloadFile, value.kind),
 		oldAnswer: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.oldAnswer)),
 		questionId: value.questionId
 	};
 }
-function from_candid_record_n204(_uploadFile, _downloadFile, value) {
+function from_candid_record_n219(_uploadFile, _downloadFile, value) {
 	return {
 		pendingCount: value.pendingCount,
 		principal: value.principal,
 		displayName: value.displayName,
 		ownedCount: value.ownedCount,
 		approvedCount: value.approvedCount,
-		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
+		role: from_candid_Role_n170(_uploadFile, _downloadFile, value.role),
 		nudgedToday: value.nudgedToday
 	};
 }
-function from_candid_record_n207(_uploadFile, _downloadFile, value) {
+function from_candid_record_n222(_uploadFile, _downloadFile, value) {
 	return {
 		hatsCount: value.hatsCount,
 		roadieId: value.roadieId,
-		paySetup: from_candid_PaySetup_n208(_uploadFile, _downloadFile, value.paySetup),
+		paySetup: from_candid_PaySetup_n223(_uploadFile, _downloadFile, value.paySetup),
 		uniformCounts: value.uniformCounts,
 		paperworkItems: value.paperworkItems,
 		isDemo: value.isDemo,
 		paperworkDates: value.paperworkDates,
-		paidDates: from_candid_vec_n209(_uploadFile, _downloadFile, value.paidDates),
+		paidDates: from_candid_vec_n224(_uploadFile, _downloadFile, value.paidDates),
 		updatedAt: value.updatedAt,
 		uniformItems: value.uniformItems,
 		shirtsCount: value.shirtsCount
 	};
 }
-function from_candid_record_n213(_uploadFile, _downloadFile, value) {
+function from_candid_record_n228(_uploadFile, _downloadFile, value) {
 	return {
-		end: record_opt_to_undefined(from_candid_opt_n214(_uploadFile, _downloadFile, value.end)),
-		roadies: from_candid_vec_n215(_uploadFile, _downloadFile, value.roadies),
+		end: record_opt_to_undefined(from_candid_opt_n40(_uploadFile, _downloadFile, value.end)),
+		roadies: from_candid_vec_n229(_uploadFile, _downloadFile, value.roadies),
 		eventId: value.eventId,
 		name: value.name,
 		assignedCount: value.assignedCount,
@@ -39553,7 +39835,7 @@ function from_candid_record_n213(_uploadFile, _downloadFile, value) {
 		start: value.start
 	};
 }
-function from_candid_record_n217(_uploadFile, _downloadFile, value) {
+function from_candid_record_n231(_uploadFile, _downloadFile, value) {
 	return {
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		noShow: value.noShow,
@@ -39562,45 +39844,50 @@ function from_candid_record_n217(_uploadFile, _downloadFile, value) {
 		name: value.name,
 		positionName: value.positionName,
 		positionId: value.positionId,
-		crewId: record_opt_to_undefined(from_candid_opt_n218(_uploadFile, _downloadFile, value.crewId)),
-		stage: record_opt_to_undefined(from_candid_opt_n168(_uploadFile, _downloadFile, value.stage)),
-		rosterState: from_candid_RosterState_n170(_uploadFile, _downloadFile, value.rosterState),
+		crewId: record_opt_to_undefined(from_candid_opt_n232(_uploadFile, _downloadFile, value.crewId)),
+		stage: record_opt_to_undefined(from_candid_opt_n183(_uploadFile, _downloadFile, value.stage)),
+		rosterState: from_candid_RosterState_n185(_uploadFile, _downloadFile, value.rosterState),
 		paperworkStep: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.paperworkStep)),
-		paperworkStatus: from_candid_PaperworkStatus_n219(_uploadFile, _downloadFile, value.paperworkStatus),
+		paperworkStatus: from_candid_PaperworkStatus_n233(_uploadFile, _downloadFile, value.paperworkStatus),
 		crewName: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.crewName)),
-		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
+		photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo))
 	};
 }
-function from_candid_record_n222(_uploadFile, _downloadFile, value) {
+function from_candid_record_n236(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
-		status: from_candid_RoadieStatus_n223(_uploadFile, _downloadFile, value.status),
-		orientationEventId: record_opt_to_undefined(from_candid_opt_n224(_uploadFile, _downloadFile, value.orientationEventId)),
+		status: from_candid_RoadieStatus_n237(_uploadFile, _downloadFile, value.status),
+		orientationEventId: record_opt_to_undefined(from_candid_opt_n238(_uploadFile, _downloadFile, value.orientationEventId)),
 		mainPositionId: value.mainPositionId,
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
-		crossTrainedPositionId: record_opt_to_undefined(from_candid_opt_n225(_uploadFile, _downloadFile, value.crossTrainedPositionId)),
-		hireDate: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.hireDate)),
+		crossTrainedPositionId: record_opt_to_undefined(from_candid_opt_n239(_uploadFile, _downloadFile, value.crossTrainedPositionId)),
+		roadieNumber: record_opt_to_undefined(from_candid_opt_n7(_uploadFile, _downloadFile, value.roadieNumber)),
+		isHourly: value.isHourly,
+		hireDate: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.hireDate)),
 		corporateEmployeeId: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.corporateEmployeeId)),
-		contactSet: record_opt_to_undefined(from_candid_opt_n226(_uploadFile, _downloadFile, value.contactSet)),
+		contactSet: record_opt_to_undefined(from_candid_opt_n240(_uploadFile, _downloadFile, value.contactSet)),
 		isDemo: value.isDemo,
-		crewId: record_opt_to_undefined(from_candid_opt_n218(_uploadFile, _downloadFile, value.crewId)),
-		stage: record_opt_to_undefined(from_candid_opt_n168(_uploadFile, _downloadFile, value.stage)),
-		rosterState: from_candid_RosterState_n170(_uploadFile, _downloadFile, value.rosterState),
-		signedBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.signedBy)),
+		ppClassEventId: record_opt_to_undefined(from_candid_opt_n238(_uploadFile, _downloadFile, value.ppClassEventId)),
+		photoOriginal: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photoOriginal)),
+		crewId: record_opt_to_undefined(from_candid_opt_n232(_uploadFile, _downloadFile, value.crewId)),
+		stage: record_opt_to_undefined(from_candid_opt_n183(_uploadFile, _downloadFile, value.stage)),
+		rosterState: from_candid_RosterState_n185(_uploadFile, _downloadFile, value.rosterState),
+		signedBy: record_opt_to_undefined(from_candid_opt_n108(_uploadFile, _downloadFile, value.signedBy)),
 		birthdayMonthDay: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.birthdayMonthDay)),
 		paperworkStep: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.paperworkStep)),
 		isMinor: value.isMinor,
 		checkIns: value.checkIns,
-		archivedReason: record_opt_to_undefined(from_candid_opt_n227(_uploadFile, _downloadFile, value.archivedReason)),
-		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo)),
+		archivedReason: record_opt_to_undefined(from_candid_opt_n241(_uploadFile, _downloadFile, value.archivedReason)),
+		photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo)),
 		hiredAt: value.hiredAt,
-		secondPositionId: record_opt_to_undefined(from_candid_opt_n225(_uploadFile, _downloadFile, value.secondPositionId)),
-		profile: from_candid_RoadieProfile_n230(_uploadFile, _downloadFile, value.profile),
+		secondPositionId: record_opt_to_undefined(from_candid_opt_n239(_uploadFile, _downloadFile, value.secondPositionId)),
+		profile: from_candid_RoadieProfile_n244(_uploadFile, _downloadFile, value.profile),
+		needsContact: from_candid_NeedsContact_n246(_uploadFile, _downloadFile, value.needsContact),
 		startDate: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.startDate)),
-		archivedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.archivedAt))
+		archivedAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.archivedAt))
 	};
 }
-function from_candid_record_n231(_uploadFile, _downloadFile, value) {
+function from_candid_record_n245(_uploadFile, _downloadFile, value) {
 	return {
 		favoriteSnack: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteSnack)),
 		positionAppliedFor: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.positionAppliedFor)),
@@ -39610,8 +39897,8 @@ function from_candid_record_n231(_uploadFile, _downloadFile, value) {
 		favoriteTeam: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteTeam)),
 		favoriteDrink: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteDrink)),
 		preferredName: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.preferredName)),
-		shirtSize: record_opt_to_undefined(from_candid_opt_n160(_uploadFile, _downloadFile, value.shirtSize)),
-		hatSize: record_opt_to_undefined(from_candid_opt_n161(_uploadFile, _downloadFile, value.hatSize)),
+		shirtSize: record_opt_to_undefined(from_candid_opt_n175(_uploadFile, _downloadFile, value.shirtSize)),
+		hatSize: record_opt_to_undefined(from_candid_opt_n176(_uploadFile, _downloadFile, value.hatSize)),
 		shiftsWantedPerWeek: record_opt_to_undefined(from_candid_opt_n7(_uploadFile, _downloadFile, value.shiftsWantedPerWeek)),
 		favoriteMovie: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteMovie)),
 		funFact: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.funFact)),
@@ -39620,111 +39907,46 @@ function from_candid_record_n231(_uploadFile, _downloadFile, value) {
 		weekdayLunch: record_opt_to_undefined(from_candid_opt_n6(_uploadFile, _downloadFile, value.weekdayLunch))
 	};
 }
-function from_candid_record_n234(_uploadFile, _downloadFile, value) {
+function from_candid_record_n247(_uploadFile, _downloadFile, value) {
 	return {
-		offThisShift: from_candid_vec_n174(_uploadFile, _downloadFile, value.offThisShift),
-		eventId: value.eventId,
-		groups: from_candid_vec_n235(_uploadFile, _downloadFile, value.groups),
-		isDemo: value.isDemo,
-		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift),
-		unassigned: from_candid_vec_n174(_uploadFile, _downloadFile, value.unassigned),
-		editedAt: value.editedAt
-	};
-}
-function from_candid_record_n237(_uploadFile, _downloadFile, value) {
-	return {
-		roadies: from_candid_vec_n174(_uploadFile, _downloadFile, value.roadies),
-		trainerPrincipal: value.trainerPrincipal,
-		capacity: value.capacity
-	};
-}
-function from_candid_record_n240(_uploadFile, _downloadFile, value) {
-	return {
-		id: value.id,
-		status: from_candid_SignupStatus_n241(_uploadFile, _downloadFile, value.status),
-		signature: record_opt_to_undefined(from_candid_opt_n98(_uploadFile, _downloadFile, value.signature)),
-		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
-		contactSet: from_candid_ContactSet_n95(_uploadFile, _downloadFile, value.contactSet),
-		submittedAt: value.submittedAt,
-		isDemo: value.isDemo,
-		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo)),
-		profile: from_candid_RoadieProfile_n230(_uploadFile, _downloadFile, value.profile)
-	};
-}
-function from_candid_record_n244(_uploadFile, _downloadFile, value) {
-	return {
-		storeNumber: value.storeNumber,
-		appName: value.appName,
-		openingDate: value.openingDate,
-		locationName: value.locationName,
-		positions: from_candid_vec_n115(_uploadFile, _downloadFile, value.positions),
-		timeZone: value.timeZone
-	};
-}
-function from_candid_record_n246(_uploadFile, _downloadFile, value) {
-	return {
-		amShiftEnd: value.amShiftEnd,
-		pmShiftStart: value.pmShiftStart,
-		storeNumber: value.storeNumber,
-		leaderTalkName: value.leaderTalkName,
-		appName: value.appName,
-		leaderTalkSize: value.leaderTalkSize,
-		logo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.logo)),
-		amShiftStart: value.amShiftStart,
-		openingDate: value.openingDate,
-		pmShiftEnd: value.pmShiftEnd,
-		trainingGroupSize: value.trainingGroupSize,
-		address: value.address,
-		secondaryLogo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.secondaryLogo)),
-		locationName: value.locationName,
-		timeZone: value.timeZone,
-		storePhone: value.storePhone
-	};
-}
-function from_candid_record_n248(_uploadFile, _downloadFile, value) {
-	return {
-		logo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.logo)),
-		secondaryLogo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.secondaryLogo))
+		active: value.active,
+		setAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.setAt)),
+		setBy: record_opt_to_undefined(from_candid_opt_n108(_uploadFile, _downloadFile, value.setBy)),
+		reason: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.reason))
 	};
 }
 function from_candid_record_n250(_uploadFile, _downloadFile, value) {
 	return {
-		checkIn: record_opt_to_undefined(from_candid_opt_n85(_uploadFile, _downloadFile, value.checkIn)),
-		nextEvent: record_opt_to_undefined(from_candid_opt_n251(_uploadFile, _downloadFile, value.nextEvent)),
-		shiftSummaries: from_candid_vec_n252(_uploadFile, _downloadFile, value.shiftSummaries),
-		myGroup: record_opt_to_undefined(from_candid_opt_n171(_uploadFile, _downloadFile, value.myGroup)),
-		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
-		myCrew: record_opt_to_undefined(from_candid_opt_n162(_uploadFile, _downloadFile, value.myCrew)),
-		openingQuestionsReadyForFinal: value.openingQuestionsReadyForFinal,
-		absentAlerts: from_candid_vec_n255(_uploadFile, _downloadFile, value.absentAlerts),
-		openingQuestionNudges: value.openingQuestionNudges
-	};
-}
-function from_candid_record_n254(_uploadFile, _downloadFile, value) {
-	return {
+		offThisShift: from_candid_vec_n189(_uploadFile, _downloadFile, value.offThisShift),
 		eventId: value.eventId,
-		total: value.total,
-		present: value.present,
-		late: value.late,
+		groups: from_candid_vec_n251(_uploadFile, _downloadFile, value.groups),
+		isDemo: value.isDemo,
 		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift),
-		shiftLabel: value.shiftLabel,
-		absent: value.absent
+		unassigned: from_candid_vec_n189(_uploadFile, _downloadFile, value.unassigned),
+		editedAt: value.editedAt
 	};
 }
-function from_candid_record_n257(_uploadFile, _downloadFile, value) {
+function from_candid_record_n253(_uploadFile, _downloadFile, value) {
+	return {
+		roadies: from_candid_vec_n189(_uploadFile, _downloadFile, value.roadies),
+		trainerPrincipal: value.trainerPrincipal,
+		capacity: value.capacity
+	};
+}
+function from_candid_record_n256(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
-		eventId: value.eventId,
+		status: from_candid_SignupStatus_n257(_uploadFile, _downloadFile, value.status),
+		signature: record_opt_to_undefined(from_candid_opt_n109(_uploadFile, _downloadFile, value.signature)),
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
-		roadieId: value.roadieId,
-		name: value.name,
-		createdAt: value.createdAt,
-		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift),
-		shiftLabel: value.shiftLabel,
-		excused: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.excused)),
-		phone: record_opt_to_undefined(from_candid_opt_n40(_uploadFile, _downloadFile, value.phone)),
-		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo)),
-		archived: value.archived
+		isHourly: value.isHourly,
+		contactSet: from_candid_ContactSet_n106(_uploadFile, _downloadFile, value.contactSet),
+		submittedAt: value.submittedAt,
+		isDemo: value.isDemo,
+		ppClassEventId: record_opt_to_undefined(from_candid_opt_n238(_uploadFile, _downloadFile, value.ppClassEventId)),
+		photoOriginal: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photoOriginal)),
+		photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo)),
+		profile: from_candid_RoadieProfile_n244(_uploadFile, _downloadFile, value.profile)
 	};
 }
 function from_candid_record_n26(_uploadFile, _downloadFile, value) {
@@ -39744,14 +39966,90 @@ function from_candid_record_n26(_uploadFile, _downloadFile, value) {
 }
 function from_candid_record_n260(_uploadFile, _downloadFile, value) {
 	return {
+		storeNumber: value.storeNumber,
+		appName: value.appName,
+		openingDate: value.openingDate,
+		locationName: value.locationName,
+		positions: from_candid_vec_n129(_uploadFile, _downloadFile, value.positions),
+		timeZone: value.timeZone
+	};
+}
+function from_candid_record_n262(_uploadFile, _downloadFile, value) {
+	return {
+		ppClassSize: value.ppClassSize,
+		amShiftEnd: value.amShiftEnd,
+		pmShiftStart: value.pmShiftStart,
+		storeNumber: value.storeNumber,
+		leaderTalkName: value.leaderTalkName,
+		appName: value.appName,
+		leaderTalkSize: value.leaderTalkSize,
+		logo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.logo)),
+		amShiftStart: value.amShiftStart,
+		openingDate: value.openingDate,
+		pmShiftEnd: value.pmShiftEnd,
+		trainingGroupSize: value.trainingGroupSize,
+		address: value.address,
+		secondaryLogo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.secondaryLogo)),
+		locationName: value.locationName,
+		timeZone: value.timeZone,
+		storePhone: value.storePhone
+	};
+}
+function from_candid_record_n264(_uploadFile, _downloadFile, value) {
+	return {
+		logo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.logo)),
+		secondaryLogo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.secondaryLogo))
+	};
+}
+function from_candid_record_n266(_uploadFile, _downloadFile, value) {
+	return {
+		checkIn: record_opt_to_undefined(from_candid_opt_n96(_uploadFile, _downloadFile, value.checkIn)),
+		nextEvent: record_opt_to_undefined(from_candid_opt_n267(_uploadFile, _downloadFile, value.nextEvent)),
+		shiftSummaries: from_candid_vec_n268(_uploadFile, _downloadFile, value.shiftSummaries),
+		myGroup: record_opt_to_undefined(from_candid_opt_n186(_uploadFile, _downloadFile, value.myGroup)),
+		role: from_candid_Role_n170(_uploadFile, _downloadFile, value.role),
+		myCrew: record_opt_to_undefined(from_candid_opt_n177(_uploadFile, _downloadFile, value.myCrew)),
+		openingQuestionsReadyForFinal: value.openingQuestionsReadyForFinal,
+		absentAlerts: from_candid_vec_n271(_uploadFile, _downloadFile, value.absentAlerts),
+		openingQuestionNudges: value.openingQuestionNudges
+	};
+}
+function from_candid_record_n270(_uploadFile, _downloadFile, value) {
+	return {
+		eventId: value.eventId,
+		total: value.total,
+		present: value.present,
+		late: value.late,
+		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift),
+		shiftLabel: value.shiftLabel,
+		absent: value.absent
+	};
+}
+function from_candid_record_n273(_uploadFile, _downloadFile, value) {
+	return {
+		id: value.id,
+		eventId: value.eventId,
+		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
+		roadieId: value.roadieId,
+		name: value.name,
+		createdAt: value.createdAt,
+		shift: from_candid_Shift_n38(_uploadFile, _downloadFile, value.shift),
+		shiftLabel: value.shiftLabel,
+		excused: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.excused)),
+		photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo)),
+		archived: value.archived
+	};
+}
+function from_candid_record_n276(_uploadFile, _downloadFile, value) {
+	return {
 		roadieId: value.roadieId,
 		missing: value.missing,
 		locked: value.locked,
 		complete: value.complete,
-		items: from_candid_vec_n261(_uploadFile, _downloadFile, value.items)
+		items: from_candid_vec_n277(_uploadFile, _downloadFile, value.items)
 	};
 }
-function from_candid_record_n263(_uploadFile, _downloadFile, value) {
+function from_candid_record_n279(_uploadFile, _downloadFile, value) {
 	return {
 		itemId: value.itemId,
 		checked: value.checked,
@@ -39760,32 +40058,32 @@ function from_candid_record_n263(_uploadFile, _downloadFile, value) {
 		itemType: from_candid_UniformItemType_n66(_uploadFile, _downloadFile, value.itemType)
 	};
 }
-function from_candid_record_n266(_uploadFile, _downloadFile, value) {
+function from_candid_record_n282(_uploadFile, _downloadFile, value) {
 	return {
 		rows: value.rows,
-		filter: from_candid_UniformHouseFilter_n267(_uploadFile, _downloadFile, value.filter),
+		filter: from_candid_UniformHouseFilter_n283(_uploadFile, _downloadFile, value.filter),
 		sizeUnknown: value.sizeUnknown,
 		totals: value.totals,
 		bufferPercent: value.bufferPercent
 	};
 }
-function from_candid_record_n279(_uploadFile, _downloadFile, value) {
+function from_candid_record_n295(_uploadFile, _downloadFile, value) {
 	return {
 		sectionTitle: value.sectionTitle,
 		message: value.message,
 		number: record_opt_to_undefined(from_candid_opt_n7(_uploadFile, _downloadFile, value.number))
 	};
 }
-function from_candid_record_n283(_uploadFile, _downloadFile, value) {
+function from_candid_record_n299(_uploadFile, _downloadFile, value) {
 	return {
 		principal: value.principal,
 		displayName: value.displayName,
-		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
+		role: from_candid_Role_n170(_uploadFile, _downloadFile, value.role),
 		lastHeartbeatAt: value.lastHeartbeatAt,
 		signedInAt: value.signedInAt
 	};
 }
-function from_candid_record_n286(_uploadFile, _downloadFile, value) {
+function from_candid_record_n302(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		startedAt: value.startedAt,
@@ -39794,45 +40092,80 @@ function from_candid_record_n286(_uploadFile, _downloadFile, value) {
 		durationNs: value.durationNs
 	};
 }
-function from_candid_record_n288(_uploadFile, _downloadFile, value) {
+function from_candid_record_n304(_uploadFile, _downloadFile, value) {
 	return {
 		total: value.total,
-		sessions: from_candid_vec_n289(_uploadFile, _downloadFile, value.sessions)
+		sessions: from_candid_vec_n305(_uploadFile, _downloadFile, value.sessions)
 	};
 }
-function from_candid_record_n291(_uploadFile, _downloadFile, value) {
+function from_candid_record_n307(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		principal: value.principal,
 		displayName: value.displayName,
-		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
-		signedOutAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.signedOutAt)),
+		role: from_candid_Role_n170(_uploadFile, _downloadFile, value.role),
+		signedOutAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.signedOutAt)),
 		totalDurationNs: value.totalDurationNs,
 		signedInAt: value.signedInAt,
 		pageCount: value.pageCount
 	};
 }
-function from_candid_record_n294(_uploadFile, _downloadFile, value) {
+function from_candid_record_n31(_uploadFile, _downloadFile, value) {
+	return {
+		dateHired: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.dateHired)),
+		needsContactReason: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.needsContactReason)),
+		favoriteSnack: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteSnack)),
+		availabilityByDay: from_candid_vec_n34(_uploadFile, _downloadFile, value.availabilityByDay),
+		name: value.name,
+		onboardingComplete: value.onboardingComplete,
+		is18OrOlder: record_opt_to_undefined(from_candid_opt_n6(_uploadFile, _downloadFile, value.is18OrOlder)),
+		favoriteTeam: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteTeam)),
+		email: record_opt_to_undefined(from_candid_opt_n39(_uploadFile, _downloadFile, value.email)),
+		availability: from_candid_vec_n37(_uploadFile, _downloadFile, value.availability),
+		foodHandlers: value.foodHandlers,
+		favoriteDrink: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteDrink)),
+		is21OrOlder: record_opt_to_undefined(from_candid_opt_n6(_uploadFile, _downloadFile, value.is21OrOlder)),
+		shirtSize: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.shirtSize)),
+		availabilityHours: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.availabilityHours)),
+		policiesComplete: value.policiesComplete,
+		ppClassStart: record_opt_to_undefined(from_candid_opt_n40(_uploadFile, _downloadFile, value.ppClassStart)),
+		needsContact: value.needsContact,
+		alcoholCert: value.alcoholCert,
+		favoriteColor: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteColor)),
+		weekdayLunch: record_opt_to_undefined(from_candid_opt_n6(_uploadFile, _downloadFile, value.weekdayLunch))
+	};
+}
+function from_candid_record_n310(_uploadFile, _downloadFile, value) {
+	return {
+		id: value.id,
+		end: record_opt_to_undefined(from_candid_opt_n40(_uploadFile, _downloadFile, value.end)),
+		name: value.name,
+		start: value.start,
+		seatsTaken: value.seatsTaken,
+		seatsLeft: value.seatsLeft
+	};
+}
+function from_candid_record_n313(_uploadFile, _downloadFile, value) {
 	return {
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		roadieId: value.roadieId,
 		name: value.name,
 		atRiskEvents: value.atRiskEvents,
-		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
+		photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo))
 	};
 }
-function from_candid_record_n297(_uploadFile, _downloadFile, value) {
+function from_candid_record_n316(_uploadFile, _downloadFile, value) {
 	return {
-		eventId: record_opt_to_undefined(from_candid_opt_n224(_uploadFile, _downloadFile, value.eventId)),
+		eventId: record_opt_to_undefined(from_candid_opt_n238(_uploadFile, _downloadFile, value.eventId)),
 		roadieId: value.roadieId,
 		isDemo: value.isDemo,
 		recordedAt: value.recordedAt,
 		recordedBy: value.recordedBy,
-		shift: record_opt_to_undefined(from_candid_opt_n298(_uploadFile, _downloadFile, value.shift)),
-		state: from_candid_AttendanceState_n299(_uploadFile, _downloadFile, value.state)
+		shift: record_opt_to_undefined(from_candid_opt_n317(_uploadFile, _downloadFile, value.shift)),
+		state: from_candid_AttendanceState_n318(_uploadFile, _downloadFile, value.state)
 	};
 }
-function from_candid_record_n302(_uploadFile, _downloadFile, value) {
+function from_candid_record_n321(_uploadFile, _downloadFile, value) {
 	return {
 		at: value.at,
 		by: value.by,
@@ -39842,10 +40175,10 @@ function from_candid_record_n302(_uploadFile, _downloadFile, value) {
 		isDemo: value.isDemo,
 		detail: value.detail,
 		touchesContactSet: value.touchesContactSet,
-		subjectRoadieId: record_opt_to_undefined(from_candid_opt_n155(_uploadFile, _downloadFile, value.subjectRoadieId))
+		subjectRoadieId: record_opt_to_undefined(from_candid_opt_n169(_uploadFile, _downloadFile, value.subjectRoadieId))
 	};
 }
-function from_candid_record_n305(_uploadFile, _downloadFile, value) {
+function from_candid_record_n324(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		noAnswerCount: value.noAnswerCount,
@@ -39859,47 +40192,24 @@ function from_candid_record_n305(_uploadFile, _downloadFile, value) {
 		place: value.place
 	};
 }
-function from_candid_record_n308(_uploadFile, _downloadFile, value) {
+function from_candid_record_n327(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		name: value.name,
 		roadieCount: value.roadieCount,
 		isDemo: value.isDemo,
-		leaderPrincipal: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.leaderPrincipal))
+		leaderPrincipal: record_opt_to_undefined(from_candid_opt_n108(_uploadFile, _downloadFile, value.leaderPrincipal))
 	};
 }
-function from_candid_record_n31(_uploadFile, _downloadFile, value) {
-	return {
-		dateHired: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.dateHired)),
-		favoriteSnack: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteSnack)),
-		dateOfBirth: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.dateOfBirth)),
-		availabilityByDay: from_candid_vec_n34(_uploadFile, _downloadFile, value.availabilityByDay),
-		name: value.name,
-		onboardingComplete: value.onboardingComplete,
-		favoriteTeam: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteTeam)),
-		email: record_opt_to_undefined(from_candid_opt_n39(_uploadFile, _downloadFile, value.email)),
-		availability: from_candid_vec_n37(_uploadFile, _downloadFile, value.availability),
-		foodHandlers: value.foodHandlers,
-		favoriteDrink: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteDrink)),
-		shirtSize: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.shirtSize)),
-		emergencyContactPhone: record_opt_to_undefined(from_candid_opt_n40(_uploadFile, _downloadFile, value.emergencyContactPhone)),
-		emergencyContactName: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.emergencyContactName)),
-		policiesComplete: value.policiesComplete,
-		phone: record_opt_to_undefined(from_candid_opt_n40(_uploadFile, _downloadFile, value.phone)),
-		alcoholCert: value.alcoholCert,
-		favoriteColor: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.favoriteColor)),
-		weekdayLunch: record_opt_to_undefined(from_candid_opt_n6(_uploadFile, _downloadFile, value.weekdayLunch))
-	};
-}
-function from_candid_record_n311(_uploadFile, _downloadFile, value) {
+function from_candid_record_n330(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		name: value.name,
 		isDemo: value.isDemo,
-		leaderPrincipal: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.leaderPrincipal))
+		leaderPrincipal: record_opt_to_undefined(from_candid_opt_n108(_uploadFile, _downloadFile, value.leaderPrincipal))
 	};
 }
-function from_candid_record_n314(_uploadFile, _downloadFile, value) {
+function from_candid_record_n333(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		eventId: value.eventId,
@@ -39914,29 +40224,29 @@ function from_candid_record_n314(_uploadFile, _downloadFile, value) {
 		dismissed: value.dismissed
 	};
 }
-function from_candid_record_n317(_uploadFile, _downloadFile, value) {
+function from_candid_record_n336(_uploadFile, _downloadFile, value) {
 	return {
 		title: value.title,
 		principal: value.principal,
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		arrivalDate: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.arrivalDate)),
 		departureDate: record_opt_to_undefined(from_candid_opt_n32(_uploadFile, _downloadFile, value.departureDate)),
-		role: from_candid_Role_n156(_uploadFile, _downloadFile, value.role),
-		staffProfile: record_opt_to_undefined(from_candid_opt_n157(_uploadFile, _downloadFile, value.staffProfile)),
+		role: from_candid_Role_n170(_uploadFile, _downloadFile, value.role),
+		staffProfile: record_opt_to_undefined(from_candid_opt_n171(_uploadFile, _downloadFile, value.staffProfile)),
 		trainerPositionIds: value.trainerPositionIds
 	};
 }
-function from_candid_record_n324(_uploadFile, _downloadFile, value) {
+function from_candid_record_n343(_uploadFile, _downloadFile, value) {
 	return {
 		myApproved: value.myApproved,
 		decisionDue: value.decisionDue,
 		ownerApprovals: value.ownerApprovals,
 		finalizedByAdmin: value.finalizedByAdmin,
-		myApprovedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.myApprovedAt)),
-		question: from_candid_OpeningQuestion_n325(_uploadFile, _downloadFile, value.question),
+		myApprovedAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.myApprovedAt)),
+		question: from_candid_OpeningQuestion_n344(_uploadFile, _downloadFile, value.question),
 		owners: value.owners,
 		inputApprovals: value.inputApprovals,
-		suggestionReviews: from_candid_vec_n328(_uploadFile, _downloadFile, value.suggestionReviews),
+		suggestionReviews: from_candid_vec_n347(_uploadFile, _downloadFile, value.suggestionReviews),
 		openSuggestionCount: value.openSuggestionCount,
 		readyForFinal: value.readyForFinal,
 		isFinal: value.isFinal,
@@ -39946,71 +40256,71 @@ function from_candid_record_n324(_uploadFile, _downloadFile, value) {
 		blocksFinal: value.blocksFinal
 	};
 }
-function from_candid_record_n326(_uploadFile, _downloadFile, value) {
+function from_candid_record_n345(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
-		suggestions: from_candid_vec_n182(_uploadFile, _downloadFile, value.suggestions),
+		suggestions: from_candid_vec_n197(_uploadFile, _downloadFile, value.suggestions),
 		question: value.question,
 		order: value.order,
-		area: from_candid_QuestionArea_n327(_uploadFile, _downloadFile, value.area),
+		area: from_candid_QuestionArea_n346(_uploadFile, _downloadFile, value.area),
 		isDemo: value.isDemo,
 		answer: value.answer,
 		sectionTitle: value.sectionTitle,
 		updatedAt: value.updatedAt,
 		updatedBy: value.updatedBy,
-		finalizedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.finalizedAt)),
-		finalizedBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.finalizedBy)),
+		finalizedAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.finalizedAt)),
+		finalizedBy: record_opt_to_undefined(from_candid_opt_n108(_uploadFile, _downloadFile, value.finalizedBy)),
 		sectionOrder: value.sectionOrder,
 		number: value.number,
-		comments: from_candid_vec_n192(_uploadFile, _downloadFile, value.comments),
+		comments: from_candid_vec_n207(_uploadFile, _downloadFile, value.comments),
 		approvals: value.approvals
 	};
 }
-function from_candid_record_n330(_uploadFile, _downloadFile, value) {
+function from_candid_record_n349(_uploadFile, _downloadFile, value) {
 	return {
 		pendingCount: value.pendingCount,
 		suggestionId: value.suggestionId,
-		reviewers: from_candid_vec_n331(_uploadFile, _downloadFile, value.reviewers),
+		reviewers: from_candid_vec_n350(_uploadFile, _downloadFile, value.reviewers),
 		blocksFinal: value.blocksFinal
 	};
 }
-function from_candid_record_n333(_uploadFile, _downloadFile, value) {
+function from_candid_record_n352(_uploadFile, _downloadFile, value) {
 	return {
 		workedIn: value.workedIn,
 		manager: value.manager,
 		pending: value.pending,
 		displayName: value.displayName,
-		reviewedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.reviewedAt)),
+		reviewedAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.reviewedAt)),
 		comment: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.comment)),
-		choice: record_opt_to_undefined(from_candid_opt_n334(_uploadFile, _downloadFile, value.choice)),
+		choice: record_opt_to_undefined(from_candid_opt_n353(_uploadFile, _downloadFile, value.choice)),
 		reviewed: value.reviewed
 	};
 }
-function from_candid_record_n337(_uploadFile, _downloadFile, value) {
+function from_candid_record_n356(_uploadFile, _downloadFile, value) {
 	return {
-		end: record_opt_to_undefined(from_candid_opt_n214(_uploadFile, _downloadFile, value.end)),
+		end: record_opt_to_undefined(from_candid_opt_n40(_uploadFile, _downloadFile, value.end)),
 		eventId: value.eventId,
 		name: value.name,
 		start: value.start
 	};
 }
-function from_candid_record_n341(_uploadFile, _downloadFile, value) {
+function from_candid_record_n360(_uploadFile, _downloadFile, value) {
 	return {
 		principal: value.principal,
-		staffProfile: record_opt_to_undefined(from_candid_opt_n157(_uploadFile, _downloadFile, value.staffProfile)),
+		staffProfile: record_opt_to_undefined(from_candid_opt_n171(_uploadFile, _downloadFile, value.staffProfile)),
 		requestedAt: value.requestedAt
 	};
 }
-function from_candid_record_n345(_uploadFile, _downloadFile, value) {
+function from_candid_record_n366(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
-		end: record_opt_to_undefined(from_candid_opt_n214(_uploadFile, _downloadFile, value.end)),
+		end: record_opt_to_undefined(from_candid_opt_n40(_uploadFile, _downloadFile, value.end)),
 		kind: from_candid_EventKind_n55(_uploadFile, _downloadFile, value.kind),
 		name: value.name,
 		start: value.start
 	};
 }
-function from_candid_record_n349(_uploadFile, _downloadFile, value) {
+function from_candid_record_n370(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		day: value.day,
@@ -40024,18 +40334,18 @@ function from_candid_record_n349(_uploadFile, _downloadFile, value) {
 		workOn: value.workOn
 	};
 }
-function from_candid_record_n352(_uploadFile, _downloadFile, value) {
+function from_candid_record_n373(_uploadFile, _downloadFile, value) {
 	return {
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
 		roadieId: value.roadieId,
 		name: value.name,
 		positionName: value.positionName,
 		positionId: value.positionId,
-		crewId: record_opt_to_undefined(from_candid_opt_n218(_uploadFile, _downloadFile, value.crewId)),
-		stage: record_opt_to_undefined(from_candid_opt_n168(_uploadFile, _downloadFile, value.stage)),
+		crewId: record_opt_to_undefined(from_candid_opt_n232(_uploadFile, _downloadFile, value.crewId)),
+		stage: record_opt_to_undefined(from_candid_opt_n183(_uploadFile, _downloadFile, value.stage)),
 		paperworkStep: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.paperworkStep)),
 		crewName: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.crewName)),
-		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
+		photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo))
 	};
 }
 function from_candid_record_n5(_uploadFile, _downloadFile, value) {
@@ -40097,29 +40407,29 @@ function from_candid_record_n65(_uploadFile, _downloadFile, value) {
 		shortLabel: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.shortLabel))
 	};
 }
-function from_candid_record_n68(_uploadFile, _downloadFile, value) {
+function from_candid_record_n79(_uploadFile, _downloadFile, value) {
 	return {
 		hasMore: value.hasMore,
-		rows: from_candid_vec_n69(_uploadFile, _downloadFile, value.rows)
+		rows: from_candid_vec_n80(_uploadFile, _downloadFile, value.rows)
 	};
 }
-function from_candid_record_n72(_uploadFile, _downloadFile, value) {
+function from_candid_record_n83(_uploadFile, _downloadFile, value) {
 	return {
-		value: from_candid_Value_n73(_uploadFile, _downloadFile, value.value),
+		value: from_candid_Value_n84(_uploadFile, _downloadFile, value.value),
 		name: value.name
 	};
 }
-function from_candid_record_n79(_uploadFile, _downloadFile, value) {
+function from_candid_record_n90(_uploadFile, _downloadFile, value) {
 	return {
 		displayName: value.displayName,
 		role: value.role,
-		signedOutAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.signedOutAt)),
+		signedOutAt: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.signedOutAt)),
 		totalDurationNs: value.totalDurationNs,
 		signedInAt: value.signedInAt,
 		pageCount: value.pageCount
 	};
 }
-function from_candid_record_n83(_uploadFile, _downloadFile, value) {
+function from_candid_record_n94(_uploadFile, _downloadFile, value) {
 	return {
 		matchedOn: value.matchedOn,
 		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
@@ -40129,9 +40439,9 @@ function from_candid_record_n83(_uploadFile, _downloadFile, value) {
 		archived: value.archived
 	};
 }
-function from_candid_record_n87(_uploadFile, _downloadFile, value) {
+function from_candid_record_n98(_uploadFile, _downloadFile, value) {
 	return {
-		roadies: from_candid_vec_n88(_uploadFile, _downloadFile, value.roadies),
+		roadies: from_candid_vec_n99(_uploadFile, _downloadFile, value.roadies),
 		eventId: value.eventId,
 		checkedInCount: value.checkedInCount,
 		totalCount: value.totalCount,
@@ -40140,34 +40450,7 @@ function from_candid_record_n87(_uploadFile, _downloadFile, value) {
 		shiftLabel: value.shiftLabel
 	};
 }
-function from_candid_record_n90(_uploadFile, _downloadFile, value) {
-	return {
-		demoPhotoUrl: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.demoPhotoUrl)),
-		roadieId: value.roadieId,
-		name: value.name,
-		lateAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.lateAt)),
-		state: record_opt_to_undefined(from_candid_opt_n91(_uploadFile, _downloadFile, value.state)),
-		excused: record_opt_to_undefined(from_candid_opt_n33(_uploadFile, _downloadFile, value.excused)),
-		photo: record_opt_to_undefined(from_candid_opt_n93(_uploadFile, _downloadFile, value.photo))
-	};
-}
-function from_candid_record_n96(_uploadFile, _downloadFile, value) {
-	return {
-		managerSignedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.managerSignedAt)),
-		managerSignedBy: record_opt_to_undefined(from_candid_opt_n97(_uploadFile, _downloadFile, value.managerSignedBy)),
-		availabilitySignedAt: record_opt_to_undefined(from_candid_opt_n80(_uploadFile, _downloadFile, value.availabilitySignedAt)),
-		dateOfBirth: value.dateOfBirth,
-		email: value.email,
-		availabilitySignature: record_opt_to_undefined(from_candid_opt_n98(_uploadFile, _downloadFile, value.availabilitySignature)),
-		availability: from_candid_vec_n99(_uploadFile, _downloadFile, value.availability),
-		availabilityResignPending: value.availabilityResignPending,
-		emergencyContactPhone: value.emergencyContactPhone,
-		emergencyContactName: value.emergencyContactName,
-		phone: value.phone,
-		managerSignature: record_opt_to_undefined(from_candid_opt_n98(_uploadFile, _downloadFile, value.managerSignature))
-	};
-}
-function from_candid_tuple_n210(_uploadFile, _downloadFile, value) {
+function from_candid_tuple_n225(_uploadFile, _downloadFile, value) {
 	return [value[0], from_candid_opt_n32(_uploadFile, _downloadFile, value[1])];
 }
 function from_candid_tuple_n28(_uploadFile, _downloadFile, value) {
@@ -40209,7 +40492,7 @@ function from_candid_variant_n11(_uploadFile, _downloadFile, value) {
 		FrontendOriginMismatch: value.FrontendOriginMismatch
 	} : value;
 }
-function from_candid_variant_n138(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n152(_uploadFile, _downloadFile, value) {
 	return "certified" in value ? {
 		__kind__: "certified",
 		certified: value.certified
@@ -40218,7 +40501,7 @@ function from_candid_variant_n138(_uploadFile, _downloadFile, value) {
 		needsMoreTime: value.needsMoreTime
 	} : value;
 }
-function from_candid_variant_n229(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n243(_uploadFile, _downloadFile, value) {
 	return "noShow" in value ? {
 		__kind__: "noShow",
 		noShow: value.noShow
@@ -40242,7 +40525,7 @@ function from_candid_variant_n229(_uploadFile, _downloadFile, value) {
 		tookAnotherJob: value.tookAnotherJob
 	} : value;
 }
-function from_candid_variant_n242(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n258(_uploadFile, _downloadFile, value) {
 	return "pending" in value ? {
 		__kind__: "pending",
 		pending: value.pending
@@ -40254,16 +40537,16 @@ function from_candid_variant_n242(_uploadFile, _downloadFile, value) {
 		rejected: value.rejected
 	} : value;
 }
-function from_candid_variant_n277(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n293(_uploadFile, _downloadFile, value) {
 	return "ok" in value ? {
 		__kind__: "ok",
 		ok: value.ok
 	} : "err" in value ? {
 		__kind__: "err",
-		err: from_candid_ImportError_n278(_uploadFile, _downloadFile, value.err)
+		err: from_candid_ImportError_n294(_uploadFile, _downloadFile, value.err)
 	} : value;
 }
-function from_candid_variant_n368(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n389(_uploadFile, _downloadFile, value) {
 	return "ok" in value ? {
 		__kind__: "ok",
 		ok: value.ok
@@ -40272,16 +40555,16 @@ function from_candid_variant_n368(_uploadFile, _downloadFile, value) {
 		err: value.err
 	} : value;
 }
-function from_candid_variant_n384(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n405(_uploadFile, _downloadFile, value) {
 	return "ok" in value ? {
 		__kind__: "ok",
-		ok: from_candid_DemoStateView_n118(_uploadFile, _downloadFile, value.ok)
+		ok: from_candid_DemoStateView_n132(_uploadFile, _downloadFile, value.ok)
 	} : "err" in value ? {
 		__kind__: "err",
 		err: value.err
 	} : value;
 }
-function from_candid_variant_n74(_uploadFile, _downloadFile, value) {
+function from_candid_variant_n85(_uploadFile, _downloadFile, value) {
 	return "int" in value ? {
 		__kind__: "int",
 		int: value.int
@@ -40311,146 +40594,161 @@ function from_candid_variant_n9(_uploadFile, _downloadFile, value) {
 		err: from_candid_Error_n10(_uploadFile, _downloadFile, value.err)
 	} : value;
 }
-function from_candid_vec_n104(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_PositionCoverage_n105(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n107(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_CoverageCell_n108(_uploadFile, _downloadFile, x));
+function from_candid_vec_n105(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ContactSet_n106(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n110(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ShortShift_n111(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_AvailabilitySlot_n111(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n115(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_Position_n116(_uploadFile, _downloadFile, x));
+function from_candid_vec_n113(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_AvailabilityHours_n114(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n118(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_PositionCoverage_n119(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n121(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_CoverageCell_n122(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n124(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ShortShift_n125(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n129(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_EventCrewRow_n130(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_Position_n130(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n143(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_GiftBagGroup_n144(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_EventCrewRow_n144(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n147(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_GiftBagLabel_n148(_uploadFile, _downloadFile, x));
+function from_candid_vec_n157(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_GiftBagGroup_n158(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n165(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_MyCrewRoadieRow_n166(_uploadFile, _downloadFile, x));
+function from_candid_vec_n161(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_GiftBagLabel_n162(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n174(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ShiftBoardRoadie_n175(_uploadFile, _downloadFile, x));
+function from_candid_vec_n180(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_MyCrewRoadieRow_n181(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n182(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_Suggestion_n183(_uploadFile, _downloadFile, x));
+function from_candid_vec_n189(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ShiftBoardRoadie_n190(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n185(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_SuggestionReview_n186(_uploadFile, _downloadFile, x));
+function from_candid_vec_n197(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_Suggestion_n198(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n192(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_Comment_n193(_uploadFile, _downloadFile, x));
+function from_candid_vec_n200(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_SuggestionReview_n201(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n198(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_QuestionHistoryEntry_n199(_uploadFile, _downloadFile, x));
+function from_candid_vec_n207(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_Comment_n208(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n202(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ManagerScoreRow_n203(_uploadFile, _downloadFile, x));
+function from_candid_vec_n213(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_QuestionHistoryEntry_n214(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n209(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_tuple_n210(_uploadFile, _downloadFile, x));
+function from_candid_vec_n217(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ManagerScoreRow_n218(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n215(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_OrientationRoadieRow_n216(_uploadFile, _downloadFile, x));
+function from_candid_vec_n224(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_tuple_n225(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n235(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ShiftBoardGroupView_n236(_uploadFile, _downloadFile, x));
+function from_candid_vec_n229(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_OrientationRoadieRow_n230(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n252(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ShiftCheckInSummary_n253(_uploadFile, _downloadFile, x));
+function from_candid_vec_n251(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ShiftBoardGroupView_n252(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n255(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_AbsentAlertView_n256(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n261(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_UniformCheckoffItem_n262(_uploadFile, _downloadFile, x));
+function from_candid_vec_n268(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ShiftCheckInSummary_n269(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n27(_uploadFile, _downloadFile, value) {
 	return value.map((x) => from_candid_tuple_n28(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n280(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_AccessGrant_n153(_uploadFile, _downloadFile, x));
+function from_candid_vec_n271(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_AbsentAlertView_n272(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n281(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_OnlineUserView_n282(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n284(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_PageVisitView_n285(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n289(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_SessionView_n290(_uploadFile, _downloadFile, x));
+function from_candid_vec_n277(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_UniformCheckoffItem_n278(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n29(_uploadFile, _downloadFile, value) {
 	return value.map((x) => from_candid_ExportRow_n30(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n292(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_AtRiskRoadie_n293(_uploadFile, _downloadFile, x));
+function from_candid_vec_n296(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_AccessGrant_n167(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n295(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_AttendanceRecord_n296(_uploadFile, _downloadFile, x));
+function from_candid_vec_n297(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_OnlineUserView_n298(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n300(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ChangeLogEntry_n301(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_PageVisitView_n301(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n303(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_CrewEventSummary_n304(_uploadFile, _downloadFile, x));
+function from_candid_vec_n305(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_SessionView_n306(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n306(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_CrewSummary_n307(_uploadFile, _downloadFile, x));
+function from_candid_vec_n308(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_PpClassListItem_n309(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n309(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_Crew_n310(_uploadFile, _downloadFile, x));
+function from_candid_vec_n311(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_AtRiskRoadie_n312(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n312(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_GroupChangeNotice_n313(_uploadFile, _downloadFile, x));
+function from_candid_vec_n314(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_AttendanceRecord_n315(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n315(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_LeaderSummary_n316(_uploadFile, _downloadFile, x));
+function from_candid_vec_n319(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ChangeLogEntry_n320(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n322(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_QuestionView_n323(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_CrewEventSummary_n323(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n325(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_CrewSummary_n326(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n328(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_SuggestionReviewSummary_n329(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_Crew_n329(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n331(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_SuggestionReviewStatus_n332(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_GroupChangeNotice_n332(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n335(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_OrientationSessionOption_n336(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n338(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_SignupSubmission_n239(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n339(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_PendingUser_n340(_uploadFile, _downloadFile, x));
+function from_candid_vec_n334(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_LeaderSummary_n335(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n34(_uploadFile, _downloadFile, value) {
 	return value.map((x) => from_candid_tuple_n35(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n342(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_Roadie_n221(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n343(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ScheduleEvent_n344(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n346(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ShiftBoardView_n233(_uploadFile, _downloadFile, x));
+function from_candid_vec_n341(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_QuestionView_n342(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n347(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_TrainerNoteView_n348(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_SuggestionReviewSummary_n348(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n350(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_UnassignedRoadieRow_n351(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_SuggestionReviewStatus_n351(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n354(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_OrientationSessionOption_n355(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n357(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_SignupSubmission_n255(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n358(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_PendingUser_n359(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n361(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_PpClassOption_n362(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n363(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_Roadie_n235(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n364(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ScheduleEvent_n365(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n367(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_ShiftBoardView_n249(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n368(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_TrainerNoteView_n369(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n37(_uploadFile, _downloadFile, value) {
 	return value.map((x) => from_candid_Shift_n38(_uploadFile, _downloadFile, x));
+}
+function from_candid_vec_n371(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_UnassignedRoadieRow_n372(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n52(_uploadFile, _downloadFile, value) {
 	return value.map((x) => from_candid_TemplateScheduleEvent_n53(_uploadFile, _downloadFile, x));
@@ -40461,26 +40759,20 @@ function from_candid_vec_n57(_uploadFile, _downloadFile, value) {
 function from_candid_vec_n63(_uploadFile, _downloadFile, value) {
 	return value.map((x) => from_candid_ChecklistItem_n64(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n69(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_vec_n70(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n70(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_Cell_n71(_uploadFile, _downloadFile, x));
-}
-function from_candid_vec_n77(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_CsvRow_n78(_uploadFile, _downloadFile, x));
+function from_candid_vec_n80(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_vec_n81(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n81(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_DuplicateMatch_n82(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_Cell_n82(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n88(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_CheckInRow_n89(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_CsvRow_n89(_uploadFile, _downloadFile, x));
 }
-function from_candid_vec_n94(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_ContactSet_n95(_uploadFile, _downloadFile, x));
+function from_candid_vec_n92(_uploadFile, _downloadFile, value) {
+	return value.map((x) => from_candid_DuplicateMatch_n93(_uploadFile, _downloadFile, x));
 }
 function from_candid_vec_n99(_uploadFile, _downloadFile, value) {
-	return value.map((x) => from_candid_AvailabilitySlot_n100(_uploadFile, _downloadFile, x));
+	return value.map((x) => from_candid_CheckInRow_n100(_uploadFile, _downloadFile, x));
 }
 function to_candid_ApprovalDecision_n15(_uploadFile, _downloadFile, value) {
 	return to_candid_record_n16(_uploadFile, _downloadFile, value);
@@ -40491,131 +40783,134 @@ function to_candid_ApprovalRequest_n17(_uploadFile, _downloadFile, value) {
 function to_candid_ArchiveReason_n22(_uploadFile, _downloadFile, value) {
 	return to_candid_variant_n23(_uploadFile, _downloadFile, value);
 }
-function to_candid_AttendanceRecord_n370(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n371(_uploadFile, _downloadFile, value);
+function to_candid_AttendanceRecord_n391(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n392(_uploadFile, _downloadFile, value);
 }
-function to_candid_AttendanceState_n372(_uploadFile, _downloadFile, value) {
-	return value == "present" ? { present: null } : value == "late" ? { late: null } : value == "absent" ? { absent: null } : value;
+function to_candid_AttendanceState_n393(_uploadFile, _downloadFile, value) {
+	return value == AttendanceState.present ? { present: null } : value == AttendanceState.late ? { late: null } : value == AttendanceState.absent ? { absent: null } : value;
 }
-function to_candid_AvailabilitySlot_n399(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n400(_uploadFile, _downloadFile, value);
+function to_candid_AvailabilityHours_n76(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n77(_uploadFile, _downloadFile, value);
 }
-function to_candid_CheckInState_n373(_uploadFile, _downloadFile, value) {
-	return value == "present" ? { present: null } : value == "late" ? { late: null } : value == "absent" ? { absent: null } : value;
+function to_candid_AvailabilitySlot_n72(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n73(_uploadFile, _downloadFile, value);
 }
-function to_candid_ChecklistItem_n364(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n365(_uploadFile, _downloadFile, value);
+function to_candid_CheckInState_n394(_uploadFile, _downloadFile, value) {
+	return value == CheckInState.present ? { present: null } : value == CheckInState.late ? { late: null } : value == CheckInState.absent ? { absent: null } : value;
 }
-function to_candid_Checklists_n361(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n362(_uploadFile, _downloadFile, value);
+function to_candid_ChecklistItem_n385(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n386(_uploadFile, _downloadFile, value);
 }
-function to_candid_ContactSet_n396(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n397(_uploadFile, _downloadFile, value);
+function to_candid_Checklists_n382(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n383(_uploadFile, _downloadFile, value);
 }
-function to_candid_DemoRole_n385(_uploadFile, _downloadFile, value) {
-	return value == "admin" ? { admin: null } : value == "trainingManager" ? { trainingManager: null } : value == "trainer" ? { trainer: null } : value == "leadership" ? { leadership: null } : value == "visitingManager" ? { visitingManager: null } : value == "storeManager" ? { storeManager: null } : value == "kiosk" ? { kiosk: null } : value;
+function to_candid_ContactSet_n69(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n70(_uploadFile, _downloadFile, value);
 }
-function to_candid_DemoShift_n391(_uploadFile, _downloadFile, value) {
-	return value == "am" ? { am: null } : value == "pm" ? { pm: null } : value;
+function to_candid_DemoRole_n406(_uploadFile, _downloadFile, value) {
+	return value == DemoRole.admin ? { admin: null } : value == DemoRole.trainingManager ? { trainingManager: null } : value == DemoRole.trainer ? { trainer: null } : value == DemoRole.leadership ? { leadership: null } : value == DemoRole.visitingManager ? { visitingManager: null } : value == DemoRole.storeManager ? { storeManager: null } : value == DemoRole.kiosk ? { kiosk: null } : value;
 }
-function to_candid_EventAnswer_n380(_uploadFile, _downloadFile, value) {
-	return value == "noAnswer" ? { noAnswer: null } : value == "going" ? { going: null } : value == "cantGo" ? { cantGo: null } : value;
+function to_candid_DemoShift_n412(_uploadFile, _downloadFile, value) {
+	return value == DemoShift.am ? { am: null } : value == DemoShift.pm ? { pm: null } : value;
 }
-function to_candid_EventAttendance_n369(_uploadFile, _downloadFile, value) {
-	return value == "no" ? { no: null } : value == "yes" ? { yes: null } : value == "notMarked" ? { notMarked: null } : value;
+function to_candid_EventAnswer_n401(_uploadFile, _downloadFile, value) {
+	return value == EventAnswer.noAnswer ? { noAnswer: null } : value == EventAnswer.going ? { going: null } : value == EventAnswer.cantGo ? { cantGo: null } : value;
+}
+function to_candid_EventAttendance_n390(_uploadFile, _downloadFile, value) {
+	return value == EventAttendance.no ? { no: null } : value == EventAttendance.yes ? { yes: null } : value == EventAttendance.notMarked ? { notMarked: null } : value;
 }
 function to_candid_EventKind_n49(_uploadFile, _downloadFile, value) {
-	return value == "other" ? { other: null } : value == "signOff" ? { signOff: null } : value == "deadline" ? { deadline: null } : value == "friendsAndFamily" ? { friendsAndFamily: null } : value == "openingDay" ? { openingDay: null } : value == "trainingDay" ? { trainingDay: null } : value == "orientation" ? { orientation: null } : value;
+	return value == EventKind.other ? { other: null } : value == EventKind.signOff ? { signOff: null } : value == EventKind.deadline ? { deadline: null } : value == EventKind.friendsAndFamily ? { friendsAndFamily: null } : value == EventKind.openingDay ? { openingDay: null } : value == EventKind.ppClass ? { ppClass: null } : value == EventKind.trainingDay ? { trainingDay: null } : value == EventKind.orientation ? { orientation: null } : value;
 }
-function to_candid_FinalSignOff_n375(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n376(_uploadFile, _downloadFile, value);
+function to_candid_FinalSignOff_n396(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n397(_uploadFile, _downloadFile, value);
 }
-function to_candid_GiftBagFilter_n139(_uploadFile, _downloadFile, value) {
-	return to_candid_variant_n140(_uploadFile, _downloadFile, value);
+function to_candid_GiftBagFilter_n153(_uploadFile, _downloadFile, value) {
+	return to_candid_variant_n154(_uploadFile, _downloadFile, value);
 }
 function to_candid_House_n46(_uploadFile, _downloadFile, value) {
-	return value == "boh" ? { boh: null } : value == "foh" ? { foh: null } : value;
+	return value == House.boh ? { boh: null } : value == House.foh ? { foh: null } : value;
 }
-function to_candid_ImportFile_n268(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n269(_uploadFile, _downloadFile, value);
+function to_candid_ImportFile_n284(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n285(_uploadFile, _downloadFile, value);
 }
-function to_candid_ImportQuestion_n274(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n275(_uploadFile, _downloadFile, value);
+function to_candid_ImportQuestion_n290(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n291(_uploadFile, _downloadFile, value);
 }
-function to_candid_ImportSection_n271(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n272(_uploadFile, _downloadFile, value);
+function to_candid_ImportSection_n287(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n288(_uploadFile, _downloadFile, value);
 }
-function to_candid_PaySetup_n387(_uploadFile, _downloadFile, value) {
-	return value == "directDeposit" ? { directDeposit: null } : value == "notSet" ? { notSet: null } : value == "payCard" ? { payCard: null } : value;
+function to_candid_PaySetup_n408(_uploadFile, _downloadFile, value) {
+	return value == PaySetup.directDeposit ? { directDeposit: null } : value == PaySetup.notSet ? { notSet: null } : value == PaySetup.payCard ? { payCard: null } : value;
 }
 function to_candid_Position_n44(_uploadFile, _downloadFile, value) {
 	return to_candid_record_n45(_uploadFile, _downloadFile, value);
 }
-function to_candid_PretendDate_n389(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n390(_uploadFile, _downloadFile, value);
+function to_candid_PretendDate_n410(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n411(_uploadFile, _downloadFile, value);
 }
-function to_candid_QuestionArea_n321(_uploadFile, _downloadFile, value) {
-	return value == "dan" ? { dan: null } : value == "service" ? { service: null } : value == "both" ? { both: null } : value == "kitchen" ? { kitchen: null } : value;
+function to_candid_QuestionArea_n340(_uploadFile, _downloadFile, value) {
+	return value == QuestionArea.dan ? { dan: null } : value == QuestionArea.service ? { service: null } : value == QuestionArea.both ? { both: null } : value == QuestionArea.kitchen ? { kitchen: null } : value;
 }
-function to_candid_QuestionFilter_n319(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n320(_uploadFile, _downloadFile, value);
+function to_candid_QuestionFilter_n338(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n339(_uploadFile, _downloadFile, value);
 }
-function to_candid_QuestionTab_n318(_uploadFile, _downloadFile, value) {
-	return value == "all" ? { all: null } : value == "final" ? { final: null } : value == "myQuestions" ? { myQuestions: null } : value == "decisionDue" ? { decisionDue: null } : value == "readyForFinal" ? { readyForFinal: null } : value == "needsMyApproval" ? { needsMyApproval: null } : value;
+function to_candid_QuestionTab_n337(_uploadFile, _downloadFile, value) {
+	return value == QuestionTab.all ? { all: null } : value == QuestionTab.final ? { final: null } : value == QuestionTab.myQuestions ? { myQuestions: null } : value == QuestionTab.decisionDue ? { decisionDue: null } : value == QuestionTab.readyForFinal ? { readyForFinal: null } : value == QuestionTab.needsMyApproval ? { needsMyApproval: null } : value;
 }
-function to_candid_ReviewChoice_n379(_uploadFile, _downloadFile, value) {
-	return value == "support" ? { support: null } : value == "dontSupport" ? { dontSupport: null } : value;
+function to_candid_ReviewChoice_n400(_uploadFile, _downloadFile, value) {
+	return value == ReviewChoice.support ? { support: null } : value == ReviewChoice.dontSupport ? { dontSupport: null } : value;
 }
-function to_candid_RoadieProfile_n392(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n393(_uploadFile, _downloadFile, value);
+function to_candid_RoadieProfile_n67(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n68(_uploadFile, _downloadFile, value);
 }
 function to_candid_Role_n19(_uploadFile, _downloadFile, value) {
-	return value == "integration" ? { integration: null } : value == "admin" ? { admin: null } : value == "managingPartner" ? { managingPartner: null } : value == "trainingManager" ? { trainingManager: null } : value == "kitchenManager" ? { kitchenManager: null } : value == "serviceManager" ? { serviceManager: null } : value == "trainer" ? { trainer: null } : value == "leadership" ? { leadership: null } : value == "visitingManager" ? { visitingManager: null } : value == "storeManager" ? { storeManager: null } : value == "kiosk" ? { kiosk: null } : value;
+	return value == Role.integration ? { integration: null } : value == Role.admin ? { admin: null } : value == Role.managingPartner ? { managingPartner: null } : value == Role.trainingManager ? { trainingManager: null } : value == Role.kitchenManager ? { kitchenManager: null } : value == Role.serviceManager ? { serviceManager: null } : value == Role.trainer ? { trainer: null } : value == Role.leadership ? { leadership: null } : value == Role.visitingManager ? { visitingManager: null } : value == Role.storeManager ? { storeManager: null } : value == Role.kiosk ? { kiosk: null } : value;
 }
 function to_candid_ScheduleEvent_n47(_uploadFile, _downloadFile, value) {
 	return to_candid_record_n48(_uploadFile, _downloadFile, value);
 }
-function to_candid_SessionFilter_n75(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n76(_uploadFile, _downloadFile, value);
+function to_candid_SessionFilter_n86(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n87(_uploadFile, _downloadFile, value);
 }
-function to_candid_ShiftBoard_n381(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n382(_uploadFile, _downloadFile, value);
+function to_candid_ShiftBoard_n402(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n403(_uploadFile, _downloadFile, value);
 }
 function to_candid_Shift_n14(_uploadFile, _downloadFile, value) {
-	return value == "am" ? { am: null } : value == "pm" ? { pm: null } : value;
+	return value == Shift.am ? { am: null } : value == Shift.pm ? { pm: null } : value;
 }
-function to_candid_SignOffOutcome_n377(_uploadFile, _downloadFile, value) {
-	return to_candid_variant_n378(_uploadFile, _downloadFile, value);
+function to_candid_SignOffOutcome_n398(_uploadFile, _downloadFile, value) {
+	return to_candid_variant_n399(_uploadFile, _downloadFile, value);
 }
 function to_candid_StaffProfile_n20(_uploadFile, _downloadFile, value) {
 	return to_candid_record_n21(_uploadFile, _downloadFile, value);
 }
-function to_candid_StoreInfo_n403(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n404(_uploadFile, _downloadFile, value);
+function to_candid_StoreInfo_n417(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n418(_uploadFile, _downloadFile, value);
 }
-function to_candid_StoreTemplateFile_n353(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n354(_uploadFile, _downloadFile, value);
+function to_candid_StoreTemplateFile_n374(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n375(_uploadFile, _downloadFile, value);
 }
-function to_candid_TemplatePosition_n359(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n360(_uploadFile, _downloadFile, value);
+function to_candid_TemplatePosition_n380(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n381(_uploadFile, _downloadFile, value);
 }
-function to_candid_TemplateScheduleEvent_n356(_uploadFile, _downloadFile, value) {
-	return to_candid_record_n357(_uploadFile, _downloadFile, value);
+function to_candid_TemplateScheduleEvent_n377(_uploadFile, _downloadFile, value) {
+	return to_candid_record_n378(_uploadFile, _downloadFile, value);
 }
 function to_candid_TrainerNote_n12(_uploadFile, _downloadFile, value) {
 	return to_candid_record_n13(_uploadFile, _downloadFile, value);
 }
-function to_candid_UniformHouseFilter_n264(_uploadFile, _downloadFile, value) {
-	return value == "all" ? { all: null } : value == "boh" ? { boh: null } : value == "foh" ? { foh: null } : value;
+function to_candid_UniformHouseFilter_n280(_uploadFile, _downloadFile, value) {
+	return value == UniformHouseFilter.all ? { all: null } : value == UniformHouseFilter.boh ? { boh: null } : value == UniformHouseFilter.foh ? { foh: null } : value;
 }
-function to_candid_UniformItemType_n366(_uploadFile, _downloadFile, value) {
-	return value == "count" ? { count: null } : value == "checkbox" ? { checkbox: null } : value;
+function to_candid_UniformItemType_n387(_uploadFile, _downloadFile, value) {
+	return value == UniformItemType.count ? { count: null } : value == UniformItemType.checkbox ? { checkbox: null } : value;
 }
 function to_candid_UserRole_n24(_uploadFile, _downloadFile, value) {
-	return value == "admin" ? { admin: null } : value == "user" ? { user: null } : value == "guest" ? { guest: null } : value;
+	return value == UserRole.admin ? { admin: null } : value == UserRole.user ? { user: null } : value == UserRole.guest ? { guest: null } : value;
 }
-function to_candid_Weekday_n401(_uploadFile, _downloadFile, value) {
-	return value == "fri" ? { fri: null } : value == "mon" ? { mon: null } : value == "sat" ? { sat: null } : value == "sun" ? { sun: null } : value == "thu" ? { thu: null } : value == "tue" ? { tue: null } : value == "wed" ? { wed: null } : value;
+function to_candid_Weekday_n74(_uploadFile, _downloadFile, value) {
+	return value == Weekday.fri ? { fri: null } : value == Weekday.mon ? { mon: null } : value == Weekday.sat ? { sat: null } : value == Weekday.sun ? { sun: null } : value == Weekday.thu ? { thu: null } : value == Weekday.tue ? { tue: null } : value == Weekday.wed ? { wed: null } : value;
 }
 function to_candid__ImmutableObjectStorageRefillInformation_n2(_uploadFile, _downloadFile, value) {
 	return to_candid_record_n3(_uploadFile, _downloadFile, value);
@@ -40623,25 +40918,28 @@ function to_candid__ImmutableObjectStorageRefillInformation_n2(_uploadFile, _dow
 function to_candid_opt_n1(_uploadFile, _downloadFile, value) {
 	return value === null ? candid_none() : candid_some(to_candid__ImmutableObjectStorageRefillInformation_n2(_uploadFile, _downloadFile, value));
 }
-function to_candid_opt_n374(_uploadFile, _downloadFile, value) {
-	return value === null ? candid_none() : candid_some(value);
-}
-function to_candid_opt_n386(_uploadFile, _downloadFile, value) {
-	return value === null ? candid_none() : candid_some(value);
-}
-function to_candid_opt_n388(_uploadFile, _downloadFile, value) {
-	return value === null ? candid_none() : candid_some(to_candid_PretendDate_n389(_uploadFile, _downloadFile, value));
-}
-function to_candid_opt_n394(_uploadFile, _downloadFile, value) {
-	return value === null ? candid_none() : candid_some(value);
-}
 function to_candid_opt_n395(_uploadFile, _downloadFile, value) {
 	return value === null ? candid_none() : candid_some(value);
 }
-function to_candid_opt_n402(_uploadFile, _downloadFile, value) {
+function to_candid_opt_n407(_uploadFile, _downloadFile, value) {
 	return value === null ? candid_none() : candid_some(value);
 }
+function to_candid_opt_n409(_uploadFile, _downloadFile, value) {
+	return value === null ? candid_none() : candid_some(to_candid_PretendDate_n410(_uploadFile, _downloadFile, value));
+}
 function to_candid_opt_n41(_uploadFile, _downloadFile, value) {
+	return value === null ? candid_none() : candid_some(value);
+}
+function to_candid_opt_n413(_uploadFile, _downloadFile, value) {
+	return value === null ? candid_none() : candid_some(value);
+}
+function to_candid_opt_n414(_uploadFile, _downloadFile, value) {
+	return value === null ? candid_none() : candid_some(value);
+}
+function to_candid_opt_n415(_uploadFile, _downloadFile, value) {
+	return value === null ? candid_none() : candid_some(value);
+}
+function to_candid_opt_n416(_uploadFile, _downloadFile, value) {
 	return value === null ? candid_none() : candid_some(value);
 }
 function to_candid_opt_n42(_uploadFile, _downloadFile, value) {
@@ -40667,6 +40965,8 @@ function to_candid_record_n16(_uploadFile, _downloadFile, value) {
 	return {
 		orientationEventId: value.orientationEventId ? candid_some(value.orientationEventId) : candid_none(),
 		mainPositionId: value.mainPositionId,
+		isHourly: value.isHourly ? candid_some(value.isHourly) : candid_none(),
+		ppClassEventId: value.ppClassEventId ? candid_some(value.ppClassEventId) : candid_none(),
 		crewId: value.crewId ? candid_some(value.crewId) : candid_none(),
 		secondPositionId: value.secondPositionId ? candid_some(value.secondPositionId) : candid_none(),
 		startDate: value.startDate ? candid_some(value.startDate) : candid_none()
@@ -40709,21 +41009,21 @@ function to_candid_record_n21(_uploadFile, _downloadFile, value) {
 		favoriteColor: value.favoriteColor ? candid_some(value.favoriteColor) : candid_none()
 	};
 }
-function to_candid_record_n269(_uploadFile, _downloadFile, value) {
+function to_candid_record_n285(_uploadFile, _downloadFile, value) {
 	return {
 		title: value.title,
 		kind: value.kind,
 		version: value.version,
-		sections: to_candid_vec_n270(_uploadFile, _downloadFile, value.sections)
+		sections: to_candid_vec_n286(_uploadFile, _downloadFile, value.sections)
 	};
 }
-function to_candid_record_n272(_uploadFile, _downloadFile, value) {
+function to_candid_record_n288(_uploadFile, _downloadFile, value) {
 	return {
 		title: value.title,
-		questions: to_candid_vec_n273(_uploadFile, _downloadFile, value.questions)
+		questions: to_candid_vec_n289(_uploadFile, _downloadFile, value.questions)
 	};
 }
-function to_candid_record_n275(_uploadFile, _downloadFile, value) {
+function to_candid_record_n291(_uploadFile, _downloadFile, value) {
 	return {
 		who: value.who ? candid_some(value.who) : candid_none(),
 		status: value.status ? candid_some(value.status) : candid_none(),
@@ -40736,25 +41036,25 @@ function to_candid_record_n275(_uploadFile, _downloadFile, value) {
 function to_candid_record_n3(_uploadFile, _downloadFile, value) {
 	return { proposed_top_up_amount: value.proposed_top_up_amount ? candid_some(value.proposed_top_up_amount) : candid_none() };
 }
-function to_candid_record_n320(_uploadFile, _downloadFile, value) {
+function to_candid_record_n339(_uploadFile, _downloadFile, value) {
 	return {
-		area: value.area ? candid_some(to_candid_QuestionArea_n321(_uploadFile, _downloadFile, value.area)) : candid_none(),
+		area: value.area ? candid_some(to_candid_QuestionArea_n340(_uploadFile, _downloadFile, value.area)) : candid_none(),
 		search: value.search ? candid_some(value.search) : candid_none(),
 		sectionTitle: value.sectionTitle ? candid_some(value.sectionTitle) : candid_none()
 	};
 }
-function to_candid_record_n354(_uploadFile, _downloadFile, value) {
+function to_candid_record_n375(_uploadFile, _downloadFile, value) {
 	return {
 		leaderTalkName: value.leaderTalkName,
 		leaderTalkSize: value.leaderTalkSize,
 		version: value.version,
 		trainingGroupSize: value.trainingGroupSize,
-		schedule: to_candid_vec_n355(_uploadFile, _downloadFile, value.schedule),
-		positions: to_candid_vec_n358(_uploadFile, _downloadFile, value.positions),
-		checklists: to_candid_Checklists_n361(_uploadFile, _downloadFile, value.checklists)
+		schedule: to_candid_vec_n376(_uploadFile, _downloadFile, value.schedule),
+		positions: to_candid_vec_n379(_uploadFile, _downloadFile, value.positions),
+		checklists: to_candid_Checklists_n382(_uploadFile, _downloadFile, value.checklists)
 	};
 }
-function to_candid_record_n357(_uploadFile, _downloadFile, value) {
+function to_candid_record_n378(_uploadFile, _downloadFile, value) {
 	return {
 		kind: to_candid_EventKind_n49(_uploadFile, _downloadFile, value.kind),
 		name: value.name,
@@ -40762,7 +41062,7 @@ function to_candid_record_n357(_uploadFile, _downloadFile, value) {
 		startOffsetDays: value.startOffsetDays
 	};
 }
-function to_candid_record_n360(_uploadFile, _downloadFile, value) {
+function to_candid_record_n381(_uploadFile, _downloadFile, value) {
 	return {
 		openingBuildTo: value.openingBuildTo,
 		defaultHats: value.defaultHats,
@@ -40779,24 +41079,24 @@ function to_candid_record_n360(_uploadFile, _downloadFile, value) {
 		needsAlcoholCert: value.needsAlcoholCert
 	};
 }
-function to_candid_record_n362(_uploadFile, _downloadFile, value) {
+function to_candid_record_n383(_uploadFile, _downloadFile, value) {
 	return {
-		paperwork: to_candid_vec_n363(_uploadFile, _downloadFile, value.paperwork),
-		orientationUniform: to_candid_vec_n363(_uploadFile, _downloadFile, value.orientationUniform)
+		paperwork: to_candid_vec_n384(_uploadFile, _downloadFile, value.paperwork),
+		orientationUniform: to_candid_vec_n384(_uploadFile, _downloadFile, value.orientationUniform)
 	};
 }
-function to_candid_record_n365(_uploadFile, _downloadFile, value) {
+function to_candid_record_n386(_uploadFile, _downloadFile, value) {
 	return {
 		id: value.id,
 		requiresAlcoholCert: value.requiresAlcoholCert,
 		text: value.text,
 		minorOnly: value.minorOnly,
 		enabled: value.enabled,
-		itemType: to_candid_UniformItemType_n366(_uploadFile, _downloadFile, value.itemType),
+		itemType: to_candid_UniformItemType_n387(_uploadFile, _downloadFile, value.itemType),
 		shortLabel: value.shortLabel ? candid_some(value.shortLabel) : candid_none()
 	};
 }
-function to_candid_record_n371(_uploadFile, _downloadFile, value) {
+function to_candid_record_n392(_uploadFile, _downloadFile, value) {
 	return {
 		eventId: value.eventId ? candid_some(value.eventId) : candid_none(),
 		roadieId: value.roadieId,
@@ -40804,20 +41104,20 @@ function to_candid_record_n371(_uploadFile, _downloadFile, value) {
 		recordedAt: value.recordedAt,
 		recordedBy: value.recordedBy,
 		shift: value.shift ? candid_some(to_candid_Shift_n14(_uploadFile, _downloadFile, value.shift)) : candid_none(),
-		state: to_candid_AttendanceState_n372(_uploadFile, _downloadFile, value.state)
+		state: to_candid_AttendanceState_n393(_uploadFile, _downloadFile, value.state)
 	};
 }
-function to_candid_record_n376(_uploadFile, _downloadFile, value) {
+function to_candid_record_n397(_uploadFile, _downloadFile, value) {
 	return {
 		roadieId: value.roadieId,
 		isDemo: value.isDemo,
 		signedAt: value.signedAt,
 		signedBy: value.signedBy,
-		outcome: to_candid_SignOffOutcome_n377(_uploadFile, _downloadFile, value.outcome),
+		outcome: to_candid_SignOffOutcome_n398(_uploadFile, _downloadFile, value.outcome),
 		futureTrainer: value.futureTrainer
 	};
 }
-function to_candid_record_n382(_uploadFile, _downloadFile, value) {
+function to_candid_record_n403(_uploadFile, _downloadFile, value) {
 	return {
 		eventId: value.eventId,
 		groups: value.groups,
@@ -40827,56 +41127,15 @@ function to_candid_record_n382(_uploadFile, _downloadFile, value) {
 		editedAt: value.editedAt
 	};
 }
-function to_candid_record_n390(_uploadFile, _downloadFile, value) {
+function to_candid_record_n411(_uploadFile, _downloadFile, value) {
 	return {
 		day: value.day,
-		shift: to_candid_DemoShift_n391(_uploadFile, _downloadFile, value.shift)
+		shift: to_candid_DemoShift_n412(_uploadFile, _downloadFile, value.shift)
 	};
 }
-function to_candid_record_n393(_uploadFile, _downloadFile, value) {
+function to_candid_record_n418(_uploadFile, _downloadFile, value) {
 	return {
-		favoriteSnack: value.favoriteSnack ? candid_some(value.favoriteSnack) : candid_none(),
-		positionAppliedFor: value.positionAppliedFor ? candid_some(value.positionAppliedFor) : candid_none(),
-		goalHere: value.goalHere ? candid_some(value.goalHere) : candid_none(),
-		name: value.name,
-		hometown: value.hometown ? candid_some(value.hometown) : candid_none(),
-		favoriteTeam: value.favoriteTeam ? candid_some(value.favoriteTeam) : candid_none(),
-		favoriteDrink: value.favoriteDrink ? candid_some(value.favoriteDrink) : candid_none(),
-		preferredName: value.preferredName ? candid_some(value.preferredName) : candid_none(),
-		shirtSize: value.shirtSize ? candid_some(value.shirtSize) : candid_none(),
-		hatSize: value.hatSize ? candid_some(value.hatSize) : candid_none(),
-		shiftsWantedPerWeek: value.shiftsWantedPerWeek ? candid_some(value.shiftsWantedPerWeek) : candid_none(),
-		favoriteMovie: value.favoriteMovie ? candid_some(value.favoriteMovie) : candid_none(),
-		funFact: value.funFact ? candid_some(value.funFact) : candid_none(),
-		hobbies: value.hobbies ? candid_some(value.hobbies) : candid_none(),
-		favoriteColor: value.favoriteColor ? candid_some(value.favoriteColor) : candid_none(),
-		weekdayLunch: value.weekdayLunch ? candid_some(value.weekdayLunch) : candid_none()
-	};
-}
-function to_candid_record_n397(_uploadFile, _downloadFile, value) {
-	return {
-		managerSignedAt: value.managerSignedAt ? candid_some(value.managerSignedAt) : candid_none(),
-		managerSignedBy: value.managerSignedBy ? candid_some(value.managerSignedBy) : candid_none(),
-		availabilitySignedAt: value.availabilitySignedAt ? candid_some(value.availabilitySignedAt) : candid_none(),
-		dateOfBirth: value.dateOfBirth,
-		email: value.email,
-		availabilitySignature: value.availabilitySignature ? candid_some(value.availabilitySignature) : candid_none(),
-		availability: to_candid_vec_n398(_uploadFile, _downloadFile, value.availability),
-		availabilityResignPending: value.availabilityResignPending,
-		emergencyContactPhone: value.emergencyContactPhone,
-		emergencyContactName: value.emergencyContactName,
-		phone: value.phone,
-		managerSignature: value.managerSignature ? candid_some(value.managerSignature) : candid_none()
-	};
-}
-function to_candid_record_n400(_uploadFile, _downloadFile, value) {
-	return {
-		day: to_candid_Weekday_n401(_uploadFile, _downloadFile, value.day),
-		shift: to_candid_Shift_n14(_uploadFile, _downloadFile, value.shift)
-	};
-}
-function to_candid_record_n404(_uploadFile, _downloadFile, value) {
-	return {
+		ppClassSize: value.ppClassSize,
 		amShiftEnd: value.amShiftEnd,
 		pmShiftStart: value.pmShiftStart,
 		storeNumber: value.storeNumber,
@@ -40924,7 +41183,55 @@ function to_candid_record_n48(_uploadFile, _downloadFile, value) {
 		start: value.start
 	};
 }
-function to_candid_record_n76(_uploadFile, _downloadFile, value) {
+function to_candid_record_n68(_uploadFile, _downloadFile, value) {
+	return {
+		favoriteSnack: value.favoriteSnack ? candid_some(value.favoriteSnack) : candid_none(),
+		positionAppliedFor: value.positionAppliedFor ? candid_some(value.positionAppliedFor) : candid_none(),
+		goalHere: value.goalHere ? candid_some(value.goalHere) : candid_none(),
+		name: value.name,
+		hometown: value.hometown ? candid_some(value.hometown) : candid_none(),
+		favoriteTeam: value.favoriteTeam ? candid_some(value.favoriteTeam) : candid_none(),
+		favoriteDrink: value.favoriteDrink ? candid_some(value.favoriteDrink) : candid_none(),
+		preferredName: value.preferredName ? candid_some(value.preferredName) : candid_none(),
+		shirtSize: value.shirtSize ? candid_some(value.shirtSize) : candid_none(),
+		hatSize: value.hatSize ? candid_some(value.hatSize) : candid_none(),
+		shiftsWantedPerWeek: value.shiftsWantedPerWeek ? candid_some(value.shiftsWantedPerWeek) : candid_none(),
+		favoriteMovie: value.favoriteMovie ? candid_some(value.favoriteMovie) : candid_none(),
+		funFact: value.funFact ? candid_some(value.funFact) : candid_none(),
+		hobbies: value.hobbies ? candid_some(value.hobbies) : candid_none(),
+		favoriteColor: value.favoriteColor ? candid_some(value.favoriteColor) : candid_none(),
+		weekdayLunch: value.weekdayLunch ? candid_some(value.weekdayLunch) : candid_none()
+	};
+}
+function to_candid_record_n70(_uploadFile, _downloadFile, value) {
+	return {
+		managerSignedAt: value.managerSignedAt ? candid_some(value.managerSignedAt) : candid_none(),
+		managerSignedBy: value.managerSignedBy ? candid_some(value.managerSignedBy) : candid_none(),
+		availabilitySignedAt: value.availabilitySignedAt ? candid_some(value.availabilitySignedAt) : candid_none(),
+		is18OrOlder: value.is18OrOlder,
+		email: value.email,
+		availabilitySignature: value.availabilitySignature ? candid_some(value.availabilitySignature) : candid_none(),
+		availability: to_candid_vec_n71(_uploadFile, _downloadFile, value.availability),
+		availabilityResignPending: value.availabilityResignPending,
+		is21OrOlder: value.is21OrOlder,
+		availabilityHours: to_candid_vec_n75(_uploadFile, _downloadFile, value.availabilityHours),
+		managerSignature: value.managerSignature ? candid_some(value.managerSignature) : candid_none()
+	};
+}
+function to_candid_record_n73(_uploadFile, _downloadFile, value) {
+	return {
+		day: to_candid_Weekday_n74(_uploadFile, _downloadFile, value.day),
+		shift: to_candid_Shift_n14(_uploadFile, _downloadFile, value.shift)
+	};
+}
+function to_candid_record_n77(_uploadFile, _downloadFile, value) {
+	return {
+		day: to_candid_Weekday_n74(_uploadFile, _downloadFile, value.day),
+		earliestStart: value.earliestStart,
+		latestEnd: value.latestEnd
+	};
+}
+function to_candid_record_n87(_uploadFile, _downloadFile, value) {
 	return {
 		principal: value.principal ? candid_some(value.principal) : candid_none(),
 		toDay: value.toDay ? candid_some(value.toDay) : candid_none(),
@@ -40932,32 +41239,35 @@ function to_candid_record_n76(_uploadFile, _downloadFile, value) {
 		fromDay: value.fromDay ? candid_some(value.fromDay) : candid_none()
 	};
 }
-function to_candid_variant_n140(_uploadFile, _downloadFile, value) {
+function to_candid_variant_n154(_uploadFile, _downloadFile, value) {
 	return value.__kind__ === "all" ? { all: value.all } : value.__kind__ === "boh" ? { boh: value.boh } : value.__kind__ === "foh" ? { foh: value.foh } : value.__kind__ === "roadies" ? { roadies: value.roadies } : value.__kind__ === "leaders" ? { leaders: value.leaders } : value.__kind__ === "position" ? { position: value.position } : value;
 }
 function to_candid_variant_n23(_uploadFile, _downloadFile, value) {
 	return value.__kind__ === "noShow" ? { noShow: value.noShow } : value.__kind__ === "quitDuringTraining" ? { quitDuringTraining: value.quitDuringTraining } : value.__kind__ === "other" ? { other: value.other } : value.__kind__ === "paperworkIncomplete" ? { paperworkIncomplete: value.paperworkIncomplete } : value.__kind__ === "letGo" ? { letGo: value.letGo } : value.__kind__ === "ncnsOrientation" ? { ncnsOrientation: value.ncnsOrientation } : value.__kind__ === "tookAnotherJob" ? { tookAnotherJob: value.tookAnotherJob } : value;
 }
-function to_candid_variant_n378(_uploadFile, _downloadFile, value) {
+function to_candid_variant_n399(_uploadFile, _downloadFile, value) {
 	return value.__kind__ === "certified" ? { certified: value.certified } : value.__kind__ === "needsMoreTime" ? { needsMoreTime: value.needsMoreTime } : value;
 }
-function to_candid_vec_n270(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_ImportSection_n271(_uploadFile, _downloadFile, x));
+function to_candid_vec_n286(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_ImportSection_n287(_uploadFile, _downloadFile, x));
 }
-function to_candid_vec_n273(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_ImportQuestion_n274(_uploadFile, _downloadFile, x));
+function to_candid_vec_n289(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_ImportQuestion_n290(_uploadFile, _downloadFile, x));
 }
-function to_candid_vec_n355(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_TemplateScheduleEvent_n356(_uploadFile, _downloadFile, x));
+function to_candid_vec_n376(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_TemplateScheduleEvent_n377(_uploadFile, _downloadFile, x));
 }
-function to_candid_vec_n358(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_TemplatePosition_n359(_uploadFile, _downloadFile, x));
+function to_candid_vec_n379(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_TemplatePosition_n380(_uploadFile, _downloadFile, x));
 }
-function to_candid_vec_n363(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_ChecklistItem_n364(_uploadFile, _downloadFile, x));
+function to_candid_vec_n384(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_ChecklistItem_n385(_uploadFile, _downloadFile, x));
 }
-function to_candid_vec_n398(_uploadFile, _downloadFile, value) {
-	return value.map((x) => to_candid_AvailabilitySlot_n399(_uploadFile, _downloadFile, x));
+function to_candid_vec_n71(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_AvailabilitySlot_n72(_uploadFile, _downloadFile, x));
+}
+function to_candid_vec_n75(_uploadFile, _downloadFile, value) {
+	return value.map((x) => to_candid_AvailabilityHours_n76(_uploadFile, _downloadFile, x));
 }
 function createActor(canisterId, _uploadFile, _downloadFile, options = {}) {
 	const agent = options.agent || HttpAgent.createSync({ ...options.agentOptions });
@@ -45099,6 +45409,32 @@ var ImagePlus = createLucideIcon("image-plus", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ImageUp = createLucideIcon("image-up", [
+	["path", {
+		d: "M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21",
+		key: "9csbqa"
+	}],
+	["path", {
+		d: "m14 19.5 3-3 3 3",
+		key: "9vmjn0"
+	}],
+	["path", {
+		d: "M17 22v-5.5",
+		key: "1aa6fl"
+	}],
+	["circle", {
+		cx: "9",
+		cy: "9",
+		r: "2",
+		key: "af1f0g"
+	}]
+]);
+/**
+* @license lucide-react v0.511.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var Image$1 = createLucideIcon("image", [
 	["rect", {
 		width: "18",
@@ -45330,10 +45666,20 @@ var Pencil = createLucideIcon("pencil", [["path", {
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
-var Phone = createLucideIcon("phone", [["path", {
-	d: "M13.832 16.568a1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 6.392 6.384",
-	key: "9njp5v"
-}]]);
+var PhoneOff = createLucideIcon("phone-off", [
+	["path", {
+		d: "M10.1 13.9a14 14 0 0 0 3.732 2.668 1 1 0 0 0 1.213-.303l.355-.465A2 2 0 0 1 17 15h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2 18 18 0 0 1-12.728-5.272",
+		key: "1wngk7"
+	}],
+	["path", {
+		d: "M22 2 2 22",
+		key: "y4kqgn"
+	}],
+	["path", {
+		d: "M4.76 13.582A18 18 0 0 1 2 4a2 2 0 0 1 2-2h3a2 2 0 0 1 2 2v3a2 2 0 0 1-.8 1.6l-.468.351a1 1 0 0 0-.292 1.233 14 14 0 0 0 .244.473",
+		key: "10hv5p"
+	}]
+]);
 /**
 * @license lucide-react v0.511.0 - ISC
 *
@@ -46457,7 +46803,7 @@ var oppositeSideMap = {
 	bottom: "top",
 	top: "bottom"
 };
-function clamp$1(start, value, end) {
+function clamp$2(start, value, end) {
 	return max(start, min(value, end));
 }
 function evaluate(value, param) {
@@ -46765,7 +47111,7 @@ var arrow$3 = (options) => ({
 		const min$1 = minPadding;
 		const max = clientSize - arrowDimensions[length] - maxPadding;
 		const center = clientSize / 2 - arrowDimensions[length] / 2 + centerToReference;
-		const offset = clamp$1(min$1, center, max);
+		const offset = clamp$2(min$1, center, max);
 		const shouldAddOffset = !middlewareData.arrow && getAlignment(placement) != null && center !== offset && rects.reference[length] / 2 - (center < min$1 ? minPadding : maxPadding) - arrowDimensions[length] / 2 < 0;
 		const alignmentOffset = shouldAddOffset ? center < min$1 ? center - min$1 : center - max : 0;
 		return {
@@ -46989,14 +47335,14 @@ var shift$2 = function(options) {
 				const maxSide = mainAxis === "y" ? "bottom" : "right";
 				const min = mainAxisCoord + overflow[minSide];
 				const max = mainAxisCoord - overflow[maxSide];
-				mainAxisCoord = clamp$1(min, mainAxisCoord, max);
+				mainAxisCoord = clamp$2(min, mainAxisCoord, max);
 			}
 			if (checkCrossAxis) {
 				const minSide = crossAxis === "y" ? "top" : "left";
 				const maxSide = crossAxis === "y" ? "bottom" : "right";
 				const min = crossAxisCoord + overflow[minSide];
 				const max = crossAxisCoord - overflow[maxSide];
-				crossAxisCoord = clamp$1(min, crossAxisCoord, max);
+				crossAxisCoord = clamp$2(min, crossAxisCoord, max);
 			}
 			const limitedCoords = limiter.fn({
 				...state,
@@ -49437,7 +49783,7 @@ function PopoverContent({ className, align = "center", sideOffset = 4, ...props 
 }
 //#endregion
 //#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@radix-ui+number@1.1.1/node_modules/@radix-ui/number/dist/index.mjs
-function clamp(value, [min, max]) {
+function clamp$1(value, [min, max]) {
 	return Math.min(max, Math.max(min, value));
 }
 //#endregion
@@ -49980,7 +50326,7 @@ var SelectItemAlignedPosition = import_react.forwardRef((props, forwardedRef) =>
 				const minContentWidth = triggerRect.width + leftDelta;
 				const contentWidth = Math.max(minContentWidth, contentRect.width);
 				const rightEdge = window.innerWidth - CONTENT_MARGIN;
-				const clampedLeft = clamp(left, [CONTENT_MARGIN, Math.max(CONTENT_MARGIN, rightEdge - contentWidth)]);
+				const clampedLeft = clamp$1(left, [CONTENT_MARGIN, Math.max(CONTENT_MARGIN, rightEdge - contentWidth)]);
 				contentWrapper.style.minWidth = minContentWidth + "px";
 				contentWrapper.style.left = clampedLeft + "px";
 			} else {
@@ -49990,7 +50336,7 @@ var SelectItemAlignedPosition = import_react.forwardRef((props, forwardedRef) =>
 				const minContentWidth = triggerRect.width + rightDelta;
 				const contentWidth = Math.max(minContentWidth, contentRect.width);
 				const leftEdge = window.innerWidth - CONTENT_MARGIN;
-				const clampedRight = clamp(right, [CONTENT_MARGIN, Math.max(CONTENT_MARGIN, leftEdge - contentWidth)]);
+				const clampedRight = clamp$1(right, [CONTENT_MARGIN, Math.max(CONTENT_MARGIN, leftEdge - contentWidth)]);
 				contentWrapper.style.minWidth = minContentWidth + "px";
 				contentWrapper.style.right = clampedRight + "px";
 			}
@@ -50654,6 +51000,74 @@ async function resizeImageFile(file) {
 	const name = file.name.replace(/\.[^.]+$/, "") || "upload";
 	return new File([blob], `${name}.jpg`, { type: "image/jpeg" });
 }
+/** The longest edge, in pixels, an uncropped original photo is kept at. */
+var ORIGINAL_UPLOAD_EDGE = 1440;
+/**
+* The image types the kiosk accepts. HEIC/HEIF are listed so an iPhone offers
+* them; the browser decodes them only where it can, and an undecodable file
+* surfaces the friendly read-failure message.
+*/
+var PHOTO_ACCEPT = "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
+/**
+* Whether a picked file is a photo the kiosk accepts: an image type, or a
+* HEIC/HEIF file whose browser-reported type is empty or generic.
+*/
+function isAcceptedPhoto(file) {
+	if (file.type.startsWith("image/")) return true;
+	return /\.(heic|heif)$/i.test(file.name);
+}
+/**
+* Downscale a photo so its longest edge is at most `ORIGINAL_UPLOAD_EDGE`
+* (1440), re-encoding it as JPEG. A photo already within the limit is returned
+* unchanged. Falls back to the original file when the browser cannot decode or
+* re-encode it, so a large phone photo is never uploaded at full size.
+*/
+async function shrinkOriginalPhoto(file) {
+	let image;
+	try {
+		image = await loadImage(file);
+	} catch {
+		return file;
+	}
+	const longest = Math.max(image.naturalWidth, image.naturalHeight);
+	if (longest <= 1440) return file;
+	const scale = ORIGINAL_UPLOAD_EDGE / longest;
+	const width = Math.max(1, Math.round(image.naturalWidth * scale));
+	const height = Math.max(1, Math.round(image.naturalHeight * scale));
+	const blob = await encodeCanvas(image, width, height, UPLOAD_JPEG_QUALITY);
+	if (!blob) return file;
+	const name = file.name.replace(/\.[^.]+$/, "") || "photo";
+	return new File([blob], `${name}-original.jpg`, { type: "image/jpeg" });
+}
+/** The square edge, in pixels, a cropped roadie photo is saved at. */
+var CROP_OUTPUT_EDGE = 1080;
+/**
+* Render a square crop of a loaded image to a 1080×1080 JPEG `File`. The crop
+* rectangle is in the image's natural pixel space, so the caller maps its
+* on-screen drag/zoom into that space. Falls back to the original file when the
+* browser cannot decode or re-encode it.
+*/
+async function cropImageToSquare(file, rect, edge = CROP_OUTPUT_EDGE) {
+	let image;
+	try {
+		image = await loadImage(file);
+	} catch {
+		return file;
+	}
+	const canvas = document.createElement("canvas");
+	canvas.width = edge;
+	canvas.height = edge;
+	const ctx = canvas.getContext("2d");
+	if (!ctx) return file;
+	ctx.imageSmoothingQuality = "high";
+	ctx.drawImage(image, rect.x, rect.y, rect.size, rect.size, 0, 0, edge, edge);
+	const blob = await new Promise((resolve) => {
+		canvas.toBlob((result) => resolve(result), "image/jpeg", UPLOAD_JPEG_QUALITY);
+	});
+	if (!blob) return file;
+	const name = file.name.replace(/\.[^.]+$/, "") || "photo";
+	return new File([blob], `${name}-square.jpg`, { type: "image/jpeg" });
+}
 /** Motoko `Time.now()` nanoseconds -> JS Date. Returns null when invalid. */
 function timestampToDate(timestamp) {
 	const date = new Date(Number(timestamp / 1000000n));
@@ -50669,7 +51083,7 @@ function dateOnlyToDate(dateOnly) {
 	return Number.isNaN(date.getTime()) ? null : date;
 }
 /** The default store zone, matching the backend's `defaultTimeZone`. */
-var DEFAULT_STORE_TIME_ZONE = "America/Chicago";
+var DEFAULT_STORE_TIME_ZONE$3 = "America/Chicago";
 /** Seeded AM shift start (10:00) in minutes since local midnight. */
 var DEFAULT_AM_SHIFT_START = 600n;
 /** Seeded PM shift start (16:00) in minutes since local midnight. */
@@ -50711,7 +51125,7 @@ function pretendDateToInstant(pretendDate, store, amShiftStart, pmShiftStart) {
 	const timeZone = typeof store === "string" ? store : store?.timeZone ?? void 0;
 	const amStart = typeof store === "string" ? amShiftStart : store?.amShiftStart;
 	const pmStart = typeof store === "string" ? pmShiftStart : store?.pmShiftStart;
-	const zone = timeZone || DEFAULT_STORE_TIME_ZONE;
+	const zone = timeZone || DEFAULT_STORE_TIME_ZONE$3;
 	const shiftStartMin = pretendDate.shift === DemoShift.pm ? pmStart ?? DEFAULT_PM_SHIFT_START : amStart ?? DEFAULT_AM_SHIFT_START;
 	const utcMidnight = Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate());
 	const localMidnight = utcMidnight - storeOffsetMs$1(new Date(utcMidnight), zone);
@@ -50886,6 +51300,59 @@ function roleLabel(role) {
 function shortPrincipal(principal) {
 	const text = principal.toText();
 	return text.length > 12 ? `${text.slice(0, 5)}…${text.slice(-4)}` : text;
+}
+/**
+* Build a roadie's display name from their stored profile: the first or
+* preferred name followed by the last name, so the last name always shows
+* (e.g. "Mike Ditmore"). The last name is the last word of the stored full
+* name (`profile.name`); when the preferred name already ends with that last
+* name it is not repeated. With no preferred name the stored full name is shown
+* as it is, and a one-word full name is shown once.
+*/
+function roadieDisplayName$1(profile) {
+	const fullName = profile?.name?.trim() ?? "";
+	const preferred = profile?.preferredName?.trim() ?? "";
+	if (!preferred) return fullName;
+	const fullParts = fullName.split(/\s+/).filter(Boolean);
+	const lastName = fullParts.length > 1 ? fullParts[fullParts.length - 1] : "";
+	if (!lastName) return preferred;
+	const preferredParts = preferred.split(/\s+/).filter(Boolean);
+	if ((preferredParts[preferredParts.length - 1] ?? "").toLowerCase() === lastName.toLowerCase()) return preferred;
+	return `${preferred} ${lastName}`;
+}
+/**
+* A roadie's number as three digits (e.g. 1 -> "001", 42 -> "042"). Numbers
+* wider than three digits are shown in full rather than truncated. Returns
+* null when the roadie has no number, so callers render no tag at all.
+*/
+function roadieNumberDigits(roadieNumber) {
+	if (roadieNumber === void 0 || roadieNumber === null) return null;
+	return (roadieNumber < 0n ? -roadieNumber : roadieNumber).toString().padStart(3, "0");
+}
+/**
+* The number a roadie is allowed to display: only an hourly roadie carries a
+* number, so a non-hourly person (a manager, trainer or admin) returns null and
+* every caller renders no tag at all.
+*/
+function displayableRoadieNumber(roadieNumber, isHourly) {
+	if (!isHourly) return null;
+	return roadieNumber ?? null;
+}
+/**
+* The card-back tag text for a roadie number ("NO. 001"), or null when the
+* roadie has no number or is not hourly.
+*/
+function roadieNumberTag(roadieNumber, isHourly) {
+	const digits = roadieNumberDigits(displayableRoadieNumber(roadieNumber, isHourly));
+	return digits ? `NO. ${digits}` : null;
+}
+/**
+* The roster/detail text for a roadie number ("No. 001"), or null when the
+* roadie has no number or is not hourly.
+*/
+function roadieNumberLabel(roadieNumber, isHourly) {
+	const digits = roadieNumberDigits(displayableRoadieNumber(roadieNumber, isHourly));
+	return digits ? `No. ${digits}` : null;
 }
 /**
 * Render a staff member's display name and title from their staff profile.
@@ -51502,6 +51969,135 @@ function useSchedule() {
 			return actor.listSchedule();
 		},
 		enabled: !!actor && !isFetching
+	});
+}
+/**
+* The upcoming P&P class options for the kiosk picker and the manager class
+* dropdown: each class's id, name, start, end and seat counts, soonest first.
+* Readable by Kiosk, Store Manager, Managing Partner and Admin, so it works for
+* every role that can open the kiosk sign-up or change a roadie's class.
+*/
+function usePpClassOptions() {
+	const { actor, isFetching } = useActor(createActor);
+	return useQuery({
+		queryKey: ["ppClassOptions"],
+		queryFn: async () => {
+			if (!actor) return [];
+			return actor.listPpClassOptions();
+		},
+		enabled: !!actor && !isFetching
+	});
+}
+/**
+* Every P&P class, past and upcoming, sorted by start, with seat counts. Used
+* where a roadie's class must stay visible after its date passes (the Roster
+* line and filter, the roadie card's P&P control and the approval card).
+* Readable by the manager roles, so callers pass `enabled` (typically
+* `canLeaderTalks(role)`) to avoid a trapping read for Kiosk, Integration and
+* other refused roles.
+*/
+function useAllPpClasses(enabled = true) {
+	const { actor, isFetching } = useActor(createActor);
+	return useQuery({
+		queryKey: ["allPpClasses"],
+		queryFn: async () => {
+			if (!actor) return [];
+			return actor.listAllPpClasses();
+		},
+		enabled: enabled && !!actor && !isFetching
+	});
+}
+/**
+* Set or clear a roadie's P&P class (Admin, Managing Partner, Store Manager,
+* Training Manager, Kitchen Manager or Service Manager). Managers may overbook
+* a full class. Invalidates the roster, the roadie, the pending sign-ups, the
+* schedule and the P&P class options so every surface reflects the change.
+*/
+function useSetRoadiePpClass() {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (args) => {
+			if (!actor) throw new Error("Backend is not ready");
+			return actor.setRoadiePpClass(args.roadieId, args.eventId);
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: ["roadies"] });
+			queryClient.invalidateQueries({ queryKey: ["roadie"] });
+			queryClient.invalidateQueries({ queryKey: ["pendingSignups"] });
+			queryClient.invalidateQueries({ queryKey: ["schedule"] });
+			queryClient.invalidateQueries({ queryKey: ["ppClassOptions"] });
+			queryClient.invalidateQueries({ queryKey: ["allPpClasses"] });
+			queryClient.invalidateQueries({ queryKey: ["changeLog"] });
+		}
+	});
+}
+/**
+* The query keys an answer edit or photo save invalidates: the roadie list and
+* detail, the pending sign-up queue, the contact set, the photo bytes and the
+* change log, so every surface reflects the save.
+*/
+var ANSWER_EDIT_KEYS = [
+	"roadies",
+	"roadie",
+	"pendingSignups",
+	"contactSet",
+	"roadiePhoto",
+	"changeLog",
+	"dashboard"
+];
+function invalidateAnswerEdits(queryClient) {
+	for (const key of ANSWER_EDIT_KEYS) queryClient.invalidateQueries({ queryKey: [key] });
+}
+/**
+* Edit an approved roadie's kiosk sign-up answers (Managing Partner only). The
+* backend merges only the changed fields and keeps the photo and signatures.
+*/
+function useEditRoadieAnswers() {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (args) => {
+			if (!actor) throw new Error("Backend is not ready");
+			return actor.editRoadieAnswers(args.id, args.profile, args.contactSet);
+		},
+		onSuccess: () => {
+			invalidateAnswerEdits(queryClient);
+		}
+	});
+}
+/**
+* Edit a pending sign-up's answers (Managing Partner only). Keeps the roadie's
+* signature and accepts an optional replacement photo.
+*/
+function useUpdatePendingSignup() {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (args) => {
+			if (!actor) throw new Error("Backend is not ready");
+			return actor.updatePendingSignup(args.id, args.profile, args.contactSet, args.photo);
+		},
+		onSuccess: () => {
+			invalidateAnswerEdits(queryClient);
+		}
+	});
+}
+/**
+* Save a roadie's cropped square photo (Managing Partner only), keeping the
+* uncropped original in `photoOriginal`.
+*/
+function useSetRoadiePhoto() {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (args) => {
+			if (!actor) throw new Error("Backend is not ready");
+			return actor.setRoadiePhoto(args.id, args.photo);
+		},
+		onSuccess: () => {
+			invalidateAnswerEdits(queryClient);
+		}
 	});
 }
 function useUpdateStoreInfo() {
@@ -52200,6 +52796,39 @@ function useSetPaySetup() {
 		mutationFn: async (args) => {
 			if (!actor) throw new Error("Backend is not ready");
 			return actor.setPaySetup(args.roadieId, args.paySetup);
+		},
+		onSuccess: () => invalidateRoadieWrites(queryClient)
+	});
+}
+/**
+* Mark an existing roadie hourly or non-hourly. Only an hourly roadie carries a
+* roadie number, so turning hourly off clears the number and turning it on
+* issues the next number when the roadie has none.
+*/
+function useSetRoadieHourly() {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (args) => {
+			if (!actor) throw new Error("Backend is not ready");
+			return actor.setRoadieHourly(args.roadieId, args.isHourly);
+		},
+		onSuccess: () => invalidateRoadieWrites(queryClient)
+	});
+}
+/**
+* Turn a roadie's "Needs contact" mark on or off, with an optional reason of at
+* most 200 characters (sign-up approvers only). The mark shows on the roster
+* tiles, the roadie card and Today's My follow-ups, so every surface that shows
+* a roadie is refreshed the same way the other roadie writes are.
+*/
+function useSetNeedsContact() {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (args) => {
+			if (!actor) throw new Error("Backend is not ready");
+			return actor.setNeedsContact(args.roadieId, args.active, args.reason);
 		},
 		onSuccess: () => invalidateRoadieWrites(queryClient)
 	});
@@ -54248,6 +54877,15 @@ function canDownloadFullExport(role) {
 function canEditRoadie(role) {
 	return !!role && EDIT_ROADIE_ROLES.includes(role);
 }
+/**
+* Whether the given role may edit a roadie's or pending sign-up's kiosk
+* sign-up answers and adjust their photo. Only the Managing Partner may, which
+* the backend also enforces on `editRoadieAnswers`, `updatePendingSignup` and
+* `setRoadiePhoto`.
+*/
+function canEditAnswers(role) {
+	return role === Role.managingPartner;
+}
 /** Whether the given role may open the Gift Bags surface. */
 function canGiftBags(role) {
 	return !!role && GIFT_BAGS_ROLES.includes(role);
@@ -54405,6 +55043,13 @@ function canApproveSignups(role) {
 	return !!role && SIGNUP_APPROVER_ROLES.includes(role);
 }
 /**
+* Whether the given role may turn a roadie's "Needs contact" mark on or off.
+* The same roles that approve sign-ups own this mark.
+*/
+function canSetNeedsContact(role) {
+	return canApproveSignups(role);
+}
+/**
 * Whether the given role may open the approvals queue read-only. The sign-up
 * approvers may, and Leadership may read the queue without approving or
 * rejecting. Approve and reject stay gated by `canApproveSignups`.
@@ -54484,6 +55129,7 @@ function demoViewToStoreInfo(view) {
 		openingDate: view.openingDate,
 		pmShiftEnd: 0n,
 		trainingGroupSize: 4n,
+		ppClassSize: 25n,
 		address: "",
 		locationName: view.locationName,
 		timeZone: view.timeZone,
@@ -54666,6 +55312,15 @@ var dictionaries = {
 		"roster.subtitle": "Every roadie in the pipeline",
 		"roster.search": "Search roadies",
 		"roster.searchPlaceholder": "Search by name or position",
+		"roster.sort.label": "Sort",
+		"roster.sort.name": "Name (A–Z)",
+		"roster.sort.number": "Roadie number",
+		"roster.crew.label": "Crew",
+		"roster.crew.all": "All crews",
+		"roster.crew.none": "No crew",
+		"roster.crew.myCrew": "My crew",
+		"roster.crew.roadies": "{count} roadies",
+		"roster.crew.roadies.one": "1 roadie",
 		"roster.filter.all": "All",
 		"roster.filter.pending": "Pending",
 		"roster.filter.hired": "Hired",
@@ -54721,11 +55376,10 @@ var dictionaries = {
 		"roadie.section.contact": "Contact",
 		"roadie.section.availability": "Availability",
 		"roadie.field.crew": "Crew",
+		"roadie.field.followUpManager": "Crew",
+		"roadie.field.followUpManagerNone": "Not assigned",
 		"roadie.field.hiredAt": "Hired",
-		"roadie.field.phone": "Phone",
 		"roadie.field.email": "Email",
-		"roadie.field.emergencyContact": "Emergency contact",
-		"roadie.field.emergencyPhone": "Emergency phone",
 		"roadie.field.shirtSize": "Shirt size",
 		"roadie.field.hatSize": "Hat size",
 		"roadie.field.hometown": "Born in (Town)",
@@ -54747,6 +55401,19 @@ var dictionaries = {
 		"roadie.action.flipBack": "Show front",
 		"roadie.action.showBack": "Show back",
 		"roadie.minor": "Minor",
+		"roadie.needsContact": "Needs contact",
+		"roadie.needsContact.on": "Needs contact",
+		"roadie.needsContact.off": "No contact needed",
+		"roadie.needsContact.hint": "Mark this roadie when the team still needs a way to reach them.",
+		"roadie.needsContact.reason": "Reason (optional)",
+		"roadie.needsContact.reasonPlaceholder": "e.g. No working phone number",
+		"roadie.needsContact.reasonTooLong": "Keep the reason to {max} characters or fewer.",
+		"roadie.needsContact.save": "Save",
+		"roadie.needsContact.saving": "Saving…",
+		"roadie.needsContact.saved": "Needs contact updated.",
+		"roadie.needsContact.error": "We couldn't update the Needs contact mark.",
+		"roadie.needsContact.setBy": "Set by {name}",
+		"roadie.needsContact.readOnly": "Only sign-up approvers can change the Needs contact mark.",
 		"roadie.section.manager": "Manager",
 		"roadie.section.card": "Card",
 		"roadie.section.trainerNotes": "Trainer notes",
@@ -54754,6 +55421,8 @@ var dictionaries = {
 		"roadie.card.badge": "975",
 		"roadie.card.roadieSince": "Roadie since",
 		"roadie.card.tier.roadie": "ROADIE",
+		"roadie.card.crewSuffix": "CREW",
+		"roadie.card.crewNotAssigned": "CREW: NOT ASSIGNED",
 		"roadie.card.tier.role.managingPartner": "MANAGING PARTNER",
 		"roadie.card.tier.role.kitchenManager": "KITCHEN MANAGER",
 		"roadie.card.tier.role.serviceManager": "SERVICE MANAGER",
@@ -54773,7 +55442,6 @@ var dictionaries = {
 		"roadie.section.paperwork": "Paperwork checklist",
 		"roadie.section.changeHistory": "Change history",
 		"roadie.field.preferredName": "Preferred name",
-		"roadie.field.birthday": "Birthday",
 		"roadie.field.orientation": "Orientation session",
 		"roadie.field.corporateId": "Corporate employee ID",
 		"roadie.field.availabilitySignature": "Availability signature",
@@ -54801,6 +55469,11 @@ var dictionaries = {
 		"roadie.paperwork.paySetup.directDeposit": "Direct deposit",
 		"roadie.paperwork.paySetup.payCard": "Pay card",
 		"roadie.paperwork.paySetup.notSet": "Not set",
+		"roadie.hourly.title": "Hourly roadie",
+		"roadie.hourly.hint": "Hourly roadies get a roadie number. Non-hourly people never get a number.",
+		"roadie.hourly.yes": "Hourly",
+		"roadie.hourly.no": "Not hourly",
+		"roadie.hourly.saveError": "We couldn't save that change.",
 		"roadie.changeHistory.empty": "No changes recorded for this roadie.",
 		"roadie.changeHistory.touchesContact": "Contact set",
 		"roadie.changeHistory.action.paperwork": "Paperwork updated",
@@ -54809,6 +55482,7 @@ var dictionaries = {
 		"roadie.changeHistory.action.movedToSession": "Moved to session",
 		"roadie.changeHistory.action.crewChanged": "Crew changed",
 		"roadie.changeHistory.action.contactUpdated": "Contact updated",
+		"roadie.changeHistory.action.ppClassChanged": "P&P class changed",
 		"roadie.changeHistory.itemChecked": "{name} checked",
 		"roadie.changeHistory.itemUnchecked": "{name} unchecked",
 		"roadie.changeHistory.itemsAnd": " and ",
@@ -54824,6 +55498,17 @@ var dictionaries = {
 		"roadie.orientation.confirm": "Move roadie",
 		"roadie.orientation.noTargets": "There is no other session to move to.",
 		"roadie.orientation.error": "We couldn't move this roadie.",
+		"roadie.ppClass.title": "P&P class",
+		"roadie.ppClass.label": "P&P class",
+		"roadie.ppClass.placeholder": "Select a class",
+		"roadie.ppClass.none": "No class picked",
+		"roadie.ppClass.clear": "Clear",
+		"roadie.ppClass.noClasses": "No upcoming P&P classes to pick from.",
+		"roadie.ppClass.past": "(past)",
+		"roster.ppClass.filterLabel": "P&P class",
+		"roster.ppClass.all": "All P&P classes",
+		"roster.ppClass.none": "No P&P class",
+		"roster.ppClass.empty": "No roadies are in this P&P class.",
 		"roadie.edit.title": "Edit details",
 		"roadie.edit.description": "Update this roadie's profile. Contact details are managed in the Manager tab.",
 		"roadie.edit.save": "Save details",
@@ -54983,10 +55668,21 @@ var dictionaries = {
 		"approvals.signup.crew.default": "Defaults to the crew with the fewest roadies.",
 		"approvals.signup.crew.roadies": "{count} roadies",
 		"approvals.signup.crew.roadies.one": "1 roadie",
+		"approvals.signup.crew.unassigned": "Not assigned",
 		"approvals.signup.orientation.label": "Orientation session",
 		"approvals.signup.orientation.placeholder": "Select a session",
 		"approvals.signup.orientation.hint": "Past sessions are hidden. Defaults to the next orientation.",
+		"approvals.signup.ppClass.label": "P&P class",
+		"approvals.signup.ppClass.placeholder": "Select a class",
+		"approvals.signup.ppClass.none": "No class",
+		"approvals.signup.ppClass.hint": "The class the applicant picked. You can change it, including a full class.",
+		"approvals.signup.ppClass.picked": "Picked at sign-up",
+		"approvals.signup.ppClass.notPicked": "No class picked",
 		"approvals.signup.start.label": "Start date",
+		"approvals.signup.hourly.label": "Hourly roadie",
+		"approvals.signup.hourly.hint": "Hourly hires get the next roadie number. Non-hourly people never get a number.",
+		"approvals.signup.hourly.yes": "Hourly",
+		"approvals.signup.hourly.no": "Not hourly",
 		"approvals.signup.signature.label": "Manager signature",
 		"approvals.signup.signature.required": "Sign before approving.",
 		"approvals.signup.minor.blocked": "This applicant is a minor and the position requires a higher minimum age.",
@@ -55052,6 +55748,11 @@ var dictionaries = {
 		"today.nextEvent.startsIn": "Starts in {time}",
 		"today.nextEvent.now": "Happening now",
 		"today.shifts.title": "Shift check-ins",
+		"today.myCrew.title": "{crew} · {count} roadies",
+		"today.myCrew.title.one": "{crew} · 1 roadie",
+		"today.myCrew.loading": "Loading your follow-ups…",
+		"today.myCrew.error": "We couldn't load your follow-ups.",
+		"today.myCrew.empty": "No roadies in your follow-ups yet.",
 		"today.shifts.empty": "No shifts are scheduled for today.",
 		"today.shifts.summary": "{present} present · {late} late · {absent} absent",
 		"today.shifts.total": "{total} assigned",
@@ -55099,9 +55800,6 @@ var dictionaries = {
 		"today.alerts.moveBody": "The roadie is moved to the same day's other shift and the alert clears.",
 		"today.alerts.error": "We couldn't update that alert.",
 		"today.alerts.loading": "Loading absent alerts…",
-		"today.alerts.call": "Call",
-		"today.alerts.text": "Text",
-		"today.alerts.contact": "Contact",
 		"today.alerts.moveTitle": "Move to other shift",
 		"today.alerts.archiveTitle": "Archive roadie",
 		"today.alerts.archiveReason": "Reason",
@@ -55145,8 +55843,8 @@ var dictionaries = {
 		"export.shareable": "Shareable export",
 		"export.shareable.hint": "Roster summary without contact details.",
 		"export.full": "Full export",
-		"export.full.hint": "Includes contact details. Admin and Store Manager only.",
-		"export.full.locked": "Contact details are visible only to Admin and Store Manager.",
+		"export.full.hint": "Includes age answers and the Needs contact mark. Admin and Store Manager only.",
+		"export.full.locked": "The Full export is visible only to Admin and Store Manager.",
 		"export.action.download": "Download CSV",
 		"export.loading": "Building export…",
 		"export.error": "We couldn't build that export.",
@@ -55673,6 +56371,77 @@ var dictionaries = {
 		"activity.page.Leader talks": "Leader talks",
 		"activity.page.Events": "Events",
 		"activity.page.Event": "Event",
+		"availability.summary.times": "{earliest} to {latest}",
+		"availability.summary.timesNotGiven": "Times not given",
+		"availability.editor.title": "Availability times",
+		"availability.editor.body": "Set the earliest start and latest finish for each day you can work. Leave a day blank if you have no times.",
+		"availability.editor.earliest": "Earliest start",
+		"availability.editor.latest": "Latest finish",
+		"availability.editor.anyTime": "Any time",
+		"availability.editor.anyTimeHint": "Ticks AM and PM and sets 6:00 AM to 1:00 AM.",
+		"availability.editor.notGiven": "No times",
+		"availability.editor.invalid": "Latest finish must be later than earliest start.",
+		"availability.editor.clear": "Clear times",
+		"availability.editor.day": "Day",
+		"photo.crop.title": "Adjust photo",
+		"photo.crop.body": "Zoom and drag to frame the face inside the square. The saved photo is square.",
+		"photo.crop.zoom": "Zoom",
+		"photo.crop.reset": "Reset",
+		"photo.crop.cancel": "Cancel",
+		"photo.crop.save": "Save photo",
+		"photo.crop.retake": "Retake photo",
+		"photo.crop.upload": "Upload photo",
+		"photo.crop.guide": "Head and shoulders guide",
+		"photo.crop.saving": "Saving photo…",
+		"photo.crop.error": "We couldn't save that photo. Try again.",
+		"photo.crop.alt": "Photo to crop",
+		"photo.crop.cameraUnsupported": "This device has no camera. Upload a photo instead.",
+		"photo.crop.cameraStarting": "Starting the camera…",
+		"photo.crop.capture": "Take photo",
+		"photo.crop.switchCamera": "Switch camera",
+		"roadie.answers.edit": "Edit sign-up answers",
+		"roadie.answers.title": "Edit sign-up answers",
+		"roadie.answers.body": "Only the Managing Partner can change a roadie's sign-up answers. The photo and signatures stay as they are.",
+		"roadie.answers.save": "Save answers",
+		"roadie.answers.saved": "Answers saved.",
+		"roadie.answers.error": "We couldn't save those answers.",
+		"roadie.answers.availabilityChanged": "Availability changed. The roadie will need to re-sign availability.",
+		"roadie.answers.underage": "This roadie answered No to being 18 or older. Check the age answers before saving.",
+		"roadie.answers.ageTitle": "Age check",
+		"roadie.answers.ageWarning": "The age answers do not meet the minimum age for {position}. Update the age answers or save anyway.",
+		"roadie.answers.ageCancel": "Go back",
+		"roadie.answers.ageAcknowledge": "Save anyway",
+		"roadie.answers.photo": "Adjust photo",
+		"roadie.answers.photoHint": "Re-crop from the original photo. The roadie's signatures stay as they are.",
+		"roadie.answers.section.person": "About the roadie",
+		"roadie.answers.section.contact": "Contact",
+		"roadie.answers.section.availability": "Availability",
+		"roadie.answers.field.firstName": "First name",
+		"roadie.answers.field.lastName": "Last name",
+		"roadie.answers.field.preferredName": "Preferred name",
+		"roadie.answers.field.hometown": "Born in (Town)",
+		"roadie.answers.field.positionAppliedFor": "Position hired for",
+		"roadie.answers.field.shiftsWanted": "Shifts wanted per week",
+		"roadie.answers.field.weekdayLunch": "Available for weekday lunch shifts?",
+		"roadie.answers.field.hobbies": "What do you do on your day off?",
+		"roadie.answers.field.favoriteSnack": "Favorite candy",
+		"roadie.answers.field.favoriteTeam": "Favorite sports team",
+		"roadie.answers.field.favoriteDrink": "Favorite drink",
+		"roadie.answers.field.favoriteColor": "Favorite color",
+		"roadie.answers.field.funFact": "Fun fact",
+		"roadie.answers.field.goalHere": "Your goal here",
+		"roadie.answers.field.shirtSize": "Shirt size",
+		"roadie.answers.field.hatSize": "Hat size",
+		"roadie.answers.field.email": "Email",
+		"roadie.answers.field.is18OrOlder": "Are you 18 or older?",
+		"roadie.answers.field.is21OrOlder": "Are you 21 or older?",
+		"roadie.answers.field.none": "Not provided",
+		"roadie.answers.field.selectPlaceholder": "Select…",
+		"roadie.answers.field.yes": "Yes",
+		"roadie.answers.field.no": "No",
+		"roadie.answers.field.notSet": "Not set",
+		"roadie.answers.noChanges": "No changes to save.",
+		"roadie.answers.availabilityTimes": "Availability times",
 		"footer.attribution": "Built with love using caffeine.ai"
 	},
 	es: {
@@ -55826,6 +56595,15 @@ var dictionaries = {
 		"roster.subtitle": "Todos los roadies del proceso",
 		"roster.search": "Buscar roadies",
 		"roster.searchPlaceholder": "Buscar por nombre o puesto",
+		"roster.sort.label": "Ordenar",
+		"roster.sort.name": "Nombre (A–Z)",
+		"roster.sort.number": "Número de roadie",
+		"roster.crew.label": "Equipo",
+		"roster.crew.all": "Todos los equipos",
+		"roster.crew.none": "Sin equipo",
+		"roster.crew.myCrew": "Mi cuadrilla",
+		"roster.crew.roadies": "{count} roadies",
+		"roster.crew.roadies.one": "1 roadie",
 		"roster.filter.all": "Todos",
 		"roster.filter.pending": "Pendientes",
 		"roster.filter.hired": "Contratados",
@@ -55881,11 +56659,10 @@ var dictionaries = {
 		"roadie.section.contact": "Contacto",
 		"roadie.section.availability": "Disponibilidad",
 		"roadie.field.crew": "Equipo",
+		"roadie.field.followUpManager": "Equipo",
+		"roadie.field.followUpManagerNone": "Sin asignar",
 		"roadie.field.hiredAt": "Contratado",
-		"roadie.field.phone": "Teléfono",
 		"roadie.field.email": "Correo",
-		"roadie.field.emergencyContact": "Contacto de emergencia",
-		"roadie.field.emergencyPhone": "Teléfono de emergencia",
 		"roadie.field.shirtSize": "Talla de camiseta",
 		"roadie.field.hatSize": "Talla de gorra",
 		"roadie.field.hometown": "Nacido en (ciudad)",
@@ -55907,6 +56684,19 @@ var dictionaries = {
 		"roadie.action.flipBack": "Ver frente",
 		"roadie.action.showBack": "Ver reverso",
 		"roadie.minor": "Menor",
+		"roadie.needsContact": "Necesita contacto",
+		"roadie.needsContact.on": "Necesita contacto",
+		"roadie.needsContact.off": "No necesita contacto",
+		"roadie.needsContact.hint": "Marca a este roadie cuando el equipo aún necesite una forma de contactarlo.",
+		"roadie.needsContact.reason": "Motivo (opcional)",
+		"roadie.needsContact.reasonPlaceholder": "ej. Sin número de teléfono válido",
+		"roadie.needsContact.reasonTooLong": "Mantén el motivo en {max} caracteres o menos.",
+		"roadie.needsContact.save": "Guardar",
+		"roadie.needsContact.saving": "Guardando…",
+		"roadie.needsContact.saved": "Marca de contacto actualizada.",
+		"roadie.needsContact.error": "No pudimos actualizar la marca de Necesita contacto.",
+		"roadie.needsContact.setBy": "Marcado por {name}",
+		"roadie.needsContact.readOnly": "Solo quienes aprueban registros pueden cambiar la marca de Necesita contacto.",
 		"roadie.section.manager": "Gerente",
 		"roadie.section.card": "Ficha",
 		"roadie.section.trainerNotes": "Notas de entrenamiento",
@@ -55914,6 +56704,8 @@ var dictionaries = {
 		"roadie.card.badge": "975",
 		"roadie.card.roadieSince": "Roadie desde",
 		"roadie.card.tier.roadie": "ROADIE",
+		"roadie.card.crewSuffix": "EQUIPO",
+		"roadie.card.crewNotAssigned": "EQUIPO: SIN ASIGNAR",
 		"roadie.card.tier.role.managingPartner": "SOCIO GERENTE",
 		"roadie.card.tier.role.kitchenManager": "GERENTE DE COCINA",
 		"roadie.card.tier.role.serviceManager": "GERENTE DE SERVICIO",
@@ -55933,7 +56725,6 @@ var dictionaries = {
 		"roadie.section.paperwork": "Lista de papeleo",
 		"roadie.section.changeHistory": "Historial de cambios",
 		"roadie.field.preferredName": "Nombre preferido",
-		"roadie.field.birthday": "Cumpleaños",
 		"roadie.field.orientation": "Sesión de orientación",
 		"roadie.field.corporateId": "ID de empleado corporativo",
 		"roadie.field.availabilitySignature": "Firma de disponibilidad",
@@ -55961,6 +56752,11 @@ var dictionaries = {
 		"roadie.paperwork.paySetup.directDeposit": "Depósito directo",
 		"roadie.paperwork.paySetup.payCard": "Tarjeta de pago",
 		"roadie.paperwork.paySetup.notSet": "Sin definir",
+		"roadie.hourly.title": "Roadie por hora",
+		"roadie.hourly.hint": "Los roadies por hora reciben un número de roadie. Quien no es por hora nunca recibe número.",
+		"roadie.hourly.yes": "Por hora",
+		"roadie.hourly.no": "No por hora",
+		"roadie.hourly.saveError": "No pudimos guardar ese cambio.",
 		"roadie.changeHistory.empty": "No hay cambios registrados para este roadie.",
 		"roadie.changeHistory.touchesContact": "Datos de contacto",
 		"roadie.changeHistory.action.paperwork": "Papeleo actualizado",
@@ -55969,6 +56765,7 @@ var dictionaries = {
 		"roadie.changeHistory.action.movedToSession": "Movido a la sesión",
 		"roadie.changeHistory.action.crewChanged": "Cuadrilla cambiada",
 		"roadie.changeHistory.action.contactUpdated": "Contacto actualizado",
+		"roadie.changeHistory.action.ppClassChanged": "Clase de P&P cambiada",
 		"roadie.changeHistory.itemChecked": "{name} marcado",
 		"roadie.changeHistory.itemUnchecked": "{name} desmarcado",
 		"roadie.changeHistory.itemsAnd": " y ",
@@ -55984,6 +56781,17 @@ var dictionaries = {
 		"roadie.orientation.confirm": "Mover roadie",
 		"roadie.orientation.noTargets": "No hay otra sesión a la que moverlo.",
 		"roadie.orientation.error": "No pudimos mover a este roadie.",
+		"roadie.ppClass.title": "Clase de P&P",
+		"roadie.ppClass.label": "Clase de P&P",
+		"roadie.ppClass.placeholder": "Selecciona una clase",
+		"roadie.ppClass.none": "Sin clase elegida",
+		"roadie.ppClass.clear": "Quitar",
+		"roadie.ppClass.noClasses": "No hay clases de P&P próximas para elegir.",
+		"roadie.ppClass.past": "(pasada)",
+		"roster.ppClass.filterLabel": "Clase de P&P",
+		"roster.ppClass.all": "Todas las clases de P&P",
+		"roster.ppClass.none": "Sin clase de P&P",
+		"roster.ppClass.empty": "No hay roadies en esta clase de P&P.",
 		"roadie.edit.title": "Editar datos",
 		"roadie.edit.description": "Actualiza el perfil de este roadie. Los datos de contacto se gestionan en la pestaña Gerente.",
 		"roadie.edit.save": "Guardar datos",
@@ -56143,10 +56951,21 @@ var dictionaries = {
 		"approvals.signup.crew.default": "Por defecto, el equipo con menos roadies.",
 		"approvals.signup.crew.roadies": "{count} roadies",
 		"approvals.signup.crew.roadies.one": "1 roadie",
+		"approvals.signup.crew.unassigned": "Sin asignar",
 		"approvals.signup.orientation.label": "Sesión de orientación",
 		"approvals.signup.orientation.placeholder": "Selecciona una sesión",
 		"approvals.signup.orientation.hint": "Las sesiones pasadas se ocultan. Por defecto, la próxima orientación.",
+		"approvals.signup.ppClass.label": "Clase de P&P",
+		"approvals.signup.ppClass.placeholder": "Selecciona una clase",
+		"approvals.signup.ppClass.none": "Sin clase",
+		"approvals.signup.ppClass.hint": "La clase que eligió el solicitante. Puedes cambiarla, incluso una clase llena.",
+		"approvals.signup.ppClass.picked": "Elegida al registrarse",
+		"approvals.signup.ppClass.notPicked": "Sin clase elegida",
 		"approvals.signup.start.label": "Fecha de inicio",
+		"approvals.signup.hourly.label": "Roadie por hora",
+		"approvals.signup.hourly.hint": "Quienes son por hora reciben el siguiente número de roadie. Quien no es por hora nunca recibe número.",
+		"approvals.signup.hourly.yes": "Por hora",
+		"approvals.signup.hourly.no": "No por hora",
 		"approvals.signup.signature.label": "Firma del gerente",
 		"approvals.signup.signature.required": "Firma antes de aprobar.",
 		"approvals.signup.minor.blocked": "Este solicitante es menor y el puesto exige una edad mínima mayor.",
@@ -56212,6 +57031,11 @@ var dictionaries = {
 		"today.nextEvent.startsIn": "Comienza en {time}",
 		"today.nextEvent.now": "En curso",
 		"today.shifts.title": "Registros del turno",
+		"today.myCrew.title": "{crew} · {count} roadies",
+		"today.myCrew.title.one": "{crew} · 1 roadie",
+		"today.myCrew.loading": "Cargando tus seguimientos…",
+		"today.myCrew.error": "No pudimos cargar tus seguimientos.",
+		"today.myCrew.empty": "Todavía no hay roadies en tus seguimientos.",
 		"today.shifts.empty": "No hay turnos programados para hoy.",
 		"today.shifts.summary": "{present} presentes · {late} tarde · {absent} ausentes",
 		"today.shifts.total": "{total} asignados",
@@ -56259,9 +57083,6 @@ var dictionaries = {
 		"today.alerts.moveBody": "El roadie se mueve al otro turno del mismo día y la alerta desaparece.",
 		"today.alerts.error": "No pudimos actualizar esa alerta.",
 		"today.alerts.loading": "Cargando alertas de ausencia…",
-		"today.alerts.call": "Llamar",
-		"today.alerts.text": "Mensaje",
-		"today.alerts.contact": "Contacto",
 		"today.alerts.moveTitle": "Mover al otro turno",
 		"today.alerts.archiveTitle": "Archivar roadie",
 		"today.alerts.archiveReason": "Motivo",
@@ -56305,8 +57126,8 @@ var dictionaries = {
 		"export.shareable": "Exportación compartible",
 		"export.shareable.hint": "Resumen de la plantilla sin datos de contacto.",
 		"export.full": "Exportación completa",
-		"export.full.hint": "Incluye datos de contacto. Solo Admin y Gerente de tienda.",
-		"export.full.locked": "Los datos de contacto solo son visibles para Admin y Gerente de tienda.",
+		"export.full.hint": "Incluye las respuestas de edad y la marca Necesita contacto. Solo Admin y Gerente de tienda.",
+		"export.full.locked": "La Exportación completa solo es visible para Admin y Gerente de tienda.",
 		"export.action.download": "Descargar CSV",
 		"export.loading": "Generando exportación…",
 		"export.error": "No pudimos generar esa exportación.",
@@ -56833,6 +57654,77 @@ var dictionaries = {
 		"activity.page.Leader talks": "Charlas de líderes",
 		"activity.page.Events": "Eventos",
 		"activity.page.Event": "Evento",
+		"availability.summary.times": "{earliest} a {latest}",
+		"availability.summary.timesNotGiven": "Horario no indicado",
+		"availability.editor.title": "Horario de disponibilidad",
+		"availability.editor.body": "Indica la hora de inicio más temprana y la de salida más tardía de cada día que puedas trabajar. Deja un día en blanco si no tienes horario.",
+		"availability.editor.earliest": "Inicio más temprano",
+		"availability.editor.latest": "Salida más tardía",
+		"availability.editor.anyTime": "Cualquier hora",
+		"availability.editor.anyTimeHint": "Marca AM y PM y fija de 6:00 AM a 1:00 AM.",
+		"availability.editor.notGiven": "Sin horario",
+		"availability.editor.invalid": "La salida más tardía debe ser posterior al inicio más temprano.",
+		"availability.editor.clear": "Borrar horario",
+		"availability.editor.day": "Día",
+		"photo.crop.title": "Ajustar foto",
+		"photo.crop.body": "Acerca y arrastra para encuadrar el rostro dentro del cuadrado. La foto guardada es cuadrada.",
+		"photo.crop.zoom": "Zoom",
+		"photo.crop.reset": "Restablecer",
+		"photo.crop.cancel": "Cancelar",
+		"photo.crop.save": "Guardar foto",
+		"photo.crop.retake": "Tomar otra foto",
+		"photo.crop.upload": "Subir foto",
+		"photo.crop.guide": "Guía de cabeza y hombros",
+		"photo.crop.saving": "Guardando foto…",
+		"photo.crop.error": "No pudimos guardar esa foto. Inténtalo de nuevo.",
+		"photo.crop.alt": "Foto para recortar",
+		"photo.crop.cameraUnsupported": "Este dispositivo no tiene cámara. Sube una foto en su lugar.",
+		"photo.crop.cameraStarting": "Iniciando la cámara…",
+		"photo.crop.capture": "Tomar foto",
+		"photo.crop.switchCamera": "Cambiar cámara",
+		"roadie.answers.edit": "Editar respuestas del registro",
+		"roadie.answers.title": "Editar respuestas del registro",
+		"roadie.answers.body": "Solo el Socio Director puede cambiar las respuestas del registro de un roadie. La foto y las firmas se mantienen.",
+		"roadie.answers.save": "Guardar respuestas",
+		"roadie.answers.saved": "Respuestas guardadas.",
+		"roadie.answers.error": "No pudimos guardar esas respuestas.",
+		"roadie.answers.availabilityChanged": "La disponibilidad cambió. El roadie deberá volver a firmar la disponibilidad.",
+		"roadie.answers.underage": "Este roadie respondió No a tener 18 años o más. Revisa las respuestas de edad antes de guardar.",
+		"roadie.answers.ageTitle": "Verificación de edad",
+		"roadie.answers.ageWarning": "Las respuestas de edad no cumplen la edad mínima para {position}. Actualiza las respuestas de edad o guarda de todos modos.",
+		"roadie.answers.ageCancel": "Volver",
+		"roadie.answers.ageAcknowledge": "Guardar de todos modos",
+		"roadie.answers.photo": "Ajustar foto",
+		"roadie.answers.photoHint": "Vuelve a recortar desde la foto original. Las firmas del roadie se mantienen.",
+		"roadie.answers.section.person": "Sobre el roadie",
+		"roadie.answers.section.contact": "Contacto",
+		"roadie.answers.section.availability": "Disponibilidad",
+		"roadie.answers.field.firstName": "Nombre",
+		"roadie.answers.field.lastName": "Apellido",
+		"roadie.answers.field.preferredName": "Nombre preferido",
+		"roadie.answers.field.hometown": "Nacido en (ciudad)",
+		"roadie.answers.field.positionAppliedFor": "Puesto contratado",
+		"roadie.answers.field.shiftsWanted": "Turnos por semana",
+		"roadie.answers.field.weekdayLunch": "¿Disponible para turnos de almuerzo?",
+		"roadie.answers.field.hobbies": "¿Qué haces en tu día libre?",
+		"roadie.answers.field.favoriteSnack": "Dulce favorito",
+		"roadie.answers.field.favoriteTeam": "Equipo deportivo favorito",
+		"roadie.answers.field.favoriteDrink": "Bebida favorita",
+		"roadie.answers.field.favoriteColor": "Color favorito",
+		"roadie.answers.field.funFact": "Dato curioso",
+		"roadie.answers.field.goalHere": "Tu meta aquí",
+		"roadie.answers.field.shirtSize": "Talla de camiseta",
+		"roadie.answers.field.hatSize": "Talla de gorra",
+		"roadie.answers.field.email": "Correo",
+		"roadie.answers.field.is18OrOlder": "¿Tienes 18 años o más?",
+		"roadie.answers.field.is21OrOlder": "¿Tienes 21 años o más?",
+		"roadie.answers.field.none": "No proporcionado",
+		"roadie.answers.field.selectPlaceholder": "Selecciona…",
+		"roadie.answers.field.yes": "Sí",
+		"roadie.answers.field.no": "No",
+		"roadie.answers.field.notSet": "Sin definir",
+		"roadie.answers.noChanges": "No hay cambios para guardar.",
+		"roadie.answers.availabilityTimes": "Horario de disponibilidad",
 		"footer.attribution": "Hecho con cariño usando caffeine.ai"
 	}
 };
@@ -57604,7 +58496,7 @@ function dateOnlyToInput$1(value) {
 	if (!date) return "";
 	return date.toISOString().slice(0, 10);
 }
-function toDraft$4(profile) {
+function toDraft$5(profile) {
 	return {
 		fullName: profile?.fullName ?? "",
 		preferredName: profile?.preferredName ?? "",
@@ -57690,7 +58582,7 @@ function toProfile$1(draft) {
 function StaffProfileForm({ initialProfile, submitLabel, pending, error, onSubmit, ocidPrefix = "profile" }) {
 	const { t } = useI18n();
 	const { data: positions } = usePositions();
-	const [draft, setDraft] = (0, import_react.useState)(() => toDraft$4(initialProfile));
+	const [draft, setDraft] = (0, import_react.useState)(() => toDraft$5(initialProfile));
 	const [validation, setValidation] = (0, import_react.useState)(null);
 	const [photoBusy, setPhotoBusy] = (0, import_react.useState)(false);
 	const fileInputRef = (0, import_react.useRef)(null);
@@ -63664,6 +64556,8 @@ var adminCopy = {
 		storeLeaderTalkName: "Leader talk name",
 		storeTrainingGroupSize: "Training group size",
 		storeLeaderTalkSize: "Leader talk size",
+		storePpClassSize: "P&P class size",
+		storePpClassSizeHint: "How many roadies can join each P&P class. Defaults to 25.",
 		positionsTitle: "Positions",
 		positionsDescription: "Every role on the floor, with its build-to targets and requirements.",
 		positionsAdd: "Add position",
@@ -63749,6 +64643,7 @@ var adminCopy = {
 			friendsAndFamily: "Friends & family",
 			openingDay: "Opening day",
 			signOff: "Sign-off",
+			ppClass: "P&P class",
 			other: "Other"
 		},
 		checklistsTitle: "Checklists",
@@ -63891,6 +64786,8 @@ var adminCopy = {
 		storeLeaderTalkName: "Nombre de la charla",
 		storeTrainingGroupSize: "Tamaño del grupo de entrenamiento",
 		storeLeaderTalkSize: "Tamaño de la charla",
+		storePpClassSize: "Tamaño de la clase de P&P",
+		storePpClassSizeHint: "Cuántos roadies pueden unirse a cada clase de P&P. Por defecto 25.",
 		positionsTitle: "Puestos",
 		positionsDescription: "Cada rol en el piso, con sus metas de dotación y requisitos.",
 		positionsAdd: "Añadir puesto",
@@ -63976,6 +64873,7 @@ var adminCopy = {
 			friendsAndFamily: "Amigos y familia",
 			openingDay: "Día de apertura",
 			signOff: "Firma final",
+			ppClass: "Clase de P&P",
 			other: "Otro"
 		},
 		checklistsTitle: "Listas de verificación",
@@ -64726,7 +65624,7 @@ function Switch({ className, ...props }) {
 }
 //#endregion
 //#region src/components/admin/ChecklistsPanel.tsx
-function toDraft$3(value) {
+function toDraft$4(value) {
 	return {
 		orientationUniform: value.orientationUniform.map((item) => ({ ...item })),
 		paperwork: value.paperwork.map((item) => ({ ...item }))
@@ -64950,7 +65848,7 @@ function ChecklistsPanel() {
 	const [retentionDraft, setRetentionDraft] = (0, import_react.useState)(null);
 	const [saved, setSaved] = (0, import_react.useState)(false);
 	(0, import_react.useEffect)(() => {
-		if (checklists.data && draft === null) setDraft(toDraft$3(checklists.data));
+		if (checklists.data && draft === null) setDraft(toDraft$4(checklists.data));
 	}, [checklists.data, draft]);
 	(0, import_react.useEffect)(() => {
 		if (retention.data && retentionDraft === null) setRetentionDraft({ ...retention.data });
@@ -65536,15 +66434,36 @@ var kioskCopy = {
 		"photo.switchToBack": "Use back camera",
 		"photo.switchToFront": "Use front camera",
 		"photo.useFile": "Upload a photo instead",
+		"photo.uploadChoice": "Upload from phone",
+		"photo.uploadHint": "Pick a photo from your phone's library, or take a new one.",
+		"photo.tooLarge": "That photo is over 20 MB. Choose a smaller photo or take one with the camera.",
+		"photo.unreadable": "We couldn't read that photo. Try another one, or take a photo with the camera.",
+		"photo.uploadError": "We couldn't open that photo. Please try again.",
 		"photo.idle": "Starting the camera…",
 		"photo.starting": "Getting the camera ready…",
 		"photo.unsupported": "This device has no camera. Upload a photo instead.",
 		"photo.error.permission": "We need camera permission to take your photo. Allow access and try again, or upload a photo instead.",
 		"photo.error.generic": "We couldn't start the camera. Try again or upload a photo instead.",
 		"photo.noteLabel": "Photo status",
-		"photo.noteHint": "A photo is optional but helps the team recognise you.",
+		"photo.noteHint": "A photo is required. Take one with the camera or upload one from your phone.",
 		"photo.ready": "Photo captured and ready to submit.",
 		"photo.notReady": "No photo captured yet.",
+		"photo.crop.title": "Adjust photo",
+		"photo.crop.body": "Zoom and drag to frame the face inside the square. The saved photo is square.",
+		"photo.crop.zoom": "Zoom",
+		"photo.crop.reset": "Reset",
+		"photo.crop.cancel": "Cancel",
+		"photo.crop.save": "Save photo",
+		"photo.crop.retake": "Retake photo",
+		"photo.crop.upload": "Upload photo",
+		"photo.crop.guide": "Head and shoulders guide",
+		"photo.crop.saving": "Saving photo…",
+		"photo.crop.error": "We couldn't save that photo. Try again.",
+		"photo.crop.alt": "Photo to crop",
+		"photo.crop.cameraUnsupported": "This device has no camera. Upload a photo instead.",
+		"photo.crop.cameraStarting": "Starting the camera…",
+		"photo.crop.capture": "Take photo",
+		"photo.crop.switchCamera": "Switch camera",
 		"details.title": "Tell us about you",
 		"details.body": "These answers help the hiring team get to know you. Only your name and the position you want are required.",
 		"field.name": "Full name",
@@ -65555,6 +66474,12 @@ var kioskCopy = {
 		"field.hometown": "Born in (Town)",
 		"field.position": "Position hired for",
 		"field.positionPlaceholder": "Select a position",
+		"field.ppClass": "Pick your P&P class",
+		"field.ppClassPlaceholder": "Select a class",
+		"field.ppClassSeatsLeft": "{count} seats left",
+		"field.ppClassSeatLeft": "1 seat left",
+		"field.ppClassFull": "Full",
+		"field.ppClassPast": "(past)",
 		"field.shirtSize": "Shirt size",
 		"field.hatSize": "Hat size",
 		"hat.oneSize": "One size",
@@ -65589,13 +66514,19 @@ var kioskCopy = {
 		"contact.title": "How can we reach you?",
 		"contact.body": "We use these details to schedule your interview and reach someone in an emergency.",
 		"field.email": "Email",
-		"field.phone": "Phone",
-		"field.dateOfBirth": "Date of birth",
-		"field.dateOfBirthHint": "Some roles have age requirements.",
-		"field.emergencyContact": "Emergency contact name",
-		"field.emergencyPhone": "Emergency contact phone",
+		"field.is18OrOlder": "Are you 18 or older?",
+		"field.is21OrOlder": "Are you 21 or older?",
+		"field.ageHint": "Some roles have age requirements.",
 		"availability.title": "When can you work?",
-		"availability.body": "Tap every shift you can work. You can pick as many as you like.",
+		"availability.body": "Tap the shifts you can work, then tell us the earliest you can come in and the latest you can stay each day. Shifts can start as early as 6 AM. We close at 11 PM, and closing roadies may stay until about 1 AM to finish their closing work.",
+		"availability.times.title": "Earliest and latest times",
+		"availability.times.body": "Optional. Pick the earliest you can start and the latest you can stay for each day you tapped.",
+		"availability.times.earliest": "Earliest I can start",
+		"availability.times.latest": "Latest I can work until",
+		"availability.times.anyTime": "Any time",
+		"availability.times.notGiven": "No times",
+		"availability.times.invalid": "Latest must be later than earliest.",
+		"availability.times.clear": "Clear times",
 		"availability.day": "Day",
 		"availability.am": "AM",
 		"availability.pm": "PM",
@@ -65603,6 +66534,8 @@ var kioskCopy = {
 		"availability.unavailable": "No",
 		"availability.selected": "{count} shifts selected",
 		"availability.noneSelected": "No shifts selected",
+		"availability.summary.times": "{earliest} to {latest}",
+		"availability.summary.timesNotGiven": "Times not given",
 		"weekday.wed": "Wednesday",
 		"weekday.thu": "Thursday",
 		"weekday.fri": "Friday",
@@ -65626,6 +66559,8 @@ var kioskCopy = {
 		"signature.signAsTest": "Sign as Test",
 		"review.title": "Check your answers",
 		"review.body": "Review everything below. Use Back to fix anything before you submit.",
+		"roadie.field.followUpManager": "Follow-up manager",
+		"roadie.field.followUpManagerNone": "Not assigned",
 		"review.photo": "Photo",
 		"review.photoReady": "Captured",
 		"review.signature": "Signature",
@@ -65643,21 +66578,16 @@ var kioskCopy = {
 		"common.yes": "Yes",
 		"common.no": "No",
 		"common.retry": "Retry",
+		"error.photoRequired": "Add a photo to continue. Take one with the camera or upload one from your phone.",
 		"error.nameRequired": "Enter your full name.",
 		"error.firstNameRequired": "Enter your first name.",
 		"error.lastNameRequired": "Enter your last name.",
 		"error.positionRequired": "Select the position you're hired for.",
+		"error.ppClassRequired": "Pick your P&P class.",
 		"error.emailInvalid": "Enter a valid email address.",
-		"error.phoneRequired": "Enter your phone number.",
-		"error.phoneInvalid": "Enter a valid phone number.",
-		"error.dobRequired": "Enter your date of birth.",
-		"error.dobInvalid": "Enter a valid date of birth.",
-		"error.dobPast": "Date of birth must be in the past.",
-		"error.dobAge": "You must be between 14 and 100 years old.",
+		"error.age18Required": "Answer whether you are 18 or older.",
+		"error.age21Required": "Answer whether you are 21 or older.",
 		"error.shiftsRange": "Enter a number of shifts between 0 and 7.",
-		"error.emergencyRequired": "Enter an emergency contact name.",
-		"error.emergencyPhoneRequired": "Enter an emergency contact phone.",
-		"error.emergencyPhoneInvalid": "Enter a valid emergency contact phone.",
 		"error.availabilityRequired": "Select at least one shift.",
 		"error.signatureRequired": "Draw your signature to continue.",
 		"error.submit": "We couldn't submit your application. Please try again."
@@ -65690,15 +66620,36 @@ var kioskCopy = {
 		"photo.switchToBack": "Usar cámara trasera",
 		"photo.switchToFront": "Usar cámara frontal",
 		"photo.useFile": "Subir una foto en su lugar",
+		"photo.uploadChoice": "Subir foto del teléfono",
+		"photo.uploadHint": "Elige una foto de la galería de tu teléfono o toma una nueva.",
+		"photo.tooLarge": "Esa foto pesa más de 20 MB. Elige una foto más pequeña o tómala con la cámara.",
+		"photo.unreadable": "No pudimos leer esa foto. Prueba con otra o toma una foto con la cámara.",
+		"photo.uploadError": "No pudimos abrir esa foto. Inténtalo de nuevo.",
 		"photo.idle": "Iniciando la cámara…",
 		"photo.starting": "Preparando la cámara…",
 		"photo.unsupported": "Este dispositivo no tiene cámara. Sube una foto en su lugar.",
 		"photo.error.permission": "Necesitamos permiso de cámara para tomar tu foto. Permite el acceso e inténtalo de nuevo, o sube una foto.",
 		"photo.error.generic": "No pudimos iniciar la cámara. Inténtalo de nuevo o sube una foto.",
 		"photo.noteLabel": "Estado de la foto",
-		"photo.noteHint": "La foto es opcional, pero ayuda al equipo a reconocerte.",
+		"photo.noteHint": "La foto es obligatoria. Tómala con la cámara o súbela desde tu teléfono.",
 		"photo.ready": "Foto capturada y lista para enviar.",
 		"photo.notReady": "Aún no se ha capturado ninguna foto.",
+		"photo.crop.title": "Ajustar foto",
+		"photo.crop.body": "Acerca y arrastra para encuadrar el rostro dentro del cuadrado. La foto guardada es cuadrada.",
+		"photo.crop.zoom": "Zoom",
+		"photo.crop.reset": "Restablecer",
+		"photo.crop.cancel": "Cancelar",
+		"photo.crop.save": "Guardar foto",
+		"photo.crop.retake": "Tomar otra foto",
+		"photo.crop.upload": "Subir foto",
+		"photo.crop.guide": "Guía de cabeza y hombros",
+		"photo.crop.saving": "Guardando foto…",
+		"photo.crop.error": "No pudimos guardar esa foto. Inténtalo de nuevo.",
+		"photo.crop.alt": "Foto para recortar",
+		"photo.crop.cameraUnsupported": "Este dispositivo no tiene cámara. Sube una foto en su lugar.",
+		"photo.crop.cameraStarting": "Iniciando la cámara…",
+		"photo.crop.capture": "Tomar foto",
+		"photo.crop.switchCamera": "Cambiar cámara",
 		"details.title": "Cuéntanos sobre ti",
 		"details.body": "Estas respuestas ayudan al equipo a conocerte. Solo tu nombre y el puesto que quieres son obligatorios.",
 		"field.name": "Nombre completo",
@@ -65709,6 +66660,12 @@ var kioskCopy = {
 		"field.hometown": "Nacido en (ciudad)",
 		"field.position": "Puesto contratado",
 		"field.positionPlaceholder": "Selecciona un puesto",
+		"field.ppClass": "Elige tu clase de P&P",
+		"field.ppClassPlaceholder": "Selecciona una clase",
+		"field.ppClassSeatsLeft": "{count} lugares disponibles",
+		"field.ppClassSeatLeft": "1 lugar disponible",
+		"field.ppClassFull": "Llena",
+		"field.ppClassPast": "(pasada)",
 		"field.shirtSize": "Talla de camiseta",
 		"field.hatSize": "Talla de gorra",
 		"hat.oneSize": "Talla única",
@@ -65743,13 +66700,19 @@ var kioskCopy = {
 		"contact.title": "¿Cómo te contactamos?",
 		"contact.body": "Usamos estos datos para programar tu entrevista y contactar a alguien en una emergencia.",
 		"field.email": "Correo",
-		"field.phone": "Teléfono",
-		"field.dateOfBirth": "Fecha de nacimiento",
-		"field.dateOfBirthHint": "Algunos puestos tienen requisitos de edad.",
-		"field.emergencyContact": "Nombre del contacto de emergencia",
-		"field.emergencyPhone": "Teléfono del contacto de emergencia",
+		"field.is18OrOlder": "¿Tienes 18 años o más?",
+		"field.is21OrOlder": "¿Tienes 21 años o más?",
+		"field.ageHint": "Algunos puestos tienen requisitos de edad.",
 		"availability.title": "¿Cuándo puedes trabajar?",
-		"availability.body": "Toca cada turno en el que puedas trabajar. Puedes elegir todos los que quieras.",
+		"availability.body": "Toca los turnos que puedes trabajar y dinos la hora más temprana a la que puedes llegar y la más tarde que puedas quedarte cada día. Los turnos pueden empezar desde las 6 AM. Cerramos a las 11 PM, y quienes cierran pueden quedarse hasta cerca de la 1 AM para terminar el trabajo de cierre.",
+		"availability.times.title": "Horas de entrada y salida",
+		"availability.times.body": "Opcional. Elige la hora más temprana a la que puedes llegar y la más tarde que puedes quedarte para cada día que tocaste.",
+		"availability.times.earliest": "Hora más temprana a la que puedo llegar",
+		"availability.times.latest": "Hora más tarde hasta la que puedo trabajar",
+		"availability.times.anyTime": "Cualquier hora",
+		"availability.times.notGiven": "Sin horario",
+		"availability.times.invalid": "La hora de salida debe ser más tarde que la de entrada.",
+		"availability.times.clear": "Borrar horario",
 		"availability.day": "Día",
 		"availability.am": "AM",
 		"availability.pm": "PM",
@@ -65757,6 +66720,8 @@ var kioskCopy = {
 		"availability.unavailable": "No",
 		"availability.selected": "{count} turnos seleccionados",
 		"availability.noneSelected": "Ningún turno seleccionado",
+		"availability.summary.times": "{earliest} a {latest}",
+		"availability.summary.timesNotGiven": "Horario no indicado",
 		"weekday.wed": "Miércoles",
 		"weekday.thu": "Jueves",
 		"weekday.fri": "Viernes",
@@ -65780,6 +66745,8 @@ var kioskCopy = {
 		"signature.signAsTest": "Firmar como prueba",
 		"review.title": "Revisa tus respuestas",
 		"review.body": "Revisa todo lo de abajo. Usa Atrás para corregir algo antes de enviar.",
+		"roadie.field.followUpManager": "Gerente de seguimiento",
+		"roadie.field.followUpManagerNone": "Sin asignar",
 		"review.photo": "Foto",
 		"review.photoReady": "Capturada",
 		"review.signature": "Firma",
@@ -65797,21 +66764,16 @@ var kioskCopy = {
 		"common.yes": "Sí",
 		"common.no": "No",
 		"common.retry": "Reintentar",
+		"error.photoRequired": "Agrega una foto para continuar. Tómala con la cámara o súbela desde tu teléfono.",
 		"error.nameRequired": "Ingresa tu nombre completo.",
 		"error.firstNameRequired": "Ingresa tu nombre.",
 		"error.lastNameRequired": "Ingresa tu apellido.",
 		"error.positionRequired": "Selecciona el puesto para el que fuiste contratado.",
+		"error.ppClassRequired": "Elige tu clase de P&P.",
 		"error.emailInvalid": "Ingresa un correo válido.",
-		"error.phoneRequired": "Ingresa tu número de teléfono.",
-		"error.phoneInvalid": "Ingresa un número de teléfono válido.",
-		"error.dobRequired": "Ingresa tu fecha de nacimiento.",
-		"error.dobInvalid": "Ingresa una fecha de nacimiento válida.",
-		"error.dobPast": "La fecha de nacimiento debe ser en el pasado.",
-		"error.dobAge": "Debes tener entre 14 y 100 años.",
+		"error.age18Required": "Responde si tienes 18 años o más.",
+		"error.age21Required": "Responde si tienes 21 años o más.",
 		"error.shiftsRange": "Ingresa un número de turnos entre 0 y 7.",
-		"error.emergencyRequired": "Ingresa un nombre de contacto de emergencia.",
-		"error.emergencyPhoneRequired": "Ingresa un teléfono de contacto de emergencia.",
-		"error.emergencyPhoneInvalid": "Ingresa un teléfono de contacto de emergencia válido.",
 		"error.availabilityRequired": "Selecciona al menos un turno.",
 		"error.signatureRequired": "Dibuja tu firma para continuar.",
 		"error.submit": "No pudimos enviar tu solicitud. Inténtalo de nuevo."
@@ -65826,6 +66788,53 @@ function useKioskCopy() {
 		if (vars) for (const [name, replacement] of Object.entries(vars)) value = value.replaceAll(`{${name}}`, String(replacement));
 		return value;
 	};
+}
+//#endregion
+//#region src/lib/cardDisplay.ts
+/**
+* Pure display helpers for the collectible roadie/leader card. These decide
+* the ribbon label, the crew pill text and the font sizes that keep long text
+* on one line, so they can be unit-tested without rendering the card.
+*/
+/**
+* The singular, uppercase ribbon label for a roadie's main position. The last
+* word drops a trailing "s" (but not "ss") when it is longer than three
+* letters, so "Servers" reads SERVER and "Hosts" reads HOST while "Expo" stays
+* EXPO. A roadie with no position returns an empty string so the caller can
+* fall back to the ROADIE label.
+*/
+function singularPositionLabel(name) {
+	const words = name.trim().split(/\s+/).filter(Boolean);
+	if (words.length === 0) return "";
+	const last = words[words.length - 1];
+	if (last.length > 3 && last.endsWith("s") && !last.endsWith("ss")) words[words.length - 1] = last.slice(0, -1);
+	return words.join(" ").toUpperCase();
+}
+/**
+* The gold crew pill text: "<CREW NAME> CREW" in uppercase, or the
+* "CREW: NOT ASSIGNED" fallback when the roadie has no crew.
+*/
+function crewPillText(crewName, suffix, notAssigned) {
+	const trimmed = crewName?.trim();
+	return trimmed ? `${trimmed} ${suffix}`.toUpperCase() : notAssigned;
+}
+/**
+* The gold crew pill font size, shrinking longer crew names so the pill (and
+* any second pill beside it) always fits on one line.
+*/
+function crewPillFontSize(text) {
+	if (text.length > 26) return "3.4cqw";
+	if (text.length > 20) return "4cqw";
+	if (text.length > 15) return "4.6cqw";
+}
+/**
+* The back-name font size for a single first or last name, shrinking long
+* names so each fits on its own line beside the headshot instead of breaking
+* mid-word.
+*/
+function backNameFontSize(part) {
+	if (part.length > 12) return "6.4cqw";
+	if (part.length >= 9) return "7.8cqw";
 }
 //#endregion
 //#region src/components/roadie/FlipCard.tsx
@@ -66037,7 +67046,9 @@ function leaderTier(role) {
 		};
 	}
 }
-/** The plate font size for a name, shrinking long names without truncation. */
+/**
+* The plate font size for a name, shrinking long names without truncation.
+*/
 function plateFontSize(name) {
 	if (name.length > 18) return "6.2cqw";
 	if (name.length > 14) return "7.5cqw";
@@ -66053,9 +67064,10 @@ function plateFontSize(name) {
 *
 * The card never renders the contact set: phone, email and date of birth are
 * deliberately absent. The Minor badge comes from the roadie's non-sensitive
-* `isMinor` field.
+* `isMinor` field. A roadie whose Needs contact mark is on shows a small red
+* tag on the front and a line with its reason on the back.
 */
-function FlipCard({ roadie, leader, position, secondPosition, crossTrainedPosition, crew, trainerPositions, futureTrainer, leaderTalkLine }) {
+function FlipCard({ roadie, leader, position, secondPosition, crossTrainedPosition, crewName, trainerPositions, futureTrainer, leaderTalkLine }) {
 	const { t } = useI18n();
 	const [flipped, setFlipped] = (0, import_react.useState)(false);
 	const { data: storeInfo } = useStoreInfo();
@@ -66073,12 +67085,13 @@ function FlipCard({ roadie, leader, position, secondPosition, crossTrainedPositi
 	const isLeader = !!leader;
 	const leaderProfile = leader?.staffProfile;
 	const roadieProfile = roadie?.profile;
-	const name = isLeader ? leaderProfile?.preferredName?.trim() || leaderProfile?.fullName?.trim() || "" : roadieProfile?.preferredName?.trim() || roadieProfile?.name?.trim() || "";
+	const name = isLeader ? leaderProfile?.preferredName?.trim() || leaderProfile?.fullName?.trim() || "" : roadieDisplayName$1(roadieProfile);
 	const nameParts = name.trim().split(/\s+/).filter(Boolean);
 	const firstName = nameParts[0] ?? name;
 	const lastName = nameParts.slice(1).join(" ");
 	const initials = initialsOf$8(name);
 	const isMinor = roadie?.isMinor ?? false;
+	const numberTag = isLeader ? null : roadieNumberTag(roadie?.roadieNumber, roadie?.isHourly);
 	const about = isLeader ? leaderProfile : roadieProfile;
 	const homeStoreNumber = leaderProfile?.homeStoreNumber ?? "";
 	const homeStoreCity = leaderProfile?.homeStoreCity ?? "";
@@ -66092,7 +67105,9 @@ function FlipCard({ roadie, leader, position, secondPosition, crossTrainedPositi
 		variant: "roadie",
 		labelKey: "roadie.card.tier.roadie"
 	};
-	const mainPill = isLeader ? t(tier.labelKey) : position?.name ?? t("roadie.field.none");
+	const ribbonLabel = isLeader ? t(tier.labelKey) : (position?.name ? singularPositionLabel(position.name) : "") || t("roadie.card.tier.roadie");
+	const crewPill = crewPillText(crewName, t("roadie.card.crewSuffix"), t("roadie.card.crewNotAssigned"));
+	const mainPill = isLeader ? t(tier.labelKey) : crewPill;
 	const stationNames = (trainerPositions ?? []).map((station) => station.name).filter(Boolean);
 	const stationsPill = isTrainer ? stationNames.join(" · ") : "";
 	const secondPill = crossTrainedPosition ?? secondPosition;
@@ -66106,10 +67121,6 @@ function FlipCard({ roadie, leader, position, secondPosition, crossTrainedPositi
 		{
 			label: t("roadie.field.hometown"),
 			value: about?.hometown
-		},
-		{
-			label: t("roadie.field.crew"),
-			value: crew?.name
 		},
 		{
 			label: t("roadie.field.dayOff"),
@@ -66195,7 +67206,7 @@ function FlipCard({ roadie, leader, position, secondPosition, crossTrainedPositi
 									children: [
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 											className: cn("tier", tier.variant),
-											children: t(tier.labelKey)
+											children: ribbonLabel
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 											className: "stars",
@@ -66220,6 +67231,11 @@ function FlipCard({ roadie, leader, position, secondPosition, crossTrainedPositi
 											className: "tag future",
 											"data-ocid": "roadie.future_trainer_chip",
 											children: t("signOff.chip.futureTrainer")
+										}),
+										!isLeader && roadie?.needsContact.active && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "tag contact",
+											"data-ocid": "roadie.needs_contact_badge",
+											children: t("roadie.needsContact.on")
 										}),
 										/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 											className: "shield",
@@ -66252,7 +67268,8 @@ function FlipCard({ roadie, leader, position, secondPosition, crossTrainedPositi
 											className: "pills",
 											children: [
 												/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-													className: "pill",
+													className: cn("pill", !isLeader && "gold"),
+													style: !isLeader && crewPillFontSize(mainPill) ? { fontSize: crewPillFontSize(mainPill) } : void 0,
 													children: mainPill
 												}),
 												stationsPill && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -66292,21 +67309,47 @@ function FlipCard({ roadie, leader, position, secondPosition, crossTrainedPositi
 							children: [
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "b-top",
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
-										className: "b-name",
-										children: [firstName, lastName ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("br", {}), lastName] }) : null]
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
-										className: "b-head",
-										"data-ocid": "roadie.card.headshot",
-										style: photoUrl ? {
-											backgroundImage: `url(${photoUrl})`,
-											backgroundPosition: "center top"
-										} : void 0
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "b-name-wrap",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("h2", {
+											className: "b-name",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												style: backNameFontSize(firstName) ? { fontSize: backNameFontSize(firstName) } : void 0,
+												children: firstName
+											}), lastName ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("br", {}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+												style: backNameFontSize(lastName) ? { fontSize: backNameFontSize(lastName) } : void 0,
+												children: lastName
+											})] }) : null]
+										}), !isLeader && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "b-crew",
+											"data-ocid": "roadie.card.crew_line",
+											children: crewPill
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "b-head-wrap",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+											className: "b-head",
+											"data-ocid": "roadie.card.headshot",
+											style: photoUrl ? {
+												backgroundImage: `url(${photoUrl})`,
+												backgroundPosition: "center top"
+											} : void 0
+										}), numberTag && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "b-no",
+											"data-ocid": "roadie.card.number",
+											"aria-label": numberTag,
+											children: numberTag
+										})]
 									})]
 								}),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 									className: "b-body",
 									children: [
+										!isLeader && roadie?.needsContact.active && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+											className: "b-contact",
+											"data-ocid": "roadie.card.needs_contact",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("b", { children: t("roadie.needsContact.on") }), roadie.needsContact.reason && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: roadie.needsContact.reason })]
+										}),
 										profileRows.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 											className: cn("tbl", profileRows.length > 7 && "dense"),
 											children: profileRows.map((row) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ProfileRow, {
@@ -66603,13 +67646,15 @@ function RoadieStageBadge({ stage, paperworkStep, ocid }) {
 * tag when the roadie is a minor. The tile is a button so tapping it opens the
 * shared card pop-up. A former roadie's tile is grayscale and shows "Former"
 * instead of a stage badge. When `paperworkIncomplete` is set, a red "Paperwork
-* incomplete" flag is shown.
+* incomplete" flag is shown. A roadie marked Needs contact shows a highlighted
+* "Needs contact" tag.
 */
-function RoadieTile({ roadie, positionName, crewName, crewLabel, leaderTalkLine, paperworkIncomplete: paperworkFlag, onOpen, ocid = "roadie.tile", statusOcid, photoOcid, className }) {
+function RoadieTile({ roadie, positionName, crewName, crewLabel, leaderTalkLine, ppClassLine, paperworkIncomplete: paperworkFlag, onOpen, ocid = "roadie.tile", statusOcid, photoOcid, className }) {
 	const { data: photo } = useRoadiePhoto(roadie.id);
 	const { t } = useI18n();
 	const photoUrl = (0, import_react.useMemo)(() => refToDataUrl(photo) ?? roadie.demoPhotoUrl ?? null, [photo, roadie.demoPhotoUrl]);
-	const name = roadie.profile.preferredName || roadie.profile.name;
+	const name = roadieDisplayName$1(roadie.profile);
+	const numberLabel = roadieNumberLabel(roadie.roadieNumber, roadie.isHourly);
 	const isArchived = roadie.status === RoadieStatus.archived;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
 		"data-ocid": ocid,
@@ -66652,6 +67697,11 @@ function RoadieTile({ roadie, positionName, crewName, crewLabel, leaderTalkLine,
 						className: "truncate font-display text-sm font-semibold uppercase tracking-wide text-foreground",
 						children: name
 					}),
+					numberLabel && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						"data-ocid": ocid ? `${ocid}.number` : void 0,
+						className: "font-mono text-[11px] font-semibold tracking-wide text-[#8a6d2f]",
+						children: numberLabel
+					}),
 					positionName && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 						className: "truncate text-xs text-muted-foreground",
 						children: positionName
@@ -66660,6 +67710,11 @@ function RoadieTile({ roadie, positionName, crewName, crewLabel, leaderTalkLine,
 						"data-ocid": ocid ? `${ocid}.leader_talk` : void 0,
 						className: "truncate text-xs font-medium text-primary",
 						children: leaderTalkLine
+					}),
+					ppClassLine && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						"data-ocid": ocid ? `${ocid}.pp_class` : void 0,
+						className: "truncate text-xs font-medium text-foreground",
+						children: ppClassLine
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 						className: "mt-auto flex flex-wrap items-center gap-1.5 pt-1",
@@ -66687,6 +67742,14 @@ function RoadieTile({ roadie, positionName, crewName, crewLabel, leaderTalkLine,
 								tone: "danger",
 								ocid: ocid ? `${ocid}.paperwork` : void 0,
 								children: "Paperwork incomplete"
+							}),
+							roadie.needsContact.active && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								"data-ocid": ocid ? `${ocid}.needs_contact` : void 0,
+								className: "inline-flex items-center gap-1 rounded-full border border-[oklch(0.75_0.14_85)] bg-[oklch(0.96_0.06_90)] px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-[oklch(0.35_0.08_85)]",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhoneOff, {
+									className: "h-3 w-3",
+									"aria-hidden": "true"
+								}), t("roadie.needsContact")]
 							})
 						]
 					})
@@ -66889,7 +67952,7 @@ function RoadieCardModal({ entries, index, open, onOpenChange, onIndexChange, re
 	const leader = current?.leader;
 	const { data: signOff } = useFinalSignOff(roadie?.id, open && !!roadie);
 	const futureTrainer = signOff?.futureTrainer ?? false;
-	const title = roadie ? roadie.profile.preferredName || roadie.profile.name : leader ? staffDisplayName(leader.staffProfile, t("profile.unnamed")) : "";
+	const title = roadie ? roadieDisplayName$1(roadie.profile) : leader ? staffDisplayName(leader.staffProfile, t("profile.unnamed")) : "";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dialog, {
 		open,
 		onOpenChange: (next) => {
@@ -66940,7 +68003,7 @@ function RoadieCardModal({ entries, index, open, onOpenChange, onIndexChange, re
 						position: positionById.get(roadie.mainPositionId.toString()),
 						secondPosition: roadie.secondPositionId === void 0 ? void 0 : positionById.get(roadie.secondPositionId.toString()),
 						crossTrainedPosition: roadie.crossTrainedPositionId === void 0 ? void 0 : positionById.get(roadie.crossTrainedPositionId.toString()),
-						crew: roadie.crewId === void 0 ? void 0 : crewById.get(roadie.crewId.toString()),
+						crewName: roadie.crewId === void 0 ? void 0 : crewById.get(roadie.crewId.toString())?.name,
 						futureTrainer,
 						leaderTalkLine: leaderTalkLines.get(roadie.id.toString())
 					}), leader && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(FlipCard, { leader })]
@@ -66984,14 +68047,18 @@ function RoadieCardModal({ entries, index, open, onOpenChange, onIndexChange, re
 //#region src/components/admin/CrewsPanel.tsx
 /**
 * Roles whose holders may own a crew. The backend accepts any principal, but
-* the picker only offers approved Admin, Store Manager and Training Manager
-* leaders, so a crew is never owned by an NSO Trainer, Visiting Manager,
-* Leadership, a roadie or an unapproved account.
+* the picker only offers approved Admin, Managing Partner, Store Manager,
+* Training Manager, Kitchen Manager and Service Manager leaders, so a crew is
+* never owned by an NSO Trainer, Visiting Manager, Leadership, a roadie or an
+* unapproved account.
 */
 var LEADER_ROLES$1 = [
 	Role.admin,
+	Role.managingPartner,
 	Role.storeManager,
-	Role.trainingManager
+	Role.trainingManager,
+	Role.kitchenManager,
+	Role.serviceManager
 ];
 /**
 * Crew-panel copy that is not yet in the shared dictionary. Kept local so the
@@ -68403,7 +69470,7 @@ function emptyDraft() {
 		shiftsToCover: emptyGrid()
 	};
 }
-function toDraft$2(position) {
+function toDraft$3(position) {
 	return {
 		id: position.id,
 		isNew: false,
@@ -68897,7 +69964,7 @@ function PositionsPanel() {
 				children: positions.data?.map((position) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PositionRow$1, {
 					position,
 					readOnly,
-					onEdit: (target) => setDraft(toDraft$2(target)),
+					onEdit: (target) => setDraft(toDraft$3(target)),
 					onDelete: setDeleteTarget
 				}, position.id.toString()))
 			}),
@@ -69277,6 +70344,7 @@ var EVENT_KINDS = [
 	EventKind.friendsAndFamily,
 	EventKind.openingDay,
 	EventKind.signOff,
+	EventKind.ppClass,
 	EventKind.other
 ];
 /**
@@ -70004,7 +71072,7 @@ function logoContentType(ref) {
 	if (ref.length >= 12 && ref[0] === 82 && ref[1] === 73 && ref[2] === 70 && ref[3] === 70 && ref[8] === 87 && ref[9] === 69 && ref[10] === 66 && ref[11] === 80) return "image/webp";
 	return "image/png";
 }
-function toDraft$1(info) {
+function toDraft$2(info) {
 	const opening = dateOnlyToDate(info.openingDate);
 	return {
 		appName: info.appName,
@@ -70021,6 +71089,7 @@ function toDraft$1(info) {
 		leaderTalkName: info.leaderTalkName,
 		trainingGroupSize: info.trainingGroupSize.toString(),
 		leaderTalkSize: info.leaderTalkSize.toString(),
+		ppClassSize: info.ppClassSize.toString(),
 		logo: info.logo,
 		secondaryLogo: info.secondaryLogo
 	};
@@ -70043,6 +71112,7 @@ function toStoreInfo(draft, base) {
 		leaderTalkName: draft.leaderTalkName.trim(),
 		trainingGroupSize: BigInt(Math.max(1, Number(draft.trainingGroupSize) || 1)),
 		leaderTalkSize: BigInt(Math.max(1, Number(draft.leaderTalkSize) || 1)),
+		ppClassSize: BigInt(Math.max(1, Number(draft.ppClassSize) || 1)),
 		logo: draft.logo,
 		secondaryLogo: draft.secondaryLogo
 	};
@@ -70056,7 +71126,7 @@ function StoreInfoPanel() {
 	const fileRef = (0, import_react.useRef)(null);
 	const secondaryFileRef = (0, import_react.useRef)(null);
 	(0, import_react.useEffect)(() => {
-		if (store.data && draft === null) setDraft(toDraft$1(store.data));
+		if (store.data && draft === null) setDraft(toDraft$2(store.data));
 	}, [store.data, draft]);
 	if (store.isLoading || !draft) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-6",
@@ -70356,7 +71426,7 @@ function StoreInfoPanel() {
 						]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "grid grid-cols-1 gap-4 sm:grid-cols-3",
+						className: "grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4",
 						children: [
 							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FormField, {
 								label: c.storeLeaderTalkName,
@@ -70393,6 +71463,22 @@ function StoreInfoPanel() {
 									className: "touch-target",
 									value: draft.leaderTalkSize,
 									onChange: (event) => set("leaderTalkSize", event.target.value)
+								})
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FormField, {
+								label: c.storePpClassSize,
+								htmlFor: "pp-class-size",
+								hint: c.storePpClassSizeHint,
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+									id: "pp-class-size",
+									type: "number",
+									min: 1,
+									step: 1,
+									inputMode: "numeric",
+									"data-ocid": "admin.store.pp_class_size.input",
+									className: "touch-target",
+									value: draft.ppClassSize,
+									onChange: (event) => set("ppClassSize", event.target.value)
 								})
 							})
 						]
@@ -105775,6 +106861,678 @@ function PendingApprovalList({ pending, isLoading, isError, onRetry }) {
 	});
 }
 //#endregion
+//#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@caffeineai+camera@0.1.2/node_modules/@caffeineai/camera/dist/hooks/useCamera.js
+var useCamera = (config = {}) => {
+	const { facingMode = "environment", width = 1920, height = 1080, quality = .8, format = "image/jpeg" } = config;
+	const [isActive, setIsActive] = (0, import_react.useState)(false);
+	const [isSupported, setIsSupported] = (0, import_react.useState)(null);
+	const [error, setError] = (0, import_react.useState)(null);
+	const [isLoading, setIsLoading] = (0, import_react.useState)(false);
+	const [currentFacingMode, setCurrentFacingMode] = (0, import_react.useState)(facingMode);
+	const videoRef = (0, import_react.useRef)(null);
+	const canvasRef = (0, import_react.useRef)(null);
+	const streamRef = (0, import_react.useRef)(null);
+	const isMountedRef = (0, import_react.useRef)(true);
+	(0, import_react.useEffect)(() => {
+		const supported = !!navigator.mediaDevices?.getUserMedia;
+		setIsSupported(supported);
+	}, []);
+	const cleanup = (0, import_react.useCallback)(() => {
+		if (streamRef.current) {
+			for (const track of streamRef.current.getTracks()) track.stop();
+			streamRef.current = null;
+		}
+		if (videoRef.current) videoRef.current.srcObject = null;
+		setIsActive(false);
+	}, []);
+	(0, import_react.useEffect)(() => {
+		return () => {
+			isMountedRef.current = false;
+			cleanup();
+		};
+	}, [cleanup]);
+	const createMediaStream = (0, import_react.useCallback)(async (facing) => {
+		try {
+			const constraints = { video: {
+				facingMode: facing,
+				width: { ideal: width },
+				height: { ideal: height }
+			} };
+			const stream = await navigator.mediaDevices.getUserMedia(constraints);
+			if (!isMountedRef.current) {
+				for (const track of stream.getTracks()) track.stop();
+				return null;
+			}
+			return stream;
+		} catch (err) {
+			let errorType = "unknown";
+			let errorMessage = "Failed to access camera";
+			if (err.name === "NotAllowedError") {
+				errorType = "permission";
+				errorMessage = "Camera permission denied";
+			} else if (err.name === "NotFoundError") {
+				errorType = "not-found";
+				errorMessage = "No camera device found";
+			} else if (err.name === "NotSupportedError") {
+				errorType = "not-supported";
+				errorMessage = "Camera is not supported";
+			}
+			throw {
+				type: errorType,
+				message: errorMessage
+			};
+		}
+	}, [width, height]);
+	const setupVideo = (0, import_react.useCallback)(async (stream) => {
+		if (!videoRef.current) return false;
+		const video = videoRef.current;
+		video.srcObject = stream;
+		return new Promise((resolve) => {
+			const onLoadedMetadata = () => {
+				video.removeEventListener("loadedmetadata", onLoadedMetadata);
+				video.removeEventListener("error", onError);
+				video.play().catch((err) => {
+					console.warn("Video autoplay failed:", err);
+				});
+				resolve(true);
+			};
+			const onError = () => {
+				video.removeEventListener("loadedmetadata", onLoadedMetadata);
+				video.removeEventListener("error", onError);
+				resolve(false);
+			};
+			video.addEventListener("loadedmetadata", onLoadedMetadata);
+			video.addEventListener("error", onError);
+			if (video.readyState >= 1) onLoadedMetadata();
+		});
+	}, []);
+	const startCamera = (0, import_react.useCallback)(async () => {
+		if (isSupported === false || isLoading) return false;
+		setIsLoading(true);
+		setError(null);
+		try {
+			cleanup();
+			const stream = await createMediaStream(currentFacingMode);
+			if (!stream) return false;
+			streamRef.current = stream;
+			if (await setupVideo(stream) && isMountedRef.current) {
+				setIsActive(true);
+				return true;
+			}
+			cleanup();
+			return false;
+		} catch (err) {
+			if (isMountedRef.current) setError(err);
+			cleanup();
+			return false;
+		} finally {
+			if (isMountedRef.current) setIsLoading(false);
+		}
+	}, [
+		isSupported,
+		isLoading,
+		currentFacingMode,
+		cleanup,
+		createMediaStream,
+		setupVideo
+	]);
+	const stopCamera = (0, import_react.useCallback)(async () => {
+		if (isLoading) return;
+		setIsLoading(true);
+		cleanup();
+		setError(null);
+		await new Promise((resolve) => setTimeout(resolve, 100));
+		if (isMountedRef.current) setIsLoading(false);
+	}, [isLoading, cleanup]);
+	const switchCamera = (0, import_react.useCallback)(async (newFacingMode) => {
+		if (isSupported === false || isLoading) return false;
+		const targetFacingMode = newFacingMode || (currentFacingMode === "user" ? "environment" : "user");
+		setIsLoading(true);
+		setError(null);
+		try {
+			cleanup();
+			setCurrentFacingMode(targetFacingMode);
+			await new Promise((resolve) => setTimeout(resolve, 100));
+			const stream = await createMediaStream(targetFacingMode);
+			if (!stream) return false;
+			streamRef.current = stream;
+			if (await setupVideo(stream) && isMountedRef.current) {
+				setIsActive(true);
+				return true;
+			}
+			cleanup();
+			return false;
+		} catch (err) {
+			if (isMountedRef.current) setError(err);
+			cleanup();
+			return false;
+		} finally {
+			if (isMountedRef.current) setIsLoading(false);
+		}
+	}, [
+		isSupported,
+		isLoading,
+		currentFacingMode,
+		cleanup,
+		createMediaStream,
+		setupVideo
+	]);
+	const retry = (0, import_react.useCallback)(async () => {
+		if (isLoading) return false;
+		setError(null);
+		await stopCamera();
+		await new Promise((resolve) => setTimeout(resolve, 200));
+		return startCamera();
+	}, [
+		isLoading,
+		stopCamera,
+		startCamera
+	]);
+	return {
+		isActive,
+		isSupported,
+		error,
+		isLoading,
+		currentFacingMode,
+		startCamera,
+		stopCamera,
+		capturePhoto: (0, import_react.useCallback)(() => {
+			return new Promise((resolve) => {
+				if (!videoRef.current || !canvasRef.current || !isActive) {
+					resolve(null);
+					return;
+				}
+				const video = videoRef.current;
+				const canvas = canvasRef.current;
+				canvas.width = video.videoWidth;
+				canvas.height = video.videoHeight;
+				const ctx = canvas.getContext("2d");
+				if (!ctx) {
+					resolve(null);
+					return;
+				}
+				if (currentFacingMode === "user") {
+					ctx.scale(-1, 1);
+					ctx.drawImage(video, -canvas.width, 0);
+				} else ctx.drawImage(video, 0, 0);
+				canvas.toBlob((blob) => {
+					if (blob) {
+						const extension = format.split("/")[1];
+						resolve(new File([blob], `photo_${Date.now()}.${extension}`, { type: format }));
+					} else resolve(null);
+				}, format, quality);
+			});
+		}, [
+			isActive,
+			format,
+			quality,
+			currentFacingMode
+		]),
+		switchCamera,
+		retry,
+		videoRef,
+		canvasRef
+	};
+};
+//#endregion
+//#region src/components/roadie/PhotoCropDialog.tsx
+/** The zoom range the slider and pinch gesture share. */
+var MIN_ZOOM = 1;
+var MAX_ZOOM = 4;
+/** The on-screen crop frame edge, in CSS pixels. */
+var FRAME = 288;
+/** Clamp a value into a range. */
+function clamp(value, min, max) {
+	return Math.min(max, Math.max(min, value));
+}
+/**
+* Read a `File` into a data URL for the crop preview. When the browser can
+* decode the image, it is re-encoded through a canvas so the EXIF orientation
+* is baked into the pixels: the preview, the natural dimensions and the saved
+* crop then all agree, so a sideways phone photo is never cropped sideways.
+* Falls back to the raw data URL when the image cannot be decoded.
+*/
+async function fileToDataUrl$2(file) {
+	const raw = await new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(String(reader.result));
+		reader.onerror = () => reject(/* @__PURE__ */ new Error("Could not read the photo"));
+		reader.readAsDataURL(file);
+	});
+	try {
+		const image = await loadImage(file);
+		const canvas = document.createElement("canvas");
+		canvas.width = image.naturalWidth;
+		canvas.height = image.naturalHeight;
+		const ctx = canvas.getContext("2d");
+		if (!ctx) return raw;
+		ctx.drawImage(image, 0, 0);
+		return canvas.toDataURL("image/jpeg", .92);
+	} catch {
+		return raw;
+	}
+}
+/**
+* The shared square photo crop dialog. The photo sits in a square frame with a
+* faint head-and-shoulders guide; a 1x–4x zoom slider, pinch-to-zoom on touch
+* screens and drag-to-move frame the face. Reset, Cancel and Save close the
+* loop, and Retake photo (the kiosk camera) and Upload photo both open the crop
+* tool. Saving renders a 1080×1080 square JPEG and hands its bytes back.
+*/
+function PhotoCropDialog({ open, onOpenChange, initialFile, onSaved, saving, error, labels }) {
+	const { t } = useI18n();
+	const label = (key) => labels?.[key] ?? t(`photo.crop.${key}`);
+	const [file, setFile] = (0, import_react.useState)(initialFile);
+	const [src, setSrc] = (0, import_react.useState)(null);
+	const [natural, setNatural] = (0, import_react.useState)(null);
+	const [zoom, setZoom] = (0, import_react.useState)(MIN_ZOOM);
+	const [offset, setOffset] = (0, import_react.useState)({
+		x: 0,
+		y: 0
+	});
+	const [rendering, setRendering] = (0, import_react.useState)(false);
+	const dragRef = (0, import_react.useRef)(null);
+	const pinchRef = (0, import_react.useRef)(null);
+	const fileInputRef = (0, import_react.useRef)(null);
+	const { isActive, isSupported, isLoading: cameraLoading, startCamera, stopCamera, capturePhoto, switchCamera, videoRef, canvasRef } = useCamera({
+		facingMode: "user",
+		width: 1440,
+		height: 1440
+	});
+	(0, import_react.useEffect)(() => {
+		if (!open) return;
+		setFile(initialFile);
+		setZoom(MIN_ZOOM);
+		setOffset({
+			x: 0,
+			y: 0
+		});
+		setNatural(null);
+	}, [open, initialFile]);
+	(0, import_react.useEffect)(() => {
+		if (!file) {
+			setSrc(null);
+			return;
+		}
+		let active = true;
+		fileToDataUrl$2(file).then((url) => {
+			if (active) setSrc(url);
+		});
+		return () => {
+			active = false;
+		};
+	}, [file]);
+	(0, import_react.useEffect)(() => {
+		if (open && !file && isSupported) startCamera();
+		return () => {
+			stopCamera();
+		};
+	}, [
+		open,
+		file,
+		isSupported,
+		startCamera,
+		stopCamera
+	]);
+	const baseScale = (0, import_react.useMemo)(() => {
+		if (!natural) return 1;
+		return FRAME / Math.min(natural.w, natural.h);
+	}, [natural]);
+	const clampOffset = (next, atZoom) => {
+		if (!natural) return next;
+		const scale = baseScale * atZoom;
+		const maxX = Math.max(0, (natural.w * scale - FRAME) / 2);
+		const maxY = Math.max(0, (natural.h * scale - FRAME) / 2);
+		return {
+			x: clamp(next.x, -maxX, maxX),
+			y: clamp(next.y, -maxY, maxY)
+		};
+	};
+	const handlePointerDown = (event) => {
+		if (!natural) return;
+		event.currentTarget.setPointerCapture(event.pointerId);
+		dragRef.current = {
+			x: event.clientX,
+			y: event.clientY,
+			ox: offset.x,
+			oy: offset.y
+		};
+	};
+	const handlePointerMove = (event) => {
+		const drag = dragRef.current;
+		if (!drag) return;
+		const next = {
+			x: drag.ox + (event.clientX - drag.x),
+			y: drag.oy + (event.clientY - drag.y)
+		};
+		setOffset(clampOffset(next, zoom));
+	};
+	const handlePointerUp = () => {
+		dragRef.current = null;
+	};
+	const pointers = (0, import_react.useRef)(/* @__PURE__ */ new Map());
+	const handleTouchStart = (event) => {
+		pointers.current.set(event.pointerId, {
+			x: event.clientX,
+			y: event.clientY
+		});
+		if (pointers.current.size === 2) {
+			const [a, b] = [...pointers.current.values()];
+			pinchRef.current = {
+				distance: Math.hypot(a.x - b.x, a.y - b.y),
+				zoom
+			};
+		}
+	};
+	const handleTouchMove = (event) => {
+		if (!pointers.current.has(event.pointerId)) return;
+		pointers.current.set(event.pointerId, {
+			x: event.clientX,
+			y: event.clientY
+		});
+		const pinch = pinchRef.current;
+		if (pinch && pointers.current.size === 2) {
+			const [a, b] = [...pointers.current.values()];
+			const distance = Math.hypot(a.x - b.x, a.y - b.y);
+			const nextZoom = clamp(pinch.zoom * (distance / pinch.distance), MIN_ZOOM, MAX_ZOOM);
+			setZoom(nextZoom);
+			setOffset((current) => clampOffset(current, nextZoom));
+		}
+	};
+	const handleTouchEnd = (event) => {
+		pointers.current.delete(event.pointerId);
+		if (pointers.current.size < 2) pinchRef.current = null;
+	};
+	const handleZoom = (next) => {
+		setZoom(next);
+		setOffset((current) => clampOffset(current, next));
+	};
+	const handleReset = () => {
+		setZoom(MIN_ZOOM);
+		setOffset({
+			x: 0,
+			y: 0
+		});
+	};
+	const handleCapture = async () => {
+		const captured = await capturePhoto();
+		if (captured) {
+			setFile(captured);
+			setZoom(MIN_ZOOM);
+			setOffset({
+				x: 0,
+				y: 0
+			});
+		}
+	};
+	const handleUpload = (event) => {
+		const picked = event.target.files?.[0];
+		if (picked) {
+			setFile(picked);
+			setZoom(MIN_ZOOM);
+			setOffset({
+				x: 0,
+				y: 0
+			});
+		}
+		event.target.value = "";
+	};
+	const handleSave = async () => {
+		if (!file || !natural) return;
+		setRendering(true);
+		try {
+			const scale = baseScale * zoom;
+			const size = FRAME / scale;
+			const centerX = natural.w / 2 - offset.x / scale;
+			const centerY = natural.h / 2 - offset.y / scale;
+			const x = clamp(centerX - size / 2, 0, natural.w - size);
+			const y = clamp(centerY - size / 2, 0, natural.h - size);
+			onSaved(await fileToRef(await cropImageToSquare(file, {
+				x,
+				y,
+				size
+			})));
+		} finally {
+			setRendering(false);
+		}
+	};
+	const busy = saving || rendering;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dialog, {
+		open,
+		onOpenChange,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogContent, {
+			"data-ocid": "photo.crop.dialog",
+			className: "max-h-[92dvh] w-[calc(100vw-2rem)] max-w-md overflow-y-auto p-5",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogTitle, {
+					className: "font-display text-lg font-bold uppercase tracking-tight",
+					children: label("title")
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogDescription, {
+					className: "text-sm text-muted-foreground",
+					children: label("body")
+				}),
+				src ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "space-y-4",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							"data-ocid": "photo.crop.canvas_target",
+							className: "relative mx-auto touch-none overflow-hidden rounded-lg border border-border bg-secondary select-none",
+							style: {
+								width: FRAME,
+								height: FRAME
+							},
+							onPointerDown: handlePointerDown,
+							onPointerMove: handlePointerMove,
+							onPointerUp: handlePointerUp,
+							onPointerCancel: handlePointerUp,
+							onPointerDownCapture: handleTouchStart,
+							onPointerMoveCapture: handleTouchMove,
+							onPointerUpCapture: handleTouchEnd,
+							onPointerCancelCapture: handleTouchEnd,
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+								src,
+								alt: label("alt"),
+								draggable: false,
+								onLoad: (event) => setNatural({
+									w: event.currentTarget.naturalWidth,
+									h: event.currentTarget.naturalHeight
+								}),
+								className: "pointer-events-none absolute top-1/2 left-1/2 max-w-none origin-center",
+								style: { transform: `translate(-50%, -50%) translate(${offset.x}px, ${offset.y}px) scale(${baseScale * zoom})` }
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("svg", {
+								"aria-hidden": "true",
+								viewBox: "0 0 100 100",
+								className: "pointer-events-none absolute inset-0 h-full w-full",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("title", { children: label("guide") }),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ellipse", {
+										cx: "50",
+										cy: "40",
+										rx: "17",
+										ry: "21",
+										fill: "none",
+										stroke: "white",
+										strokeOpacity: "0.55",
+										strokeWidth: "1.2",
+										strokeDasharray: "3 3"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("path", {
+										d: "M22 92 C22 70 34 62 50 62 C66 62 78 70 78 92",
+										fill: "none",
+										stroke: "white",
+										strokeOpacity: "0.55",
+										strokeWidth: "1.2",
+										strokeDasharray: "3 3"
+									})
+								]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+							className: "block space-y-1",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+								className: "flex items-center justify-between text-xs font-medium text-muted-foreground",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: label("zoom") }), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", { children: [zoom.toFixed(1), "x"] })]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+								type: "range",
+								min: MIN_ZOOM,
+								max: MAX_ZOOM,
+								step: .1,
+								value: zoom,
+								"aria-label": label("zoom"),
+								"data-ocid": "photo.crop.zoom_input",
+								onChange: (event) => handleZoom(Number(event.target.value)),
+								className: "touch-target w-full accent-primary"
+							})]
+						}),
+						error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							role: "alert",
+							"data-ocid": "photo.crop.error_state",
+							className: "rounded-md border border-destructive/30 bg-destructive/5 p-2 text-sm text-destructive",
+							children: label("error")
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center justify-between gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+								type: "button",
+								variant: "ghost",
+								"data-ocid": "photo.crop.reset_button",
+								onClick: handleReset,
+								className: "touch-target rounded-full",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RotateCcw, {
+									className: "h-4 w-4",
+									"aria-hidden": "true"
+								}), label("reset")]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex flex-wrap items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+									type: "button",
+									variant: "outline",
+									"data-ocid": "photo.crop.cancel_button",
+									onClick: () => onOpenChange(false),
+									className: "touch-target rounded-full",
+									children: label("cancel")
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+									type: "button",
+									"data-ocid": "photo.crop.save_button",
+									onClick: () => void handleSave(),
+									disabled: busy || !natural,
+									className: "touch-target rounded-full font-display uppercase tracking-wider",
+									children: busy ? label("saving") : label("save")
+								})]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center justify-center gap-2 border-t border-border pt-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+								type: "button",
+								variant: "outline",
+								"data-ocid": "photo.crop.retake_button",
+								onClick: () => setFile(null),
+								className: "touch-target rounded-full",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, {
+									className: "h-4 w-4",
+									"aria-hidden": "true"
+								}), label("retake")]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+								type: "button",
+								variant: "outline",
+								"data-ocid": "photo.crop.upload_button",
+								onClick: () => fileInputRef.current?.click(),
+								className: "touch-target rounded-full",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, {
+									className: "h-4 w-4",
+									"aria-hidden": "true"
+								}), label("upload")]
+							})]
+						})
+					]
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "space-y-4",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "relative mx-auto aspect-square w-full max-w-sm overflow-hidden rounded-lg border border-border bg-secondary",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("video", {
+								ref: videoRef,
+								playsInline: true,
+								muted: true,
+								className: "h-full w-full object-cover"
+							}),
+							!isActive && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "absolute inset-0 flex flex-col items-center justify-center gap-2 bg-secondary/90 p-6 text-center text-secondary-foreground",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, {
+									className: "h-8 w-8",
+									"aria-hidden": "true"
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-sm",
+									children: isSupported === false ? label("cameraUnsupported") : label("cameraStarting")
+								})]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("canvas", {
+								ref: canvasRef,
+								className: "hidden"
+							})
+						]
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "flex flex-wrap items-center justify-center gap-2",
+						children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+								type: "button",
+								"data-ocid": "photo.crop.capture_button",
+								onClick: () => void handleCapture(),
+								disabled: !isActive || cameraLoading,
+								className: "touch-target rounded-full font-display uppercase tracking-wider",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, {
+									className: "h-4 w-4",
+									"aria-hidden": "true"
+								}), label("capture")]
+							}),
+							isSupported && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+								type: "button",
+								variant: "outline",
+								"data-ocid": "photo.crop.switch_button",
+								onClick: () => void switchCamera(),
+								disabled: !isActive || cameraLoading,
+								className: "touch-target rounded-full",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RefreshCw, {
+									className: "h-4 w-4",
+									"aria-hidden": "true"
+								}), label("switchCamera")]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+								type: "button",
+								variant: "outline",
+								"data-ocid": "photo.crop.upload_button",
+								onClick: () => fileInputRef.current?.click(),
+								className: "touch-target rounded-full",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Upload, {
+									className: "h-4 w-4",
+									"aria-hidden": "true"
+								}), label("upload")]
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+								type: "button",
+								variant: "ghost",
+								"data-ocid": "photo.crop.cancel_button",
+								onClick: () => onOpenChange(false),
+								className: "touch-target rounded-full",
+								children: label("cancel")
+							})
+						]
+					})]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+					ref: fileInputRef,
+					type: "file",
+					accept: "image/*",
+					className: "hidden",
+					onChange: handleUpload
+				})
+			]
+		})
+	});
+}
+//#endregion
 //#region src/components/roadie/RoadiePhoto.tsx
 /**
 * A roadie's photo, read on demand by id. The photo bytes are fetched once per
@@ -105798,6 +107556,1014 @@ function RoadiePhoto({ id, name, demoPhotoUrl, className, iconClassName, ocid, f
 			"aria-hidden": "true"
 		})
 	});
+}
+//#endregion
+//#region src/lib/availabilityHours.ts
+/**
+* Availability times are stored as minutes after midnight of the day, with
+* after-midnight values stored as 1440 or more (1:00 AM = 1500). This module
+* formats those values, builds the 30-minute choice list, validates a day's
+* earliest/latest pair and renders the per-day summary line.
+*/
+/** The fixed Wed–Tue day order used by the availability grid and summaries. */
+var AVAILABILITY_DAY_ORDER = [
+	Weekday.wed,
+	Weekday.thu,
+	Weekday.fri,
+	Weekday.sat,
+	Weekday.sun,
+	Weekday.mon,
+	Weekday.tue
+];
+/** 1:00 AM the next day (1500), the latest finish offered. */
+var AVAILABILITY_MAX_MINUTES = 1500;
+/**
+* Format stored minutes as a readable time. After-midnight values (1440 or
+* more) read as the next day's early hours: 1440 -> "12:00 AM", 1470 ->
+* "12:30 AM", 1500 -> "1:00 AM (closing)".
+*/
+function formatAvailabilityTime(minutes) {
+	const m = (minutes % 1440 + 1440) % 1440;
+	const hour24 = Math.floor(m / 60);
+	const minute = m % 60;
+	const suffix = hour24 < 12 ? "AM" : "PM";
+	const base = `${hour24 % 12 === 0 ? 12 : hour24 % 12}:${minute < 10 ? `0${minute}` : String(minute)} ${suffix}`;
+	return minutes >= 1440 ? `${base} (closing)` : base;
+}
+/** The 30-minute choice list from 6:00 AM through 1:00 AM (closing). */
+function buildAvailabilityTimeOptions() {
+	const options = [];
+	for (let minutes = 360; minutes <= AVAILABILITY_MAX_MINUTES; minutes += 30) options.push({
+		minutes,
+		label: formatAvailabilityTime(minutes)
+	});
+	return options;
+}
+/**
+* Whether a latest finish is later than an earliest start. After-midnight
+* values count as later, so 10:00 AM (600) to 1:00 AM (1500) is valid.
+*/
+function isLatestAfterEarliest(earliestStart, latestEnd) {
+	return latestEnd > earliestStart;
+}
+/** The stored hours for one day, or undefined when no times were given. */
+function hoursForDay(hours, day) {
+	return hours?.find((entry) => entry.day === day);
+}
+/** The AM/PM shifts a day's slots carry, in AM-then-PM order. */
+function shiftsForDay(slots, day) {
+	const present = new Set((slots ?? []).filter((slot) => slot.day === day).map((slot) => slot.shift));
+	return [Shift.am, Shift.pm].filter((shift) => present.has(shift));
+}
+/**
+* The per-day summary line, e.g. "Wed: AM, PM · 10:00 AM to 1:00 AM (closing)".
+* When no times were given for the day it reads "Wed: AM, PM · Times not given".
+* Returns null when the day has no shifts and no times.
+*/
+function availabilityDaySummary(_day, dayLabel, shifts, hours, t) {
+	const shiftText = shifts.map((shift) => shift === Shift.am ? t("roadie.shift.am") : t("roadie.shift.pm")).join(", ");
+	const timesText = hours ? t("availability.summary.times", {
+		earliest: formatAvailabilityTime(Number(hours.earliestStart)),
+		latest: formatAvailabilityTime(Number(hours.latestEnd))
+	}) : t("availability.summary.timesNotGiven");
+	if (!shiftText && !hours) return null;
+	return `${dayLabel}: ${[shiftText, timesText].filter(Boolean).join(" · ")}`;
+}
+//#endregion
+//#region src/components/roadie/AvailabilityHoursEditor.tsx
+/** The 30-minute choice list, built once for every picker. */
+var TIME_OPTIONS$1 = buildAvailabilityTimeOptions();
+/** The weekday copy key for a day, matching the shared weekday vocabulary. */
+var DAY_LABEL_KEYS$1 = {
+	[Weekday.mon]: "roadie.weekday.mon",
+	[Weekday.tue]: "roadie.weekday.tue",
+	[Weekday.wed]: "roadie.weekday.wed",
+	[Weekday.thu]: "roadie.weekday.thu",
+	[Weekday.fri]: "roadie.weekday.fri",
+	[Weekday.sat]: "roadie.weekday.sat",
+	[Weekday.sun]: "roadie.weekday.sun"
+};
+/** The default earliest start (10:00 AM) and latest finish (1:00 AM closing). */
+var DEFAULT_EARLIEST$1 = 600;
+var DEFAULT_LATEST$1 = AVAILABILITY_MAX_MINUTES;
+/** A native select styled to match the shared inputs. */
+function TimeSelect$1({ value, onChange, label, ocid, invalid }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
+		"aria-label": label,
+		"aria-invalid": invalid || void 0,
+		"data-ocid": ocid,
+		value,
+		onChange: (event) => onChange(Number(event.target.value)),
+		className: cn("touch-target h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]", invalid && "border-destructive ring-destructive/20"),
+		children: TIME_OPTIONS$1.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+			value: option.minutes,
+			children: option.label
+		}, option.minutes))
+	});
+}
+/**
+* The shared per-day availability times editor. Each day offers an earliest
+* start picker, a latest finish picker and an Any time button that ticks AM and
+* PM and sets 6:00 AM to 1:00 AM. The editor is controlled: it reports the full
+* `AvailabilityHours[]` on every change, and the caller owns the AM/PM grid.
+*/
+function AvailabilityHoursEditor({ value, onChange, onAnyTime, disabled, ocidPrefix = "availability.editor" }) {
+	const { t } = useI18n();
+	const byDay = (0, import_react.useMemo)(() => {
+		const map = /* @__PURE__ */ new Map();
+		for (const day of AVAILABILITY_DAY_ORDER) {
+			const entry = hoursForDay(value, day);
+			map.set(day, entry ? {
+				earliestStart: Number(entry.earliestStart),
+				latestEnd: Number(entry.latestEnd)
+			} : null);
+		}
+		return map;
+	}, [value]);
+	const commit = (day, next) => {
+		const others = value.filter((entry) => entry.day !== day);
+		if (!next) {
+			onChange(others);
+			return;
+		}
+		onChange([...others, {
+			day,
+			earliestStart: BigInt(next.earliestStart),
+			latestEnd: BigInt(next.latestEnd)
+		}]);
+	};
+	const setEarliest = (day, minutes) => {
+		const latestEnd = byDay.get(day)?.latestEnd ?? DEFAULT_LATEST$1;
+		commit(day, {
+			earliestStart: minutes,
+			latestEnd
+		});
+	};
+	const setLatest = (day, minutes) => {
+		const earliestStart = byDay.get(day)?.earliestStart ?? DEFAULT_EARLIEST$1;
+		commit(day, {
+			earliestStart,
+			latestEnd: minutes
+		});
+	};
+	const handleAnyTime = (day) => {
+		commit(day, {
+			earliestStart: 360,
+			latestEnd: AVAILABILITY_MAX_MINUTES
+		});
+		onAnyTime?.(day);
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-3",
+		"data-ocid": `${ocidPrefix}.panel`,
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "space-y-1",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
+				children: t("availability.editor.title")
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "text-sm text-muted-foreground",
+				children: t("availability.editor.body")
+			})]
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+			className: "space-y-2",
+			children: AVAILABILITY_DAY_ORDER.map((day) => {
+				const current = byDay.get(day) ?? null;
+				const earliest = current?.earliestStart ?? DEFAULT_EARLIEST$1;
+				const latest = current?.latestEnd ?? DEFAULT_LATEST$1;
+				const invalid = current !== null && !isLatestAfterEarliest(earliest, latest);
+				const dayLabel = t(DAY_LABEL_KEYS$1[day]);
+				return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+					"data-ocid": `${ocidPrefix}.day.${day}`,
+					className: "rounded-lg border border-border bg-card p-3",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center justify-between gap-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "font-display text-sm font-semibold uppercase tracking-wide text-foreground",
+								children: dayLabel
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "flex items-center gap-2",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "text-xs text-muted-foreground",
+									children: current ? `${formatAvailabilityTime(earliest)} – ${formatAvailabilityTime(latest)}` : t("availability.editor.notGiven")
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+									type: "button",
+									variant: "outline",
+									size: "sm",
+									disabled,
+									"data-ocid": `${ocidPrefix}.any_time.${day}`,
+									onClick: () => handleAnyTime(day),
+									className: "touch-target rounded-full",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock, {
+										className: "h-4 w-4",
+										"aria-hidden": "true"
+									}), t("availability.editor.anyTime")]
+								})]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-1",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "block text-xs font-medium text-muted-foreground",
+									children: t("availability.editor.earliest")
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TimeSelect$1, {
+									value: earliest,
+									onChange: (minutes) => setEarliest(day, minutes),
+									label: `${dayLabel} ${t("availability.editor.earliest")}`,
+									ocid: `${ocidPrefix}.earliest.${day}`,
+									invalid
+								})]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "space-y-1",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+									className: "block text-xs font-medium text-muted-foreground",
+									children: t("availability.editor.latest")
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TimeSelect$1, {
+									value: latest,
+									onChange: (minutes) => setLatest(day, minutes),
+									label: `${dayLabel} ${t("availability.editor.latest")}`,
+									ocid: `${ocidPrefix}.latest.${day}`,
+									invalid
+								})]
+							})]
+						}),
+						invalid && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							role: "alert",
+							"data-ocid": `${ocidPrefix}.invalid.${day}`,
+							className: "mt-2 text-xs text-destructive",
+							children: t("availability.editor.invalid")
+						}),
+						current && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							className: "mt-2 flex justify-end",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+								type: "button",
+								variant: "ghost",
+								size: "sm",
+								disabled,
+								"data-ocid": `${ocidPrefix}.clear.${day}`,
+								onClick: () => commit(day, null),
+								className: "touch-target rounded-full text-muted-foreground",
+								children: t("availability.editor.clear")
+							})
+						})
+					]
+				}, day);
+			})
+		})]
+	});
+}
+//#endregion
+//#region src/components/roadie/constants.ts
+/** Archive reasons offered when moving a roadie out of the roster. */
+var ARCHIVE_REASONS = [
+	{
+		value: "noShow",
+		labelKey: "roadie.reason.noShow"
+	},
+	{
+		value: "quitDuringTraining",
+		labelKey: "roadie.reason.quitDuringTraining"
+	},
+	{
+		value: "tookAnotherJob",
+		labelKey: "roadie.reason.tookAnotherJob"
+	},
+	{
+		value: "letGo",
+		labelKey: "roadie.reason.letGo"
+	},
+	{
+		value: "other",
+		labelKey: "roadie.reason.other"
+	}
+];
+/** Reasons that require a warning and a mandatory reason on rehire. */
+var REHIRE_WARN_REASONS = ["noShow", "letGo"];
+/** Weekday display order and copy keys. */
+var WEEKDAYS = [
+	{
+		value: Weekday.mon,
+		labelKey: "roadie.weekday.mon"
+	},
+	{
+		value: Weekday.tue,
+		labelKey: "roadie.weekday.tue"
+	},
+	{
+		value: Weekday.wed,
+		labelKey: "roadie.weekday.wed"
+	},
+	{
+		value: Weekday.thu,
+		labelKey: "roadie.weekday.thu"
+	},
+	{
+		value: Weekday.fri,
+		labelKey: "roadie.weekday.fri"
+	},
+	{
+		value: Weekday.sat,
+		labelKey: "roadie.weekday.sat"
+	},
+	{
+		value: Weekday.sun,
+		labelKey: "roadie.weekday.sun"
+	}
+];
+/** Shift display order and copy keys. */
+var SHIFTS$1 = [{
+	value: Shift.am,
+	labelKey: "roadie.shift.am"
+}, {
+	value: Shift.pm,
+	labelKey: "roadie.shift.pm"
+}];
+/** Human label for an archive reason value. */
+function archiveReasonLabel(reason, t) {
+	const match = ARCHIVE_REASONS.find((item) => item.value === reason);
+	return match ? t(match.labelKey) : reason;
+}
+/**
+* The shared uniform size vocabulary. Shirt sizes run XS through 3XL and hat
+* sizes are One size, S/M and L/XL, matching the kiosk and staff profile
+* vocabulary so a size chosen anywhere is understood everywhere.
+*/
+var SHIRT_SIZES = [
+	"XS",
+	"S",
+	"M",
+	"L",
+	"XL",
+	"2XL",
+	"3XL"
+];
+var HAT_SIZES = [
+	"One size",
+	"S/M",
+	"L/XL"
+];
+//#endregion
+//#region src/components/roadie/SignupAnswersForm.tsx
+/** A stable key for one AM/PM availability slot. */
+function slotKey$1(day, shift) {
+	return `${day}-${shift}`;
+}
+/** Build the editable draft from the stored profile and contact set. */
+function toDraft$1(profile, contactSet) {
+	return {
+		name: profile.name ?? "",
+		preferredName: profile.preferredName ?? "",
+		hometown: profile.hometown ?? "",
+		hobbies: profile.hobbies ?? "",
+		favoriteMovie: profile.favoriteMovie ?? "",
+		favoriteSnack: profile.favoriteSnack ?? "",
+		favoriteTeam: profile.favoriteTeam ?? "",
+		favoriteDrink: profile.favoriteDrink ?? "",
+		favoriteColor: profile.favoriteColor ?? "",
+		funFact: profile.funFact ?? "",
+		goalHere: profile.goalHere ?? "",
+		positionAppliedFor: profile.positionAppliedFor ?? "",
+		shirtSize: profile.shirtSize ?? "",
+		hatSize: profile.hatSize ?? "",
+		shiftsWantedPerWeek: profile.shiftsWantedPerWeek === void 0 ? "" : profile.shiftsWantedPerWeek.toString(),
+		weekdayLunch: profile.weekdayLunch === void 0 ? "" : profile.weekdayLunch ? "yes" : "no",
+		email: contactSet.email ?? "",
+		is18OrOlder: contactSet.is18OrOlder ? "yes" : "no",
+		is21OrOlder: contactSet.is21OrOlder ? "yes" : "no"
+	};
+}
+/** A labelled text field matching the shared form vocabulary. */
+function Field$1({ id, label, hint, children, className }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: cn("flex flex-col gap-1.5", className),
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+				htmlFor: id,
+				className: "font-display uppercase tracking-wide",
+				children: label
+			}),
+			children,
+			hint && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				id: `${id}-hint`,
+				className: "text-xs text-muted-foreground",
+				children: hint
+			})
+		]
+	});
+}
+/** A native select styled to match the shared inputs. */
+function NativeSelect({ id, value, onChange, children, ariaLabel }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
+		id,
+		"aria-label": ariaLabel,
+		value,
+		onChange: (event) => onChange(event.target.value),
+		className: "touch-target h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]",
+		children
+	});
+}
+/**
+* The shared full sign-up answers form. It edits the profile, contact set and
+* per-day availability (the AM/PM grid plus the optional earliest/latest times)
+* and reports the assembled `RoadieProfile` and `ContactSet` on save. The caller
+* owns the save mutation, so the same form serves a pending sign-up and an
+* approved roadie. The photo and signatures are never touched here.
+*/
+function SignupAnswersForm({ profile, contactSet, saving, error, onSave, onCancel, ocidPrefix = "roadie.answers" }) {
+	const { t } = useI18n();
+	const [draft, setDraft] = (0, import_react.useState)(() => toDraft$1(profile, contactSet));
+	const [slots, setSlots] = (0, import_react.useState)(() => new Set((contactSet.availability ?? []).map((slot) => slotKey$1(slot.day, slot.shift))));
+	const [hours, setHours] = (0, import_react.useState)(() => contactSet.availabilityHours ?? []);
+	const [underageConfirm, setUnderageConfirm] = (0, import_react.useState)(false);
+	const set = (key, value) => {
+		setDraft((current) => ({
+			...current,
+			[key]: value
+		}));
+	};
+	const toggleSlot = (day, shift) => {
+		setSlots((current) => {
+			const next = new Set(current);
+			const key = slotKey$1(day, shift);
+			if (next.has(key)) next.delete(key);
+			else next.add(key);
+			return next;
+		});
+	};
+	const anyTimeForDay = (day) => {
+		setSlots((current) => {
+			const next = new Set(current);
+			next.add(slotKey$1(day, Shift.am));
+			next.add(slotKey$1(day, Shift.pm));
+			return next;
+		});
+	};
+	const availabilityChanged = (0, import_react.useMemo)(() => {
+		const originalSlots = new Set((contactSet.availability ?? []).map((slot) => slotKey$1(slot.day, slot.shift)));
+		if (originalSlots.size !== slots.size) return true;
+		for (const key of slots) if (!originalSlots.has(key)) return true;
+		const originalHours = contactSet.availabilityHours ?? [];
+		if (originalHours.length !== hours.length) return true;
+		return hours.some((entry) => {
+			const match = originalHours.find((item) => item.day === entry.day);
+			return !match || match.earliestStart !== entry.earliestStart || match.latestEnd !== entry.latestEnd;
+		});
+	}, [
+		contactSet.availability,
+		contactSet.availabilityHours,
+		slots,
+		hours
+	]);
+	const isUnderage = draft.is18OrOlder === "no";
+	const submit = () => {
+		if (isUnderage && !underageConfirm) {
+			setUnderageConfirm(true);
+			return;
+		}
+		const shifts = Number.parseInt(draft.shiftsWantedPerWeek, 10);
+		const nextProfile = {
+			name: draft.name.trim(),
+			preferredName: draft.preferredName.trim() || void 0,
+			hometown: draft.hometown.trim() || void 0,
+			hobbies: draft.hobbies.trim() || void 0,
+			favoriteMovie: draft.favoriteMovie.trim() || void 0,
+			favoriteSnack: draft.favoriteSnack.trim() || void 0,
+			favoriteTeam: draft.favoriteTeam.trim() || void 0,
+			favoriteDrink: draft.favoriteDrink.trim() || void 0,
+			favoriteColor: draft.favoriteColor.trim() || void 0,
+			funFact: draft.funFact.trim() || void 0,
+			goalHere: draft.goalHere.trim() || void 0,
+			positionAppliedFor: draft.positionAppliedFor.trim() || void 0,
+			shirtSize: draft.shirtSize || void 0,
+			hatSize: draft.hatSize || void 0,
+			shiftsWantedPerWeek: Number.isNaN(shifts) ? void 0 : BigInt(shifts),
+			weekdayLunch: draft.weekdayLunch === "" ? void 0 : draft.weekdayLunch === "yes"
+		};
+		const availability = [];
+		for (const key of slots) {
+			const [day, shift] = key.split("-");
+			availability.push({
+				day,
+				shift
+			});
+		}
+		onSave(nextProfile, {
+			...contactSet,
+			email: draft.email.trim(),
+			is18OrOlder: draft.is18OrOlder === "yes",
+			is21OrOlder: draft.is21OrOlder === "yes",
+			availability,
+			availabilityHours: hours,
+			availabilityResignPending: contactSet.availabilityResignPending || availabilityChanged
+		});
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-6",
+		"data-ocid": `${ocidPrefix}.form`,
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "space-y-1",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h3", {
+					className: "font-display text-lg font-semibold uppercase tracking-wide",
+					children: t("roadie.answers.title")
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-sm text-muted-foreground",
+					children: t("roadie.answers.body")
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "space-y-4",
+				"data-ocid": `${ocidPrefix}.profile`,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid gap-4 sm:grid-cols-2",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-name`,
+							label: t("profile.fullName"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `${ocidPrefix}-name`,
+								"data-ocid": `${ocidPrefix}.name.input`,
+								value: draft.name,
+								onChange: (event) => set("name", event.target.value),
+								className: "touch-target"
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-preferred`,
+							label: t("roadie.field.preferredName"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `${ocidPrefix}-preferred`,
+								"data-ocid": `${ocidPrefix}.preferred.input`,
+								value: draft.preferredName,
+								onChange: (event) => set("preferredName", event.target.value),
+								className: "touch-target"
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-hometown`,
+							label: t("roadie.field.hometown"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `${ocidPrefix}-hometown`,
+								"data-ocid": `${ocidPrefix}.hometown.input`,
+								value: draft.hometown,
+								onChange: (event) => set("hometown", event.target.value),
+								className: "touch-target"
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-position`,
+							label: t("roadie.field.positionAppliedFor"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `${ocidPrefix}-position`,
+								"data-ocid": `${ocidPrefix}.position.input`,
+								value: draft.positionAppliedFor,
+								onChange: (event) => set("positionAppliedFor", event.target.value),
+								className: "touch-target"
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-shirt`,
+							label: t("roadie.field.shirtSize"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(NativeSelect, {
+								id: `${ocidPrefix}-shirt`,
+								value: draft.shirtSize,
+								onChange: (value) => set("shirtSize", value),
+								ariaLabel: t("roadie.field.shirtSize"),
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "",
+									children: t("roadie.field.none")
+								}), SHIRT_SIZES.map((size) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: size,
+									children: size
+								}, size))]
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-hat`,
+							label: t("roadie.field.hatSize"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(NativeSelect, {
+								id: `${ocidPrefix}-hat`,
+								value: draft.hatSize,
+								onChange: (value) => set("hatSize", value),
+								ariaLabel: t("roadie.field.hatSize"),
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "",
+									children: t("roadie.field.none")
+								}), HAT_SIZES.map((size) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: size,
+									children: size
+								}, size))]
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-shifts`,
+							label: t("roadie.answers.field.shiftsWanted"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `${ocidPrefix}-shifts`,
+								"data-ocid": `${ocidPrefix}.shifts.input`,
+								type: "number",
+								inputMode: "numeric",
+								min: 0,
+								max: 7,
+								value: draft.shiftsWantedPerWeek,
+								onChange: (event) => set("shiftsWantedPerWeek", event.target.value),
+								className: "touch-target"
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-lunch`,
+							label: t("roadie.answers.field.weekdayLunch"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(NativeSelect, {
+								id: `${ocidPrefix}-lunch`,
+								value: draft.weekdayLunch,
+								onChange: (value) => set("weekdayLunch", value),
+								ariaLabel: t("roadie.answers.field.weekdayLunch"),
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "",
+										children: t("roadie.field.none")
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "yes",
+										children: t("roadie.answers.field.yes")
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+										value: "no",
+										children: t("roadie.answers.field.no")
+									})
+								]
+							})
+						})
+					]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid gap-4 sm:grid-cols-2",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-hobbies`,
+							label: t("roadie.field.hobbies"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Textarea, {
+								id: `${ocidPrefix}-hobbies`,
+								"data-ocid": `${ocidPrefix}.hobbies.input`,
+								value: draft.hobbies,
+								maxLength: 200,
+								onChange: (event) => set("hobbies", event.target.value)
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-snack`,
+							label: t("roadie.field.favoriteSnack"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `${ocidPrefix}-snack`,
+								"data-ocid": `${ocidPrefix}.snack.input`,
+								value: draft.favoriteSnack,
+								maxLength: 200,
+								onChange: (event) => set("favoriteSnack", event.target.value),
+								className: "touch-target"
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-team`,
+							label: t("roadie.field.favoriteTeam"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `${ocidPrefix}-team`,
+								"data-ocid": `${ocidPrefix}.team.input`,
+								value: draft.favoriteTeam,
+								maxLength: 200,
+								onChange: (event) => set("favoriteTeam", event.target.value),
+								className: "touch-target"
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-drink`,
+							label: t("roadie.field.favoriteDrink"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `${ocidPrefix}-drink`,
+								"data-ocid": `${ocidPrefix}.drink.input`,
+								value: draft.favoriteDrink,
+								maxLength: 200,
+								onChange: (event) => set("favoriteDrink", event.target.value),
+								className: "touch-target"
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-color`,
+							label: t("roadie.field.favoriteColor"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `${ocidPrefix}-color`,
+								"data-ocid": `${ocidPrefix}.color.input`,
+								value: draft.favoriteColor,
+								maxLength: 200,
+								onChange: (event) => set("favoriteColor", event.target.value),
+								className: "touch-target"
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-movie`,
+							label: t("roadie.field.favoriteMovie"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `${ocidPrefix}-movie`,
+								"data-ocid": `${ocidPrefix}.movie.input`,
+								value: draft.favoriteMovie,
+								maxLength: 200,
+								onChange: (event) => set("favoriteMovie", event.target.value),
+								className: "touch-target"
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-fun`,
+							label: t("roadie.field.funFact"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Textarea, {
+								id: `${ocidPrefix}-fun`,
+								"data-ocid": `${ocidPrefix}.fun.input`,
+								value: draft.funFact,
+								maxLength: 200,
+								onChange: (event) => set("funFact", event.target.value)
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-goal`,
+							label: t("roadie.field.goalHere"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Textarea, {
+								id: `${ocidPrefix}-goal`,
+								"data-ocid": `${ocidPrefix}.goal.input`,
+								value: draft.goalHere,
+								maxLength: 200,
+								onChange: (event) => set("goalHere", event.target.value)
+							})
+						})
+					]
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("section", {
+				className: "space-y-4",
+				"data-ocid": `${ocidPrefix}.contact`,
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "grid gap-4 sm:grid-cols-2",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-email`,
+							label: t("roadie.field.email"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+								id: `${ocidPrefix}-email`,
+								"data-ocid": `${ocidPrefix}.email.input`,
+								type: "email",
+								inputMode: "email",
+								value: draft.email,
+								onChange: (event) => set("email", event.target.value),
+								className: "touch-target"
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-is18`,
+							label: t("roadie.answers.field.is18OrOlder"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(NativeSelect, {
+								id: `${ocidPrefix}-is18`,
+								value: draft.is18OrOlder,
+								onChange: (value) => {
+									setUnderageConfirm(false);
+									set("is18OrOlder", value);
+								},
+								ariaLabel: t("roadie.answers.field.is18OrOlder"),
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "yes",
+									children: t("roadie.answers.field.yes")
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "no",
+									children: t("roadie.answers.field.no")
+								})]
+							})
+						}),
+						draft.is18OrOlder === "yes" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Field$1, {
+							id: `${ocidPrefix}-is21`,
+							label: t("roadie.answers.field.is21OrOlder"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(NativeSelect, {
+								id: `${ocidPrefix}-is21`,
+								value: draft.is21OrOlder,
+								onChange: (value) => set("is21OrOlder", value),
+								ariaLabel: t("roadie.answers.field.is21OrOlder"),
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "yes",
+									children: t("roadie.answers.field.yes")
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+									value: "no",
+									children: t("roadie.answers.field.no")
+								})]
+							})
+						})
+					]
+				})
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+				className: "space-y-3",
+				"data-ocid": `${ocidPrefix}.availability`,
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
+						children: t("roadie.field.availability")
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+						className: "space-y-2",
+						children: WEEKDAYS.map(({ value: day, labelKey }) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+							className: "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-border bg-card p-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								className: "font-display text-sm font-semibold uppercase tracking-wide",
+								children: t(labelKey)
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "flex items-center gap-2",
+								children: [Shift.am, Shift.pm].map((shift) => {
+									const active = slots.has(slotKey$1(day, shift));
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+										type: "button",
+										variant: active ? "default" : "outline",
+										size: "sm",
+										"aria-pressed": active,
+										"data-ocid": `${ocidPrefix}.slot.${day}.${shift}`,
+										onClick: () => toggleSlot(day, shift),
+										className: "touch-target min-w-[44px] rounded-full",
+										children: shift === Shift.am ? t("roadie.shift.am") : t("roadie.shift.pm")
+									}, shift);
+								})
+							})]
+						}, day))
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AvailabilityHoursEditor, {
+						value: hours,
+						onChange: setHours,
+						onAnyTime: anyTimeForDay,
+						ocidPrefix: `${ocidPrefix}.hours`
+					})
+				]
+			}),
+			availabilityChanged && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				"data-ocid": `${ocidPrefix}.resign_note`,
+				className: "rounded-md border border-border bg-muted/40 p-3 text-sm text-muted-foreground",
+				children: t("roadie.answers.availabilityChanged")
+			}),
+			isUnderage && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				role: "alert",
+				"data-ocid": `${ocidPrefix}.underage`,
+				className: "rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive",
+				children: t("roadie.answers.underage")
+			}),
+			error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				role: "alert",
+				"data-ocid": `${ocidPrefix}.error_state`,
+				className: "text-sm text-destructive",
+				children: error
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex flex-wrap justify-end gap-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+					type: "button",
+					variant: "outline",
+					className: "touch-target",
+					"data-ocid": `${ocidPrefix}.cancel_button`,
+					disabled: saving,
+					onClick: onCancel,
+					children: t("photo.crop.cancel")
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+					type: "button",
+					className: "touch-target",
+					"data-ocid": `${ocidPrefix}.save_button`,
+					disabled: saving,
+					onClick: submit,
+					children: t("roadie.answers.save")
+				})]
+			})
+		]
+	});
+}
+//#endregion
+//#region src/lib/ppClass.js
+/**
+* The default store zone, matching the backend's `defaultTimeZone`. Used when a
+* caller has no store info yet so a P&P class still reads in store time.
+*/
+var DEFAULT_STORE_TIME_ZONE$2 = "America/Chicago";
+/**
+* Whether a P&P class is a make-up class. The backend names a make-up class
+* with "make-up" (or "makeup") in its name, so the marker is derived from the
+* name rather than a separate stored flag.
+*/
+function isMakeUpPpClass(name) {
+	return /make[\s-]?up/i.test(name);
+}
+/** Read the weekday, month and day of `date` in `timeZone`. */
+function storeDateParts(date, timeZone) {
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone,
+		weekday: "short",
+		month: "short",
+		day: "numeric"
+	}).formatToParts(date);
+	const get = (type) => parts.find((part) => part.type === type)?.value ?? "";
+	return {
+		weekday: get("weekday"),
+		month: get("month"),
+		day: get("day")
+	};
+}
+/**
+* Read the hour, minute and day period of `date` in `timeZone` on a 12-hour
+* clock. The day period comes straight from Intl's `dayPeriod` part, so AM/PM
+* always matches the formatted store-time hour instead of being re-derived from
+* a 24-hour value.
+*/
+function storeTimeParts(date, timeZone) {
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone,
+		hour: "numeric",
+		minute: "2-digit",
+		hour12: true
+	}).formatToParts(date);
+	const get = (type) => parts.find((part) => part.type === type)?.value ?? "";
+	return {
+		hour: Number(get("hour")) % 12 || 12,
+		minute: Number(get("minute")),
+		dayPeriod: get("dayPeriod").toUpperCase()
+	};
+}
+/** Convert a backend `DateTime` (nanoseconds) to a JS Date, or null. */
+function dateTimeToDate(value) {
+	const date = new Date(Number(value / 1000000n));
+	return Number.isNaN(date.getTime()) ? null : date;
+}
+/**
+* Format a time in the store time zone. `withMinutes` keeps the minutes
+* (`11:00 AM`); without it a whole hour drops the minutes (`11 AM`).
+*/
+function formatStoreTime(date, timeZone, withMinutes) {
+	const { hour, minute, dayPeriod } = storeTimeParts(date, timeZone);
+	if (!withMinutes && minute === 0) return `${hour} ${dayPeriod}`;
+	return `${hour}:${String(minute).padStart(2, "0")} ${dayPeriod}`;
+}
+/**
+* Format a P&P class as day, date and time range in store time, for example
+* `Sat, Jan 16 · 11:00 AM - 1:00 PM`. A make-up class is marked with
+* `(Make-up)`. When the class has no end time only the start is shown. Falls
+* back to the class name when the start is invalid.
+*/
+function formatPpClass(ppClass, timeZone) {
+	const zone = timeZone || DEFAULT_STORE_TIME_ZONE$2;
+	const start = dateTimeToDate(ppClass.start);
+	if (!start) return ppClass.name;
+	const { weekday, month, day } = storeDateParts(start, zone);
+	const startTime = formatStoreTime(start, zone, true);
+	const end = ppClass.end !== void 0 ? dateTimeToDate(ppClass.end) : null;
+	const base = `${weekday}, ${month} ${day} · ${end ? `${startTime} - ${formatStoreTime(end, zone, true)}` : startTime}`;
+	return isMakeUpPpClass(ppClass.name) ? `${base} (Make-up)` : base;
+}
+/**
+* Format a P&P class in the short form used on the roadie card and the Roster,
+* for example `P&P: Sat Jan 16, 11 AM`. A make-up class is marked with
+* `(Make-up)`. Falls back to `P&P` when the start is invalid.
+*/
+function formatPpClassShort(ppClass, timeZone) {
+	const zone = timeZone || DEFAULT_STORE_TIME_ZONE$2;
+	const start = dateTimeToDate(ppClass.start);
+	if (!start) return "P&P";
+	const { weekday, month, day } = storeDateParts(start, zone);
+	const base = `P&P: ${weekday} ${month} ${day}, ${formatStoreTime(start, zone, false)}`;
+	return isMakeUpPpClass(ppClass.name) ? `${base} (Make-up)` : base;
+}
+/**
+* Whether a P&P class has already started, compared against `now` in the store
+* time zone. A class is past once its start instant is at or before `now`.
+*/
+function isPastPpClass(ppClass, now) {
+	const start = dateTimeToDate(ppClass.start);
+	if (!start) return false;
+	return start.getTime() <= now.getTime();
+}
+/**
+* The full P&P class label in store time, with `(past)` appended when the class
+* has already started. Used wherever a roadie's class stays visible after its
+* date passes (the Roster line, the roadie card's P&P control and the approval
+* card).
+*/
+function formatPpClassWithPast(ppClass, timeZone, pastLabel, now = /* @__PURE__ */ new Date()) {
+	const base = formatPpClass(ppClass, timeZone);
+	return isPastPpClass(ppClass, now) ? `${base} ${pastLabel}` : base;
+}
+/**
+* The short P&P class label in store time, with `(past)` appended when the
+* class has already started. Used on the Roster line and the Roster filter.
+*/
+function formatPpClassShortWithPast(ppClass, timeZone, pastLabel, now = /* @__PURE__ */ new Date()) {
+	const base = formatPpClassShort(ppClass, timeZone);
+	return isPastPpClass(ppClass, now) ? `${base} ${pastLabel}` : base;
+}
+/**
+* The seats-left label for a P&P class option, for example `3 seats left` or
+* `Full`. A class with no seats left reads `Full`.
+*/
+function ppClassSeatsLabel(option) {
+	const left = Number(option.seatsLeft);
+	if (left <= 0) return "Full";
+	return left === 1 ? "1 seat left" : `${left} seats left`;
 }
 //#endregion
 //#region src/pages/Approvals.tsx
@@ -105865,25 +108631,26 @@ function defaultOrientationId(sessions) {
 	return next ? next.id.toString() : "";
 }
 /**
-* The applicant's real age in the store's time zone, or null when the date of
-* birth is missing or invalid.
+* Whether the applicant's stored age answers meet a position's minimum age.
+* A minimum of 21 needs the 21-or-older answer to be Yes, a minimum of 18 needs
+* the 18-or-older answer to be Yes, and a minimum of 16 (or lower) accepts
+* anyone.
 */
-function ageInTimeZone(dateOfBirth, timeZone) {
-	const birth = dateOnlyToDate(dateOfBirth);
-	if (!birth) return null;
-	const today = calendarInTimeZone(/* @__PURE__ */ new Date(), timeZone);
-	const birthYear = birth.getUTCFullYear();
-	const birthMonth = birth.getUTCMonth() + 1;
-	const birthDay = birth.getUTCDate();
-	let age = today.year - birthYear;
-	if (today.month < birthMonth || today.month === birthMonth && today.day < birthDay) age -= 1;
-	return age;
+function meetsMinimumAge(minimumAge, is18OrOlder, is21OrOlder) {
+	if (minimumAge >= 21n) return is21OrOlder;
+	if (minimumAge >= 18n) return is18OrOlder;
+	return true;
 }
 /**
 * Radix Select forbids an empty-string item value, so "No crew" uses this
 * sentinel and is mapped back to an empty selection on change and submit.
 */
 var NO_CREW = "__none__";
+/**
+* Radix Select forbids an empty-string item value, so "No class" uses this
+* sentinel and is mapped back to an empty P&P class selection on change.
+*/
+var NO_PP_CLASS = "__no_pp_class__";
 /**
 * Normalize a position name for matching: trim surrounding whitespace, lower
 * case, and drop a single trailing "s" so "Cashiers" matches "Cashier".
@@ -105964,32 +108731,62 @@ function DuplicateList({ matches }) {
 		})]
 	});
 }
+/** The weekday copy key for a day, matching the shared weekday vocabulary. */
+var DAY_LABEL_KEYS = {
+	[Weekday.mon]: "roadie.weekday.mon",
+	[Weekday.tue]: "roadie.weekday.tue",
+	[Weekday.wed]: "roadie.weekday.wed",
+	[Weekday.thu]: "roadie.weekday.thu",
+	[Weekday.fri]: "roadie.weekday.fri",
+	[Weekday.sat]: "roadie.weekday.sat",
+	[Weekday.sun]: "roadie.weekday.sun"
+};
+/**
+* Each day's availability beside the AM/PM dots, e.g. "Wed: AM, PM · 10:00 AM
+* to 1:00 AM", and "Times not given" for a day with no times. Days with no
+* shifts and no times are omitted.
+*/
+function AvailabilityLines({ signup }) {
+	const { t } = useI18n();
+	const lines = AVAILABILITY_DAY_ORDER.map((day) => availabilityDaySummary(day, t(DAY_LABEL_KEYS[day]), shiftsForDay(signup.contactSet.availability, day), hoursForDay(signup.contactSet.availabilityHours, day), t)).filter((line) => line !== null);
+	if (lines.length === 0) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+		"data-ocid": "approvals.signup.availability.none",
+		className: "text-sm text-muted-foreground",
+		children: t("availability.summary.timesNotGiven")
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+		"data-ocid": "approvals.signup.availability.list",
+		className: "space-y-1 text-sm text-foreground",
+		children: lines.map((line) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", { children: line }, line))
+	});
+}
 /**
 * One pending kiosk submission under review: duplicate check, position, crew,
 * orientation session, start date, and the manager's drawn signature.
 */
-function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canApprove }) {
+function PendingSignupCard({ signup, positions, crews, sessions, ppClassOptions, allPpClasses, timeZone, canApprove, canEdit }) {
 	const { t } = useI18n();
 	const { data: duplicates, isLoading: duplicatesLoading } = useSignupDuplicates(signup.id);
 	const approve = useApproveSignup();
 	const reject = useRejectSignup();
-	const fewestCrewId = (0, import_react.useMemo)(() => {
-		if (crews.length === 0) return "";
-		return crews.reduce((best, crew) => crew.roadieCount < best.roadieCount ? crew : best).id.toString();
-	}, [crews]);
+	const updateSignup = useUpdatePendingSignup();
+	const [editing, setEditing] = (0, import_react.useState)(false);
+	const [editError, setEditError] = (0, import_react.useState)(null);
+	const [photoOpen, setPhotoOpen] = (0, import_react.useState)(false);
+	const [photoFile, setPhotoFile] = (0, import_react.useState)(null);
+	const [photoSaving, setPhotoSaving] = (0, import_react.useState)(false);
+	const [photoError, setPhotoError] = (0, import_react.useState)(false);
 	const [mainPositionId, setMainPositionId] = (0, import_react.useState)("");
 	const [secondPositionId, setSecondPositionId] = (0, import_react.useState)("");
 	const [crewId, setCrewId] = (0, import_react.useState)("");
-	const [crewTouched, setCrewTouched] = (0, import_react.useState)(false);
 	const [orientationId, setOrientationId] = (0, import_react.useState)("");
+	const [ppClassId, setPpClassId] = (0, import_react.useState)("");
 	const [startDate, setStartDate] = (0, import_react.useState)("");
 	const [startDateTouched, setStartDateTouched] = (0, import_react.useState)(false);
+	const [isHourly, setIsHourly] = (0, import_react.useState)(true);
 	const [signature, setSignature] = (0, import_react.useState)(null);
 	const [error, setError] = (0, import_react.useState)(null);
 	const [rejectOpen, setRejectOpen] = (0, import_react.useState)(false);
-	(0, import_react.useEffect)(() => {
-		if (!crewTouched && fewestCrewId) setCrewId(fewestCrewId);
-	}, [crewTouched, fewestCrewId]);
 	const mainPrefilled = (0, import_react.useRef)(false);
 	(0, import_react.useEffect)(() => {
 		if (mainPrefilled.current) return;
@@ -106002,6 +108799,12 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canAp
 	const secondPosition = positions.find((position) => position.id.toString() === secondPositionId);
 	const suggestedOrientation = defaultOrientationId(sessions);
 	const selectedOrientationId = orientationId || suggestedOrientation;
+	const pickedPpClass = (0, import_react.useMemo)(() => {
+		const pickedId = signup.ppClassEventId;
+		if (pickedId === void 0) return void 0;
+		return allPpClasses.find((option) => option.id.toString() === pickedId.toString());
+	}, [allPpClasses, signup.ppClassEventId]);
+	const selectedPpClassId = ppClassId || (pickedPpClass ? pickedPpClass.id.toString() : "");
 	(0, import_react.useEffect)(() => {
 		if (startDateTouched) return;
 		const session = sessions.find((event) => event.id.toString() === selectedOrientationId);
@@ -106015,16 +108818,14 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canAp
 		sessions,
 		timeZone
 	]);
-	const age = (0, import_react.useMemo)(() => ageInTimeZone(signup.contactSet.dateOfBirth, timeZone), [signup.contactSet.dateOfBirth, timeZone]);
-	const isMinor = age !== null && age < 18;
+	const isMinor = !signup.contactSet.is18OrOlder;
 	const ageBlocked = (0, import_react.useMemo)(() => {
-		if (age === null) return false;
-		const realAge = BigInt(age);
-		const mainTooYoung = !!mainPosition && realAge < mainPosition.minimumAge;
-		const secondTooYoung = !!secondPosition && realAge < secondPosition.minimumAge;
+		const { is18OrOlder, is21OrOlder } = signup.contactSet;
+		const mainTooYoung = !!mainPosition && !meetsMinimumAge(mainPosition.minimumAge, is18OrOlder, is21OrOlder);
+		const secondTooYoung = !!secondPosition && !meetsMinimumAge(secondPosition.minimumAge, is18OrOlder, is21OrOlder);
 		return mainTooYoung || secondTooYoung;
 	}, [
-		age,
+		signup.contactSet,
 		mainPosition,
 		secondPosition
 	]);
@@ -106048,7 +108849,9 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canAp
 			secondPositionId: secondPositionId ? BigInt(secondPositionId) : void 0,
 			crewId: crewId ? BigInt(crewId) : void 0,
 			orientationEventId: chosenOrientation ? BigInt(chosenOrientation) : void 0,
-			startDate: startDate ? dateToDateOnly(/* @__PURE__ */ new Date(`${startDate}T00:00:00Z`)) : void 0
+			ppClassEventId: selectedPpClassId ? BigInt(selectedPpClassId) : void 0,
+			startDate: startDate ? dateToDateOnly(/* @__PURE__ */ new Date(`${startDate}T00:00:00Z`)) : void 0,
+			isHourly
 		};
 		approve.mutate({
 			id: signup.id,
@@ -106059,10 +108862,11 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canAp
 				setMainPositionId("");
 				setSecondPositionId("");
 				setCrewId("");
-				setCrewTouched(false);
 				setOrientationId("");
+				setPpClassId("");
 				setStartDate("");
 				setStartDateTouched(false);
+				setIsHourly(true);
 				setSignature(null);
 			},
 			onError: () => setError(t("approvals.signup.approve.error"))
@@ -106076,6 +108880,50 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canAp
 				setError(t("approvals.signup.approve.error"));
 			}
 		});
+	};
+	const saveAnswers = (profile, contactSet) => {
+		setEditError(null);
+		updateSignup.mutate({
+			id: signup.id,
+			profile,
+			contactSet,
+			photo: null
+		}, {
+			onSuccess: () => setEditing(false),
+			onError: () => setEditError(t("roadie.answers.error"))
+		});
+	};
+	const openPhoto = async () => {
+		setPhotoError(false);
+		const original = signup.photoOriginal ?? signup.photo;
+		if (original) {
+			const dataUrl = refToDataUrl(original);
+			if (dataUrl) try {
+				const blob = await (await fetch(dataUrl)).blob();
+				setPhotoFile(new File([blob], "signup-photo.jpg", { type: blob.type }));
+			} catch {
+				setPhotoFile(null);
+			}
+			else setPhotoFile(null);
+		} else setPhotoFile(null);
+		setPhotoOpen(true);
+	};
+	const savePhoto = async (photo) => {
+		setPhotoSaving(true);
+		setPhotoError(false);
+		try {
+			await updateSignup.mutateAsync({
+				id: signup.id,
+				profile: signup.profile,
+				contactSet: signup.contactSet,
+				photo
+			});
+			setPhotoOpen(false);
+		} catch {
+			setPhotoError(true);
+		} finally {
+			setPhotoSaving(false);
+		}
 	};
 	const name = signup.profile.preferredName || signup.profile.name;
 	const key = signup.id.toString();
@@ -106124,8 +108972,18 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canAp
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", {
 						className: "text-xs uppercase tracking-wide text-muted-foreground",
-						children: t("roadie.field.phone")
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: signup.contactSet.phone })] }),
+						children: t("roadie.answers.field.is18OrOlder")
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", {
+						"data-ocid": "approvals.signup.is18OrOlder",
+						children: signup.contactSet.is18OrOlder ? t("roadie.answers.field.yes") : t("roadie.answers.field.no")
+					})] }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", {
+						className: "text-xs uppercase tracking-wide text-muted-foreground",
+						children: t("roadie.answers.field.is21OrOlder")
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", {
+						"data-ocid": "approvals.signup.is21OrOlder",
+						children: signup.contactSet.is21OrOlder ? t("roadie.answers.field.yes") : t("roadie.answers.field.no")
+					})] }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", {
 						className: "text-xs uppercase tracking-wide text-muted-foreground",
 						children: t("roadie.field.email")
@@ -106135,13 +108993,63 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canAp
 					})] }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", {
 						className: "text-xs uppercase tracking-wide text-muted-foreground",
-						children: t("roadie.field.birthday")
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: formatDateOnly(signup.contactSet.dateOfBirth) })] }),
+						children: t("roadie.field.positionAppliedFor")
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: signup.profile.positionAppliedFor || t("roadie.field.none") })] }),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("dt", {
 						className: "text-xs uppercase tracking-wide text-muted-foreground",
-						children: t("roadie.field.positionAppliedFor")
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", { children: signup.profile.positionAppliedFor || t("roadie.field.none") })] })
+						children: t("approvals.signup.ppClass.label")
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("dd", {
+						"data-ocid": "approvals.signup.ppClass.picked",
+						children: pickedPpClass ? formatPpClassWithPast(pickedPpClass, timeZone, t("roadie.ppClass.past")) : t("approvals.signup.ppClass.notPicked")
+					})] })
 				]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "mt-4 space-y-2",
+				"data-ocid": "approvals.signup.availability",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-xs uppercase tracking-wide text-muted-foreground",
+					children: t("roadie.field.availability")
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AvailabilityLines, { signup })]
+			}),
+			canEdit && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "mt-4 flex flex-wrap gap-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					type: "button",
+					variant: "outline",
+					className: "touch-target",
+					"data-ocid": "approvals.signup.edit_button",
+					onClick: () => {
+						setEditError(null);
+						setEditing((current) => !current);
+					},
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, {
+						className: "mr-2 h-4 w-4",
+						"aria-hidden": "true"
+					}), t("roadie.answers.edit")]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					type: "button",
+					variant: "outline",
+					className: "touch-target",
+					"data-ocid": "approvals.signup.adjust_photo_button",
+					onClick: () => void openPhoto(),
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, {
+						className: "mr-2 h-4 w-4",
+						"aria-hidden": "true"
+					}), t("roadie.answers.photo")]
+				})]
+			}),
+			canEdit && editing && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "mt-4 rounded-lg border border-border bg-muted/30 p-4",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SignupAnswersForm, {
+					profile: signup.profile,
+					contactSet: signup.contactSet,
+					saving: updateSignup.isPending,
+					error: editError,
+					onSave: saveAnswers,
+					onCancel: () => setEditing(false),
+					ocidPrefix: "approvals.signup.answers"
+				})
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "mt-4",
@@ -106194,40 +109102,30 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canAp
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "space-y-1.5",
-							children: [
-								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-									htmlFor: `crew-${key}`,
-									children: t("approvals.signup.crew.label")
-								}),
-								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
-									value: crewId || NO_CREW,
-									onValueChange: (value) => {
-										setCrewTouched(true);
-										setCrewId(value === NO_CREW ? "" : value);
-									},
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
-										id: `crew-${key}`,
-										"data-ocid": "approvals.signup.crew.select",
-										className: "touch-target w-full",
-										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("approvals.signup.crew.none") })
-									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
-										value: NO_CREW,
-										children: t("approvals.signup.crew.none")
-									}), crews.map((crew) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectItem, {
-										value: crew.id.toString(),
-										children: [
-											crew.name,
-											" ·",
-											" ",
-											crew.roadieCount === 1n ? t("approvals.signup.crew.roadies.one") : t("approvals.signup.crew.roadies", { count: crew.roadieCount.toString() })
-										]
-									}, crew.id.toString()))] })]
-								}),
-								fewestCrewId && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "text-xs text-muted-foreground",
-									children: t("approvals.signup.crew.default")
-								})
-							]
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+								htmlFor: `crew-${key}`,
+								children: t("approvals.signup.crew.label")
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+								value: crewId || NO_CREW,
+								onValueChange: (value) => setCrewId(value === NO_CREW ? "" : value),
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+									id: `crew-${key}`,
+									"data-ocid": "approvals.signup.crew.select",
+									className: "touch-target w-full",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("approvals.signup.crew.none") })
+								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+									value: NO_CREW,
+									children: t("approvals.signup.crew.none")
+								}), crews.map((crew) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectItem, {
+									value: crew.id.toString(),
+									children: [
+										crew.name,
+										" ·",
+										" ",
+										crew.roadieCount === 1n ? t("approvals.signup.crew.roadies.one") : t("approvals.signup.crew.roadies", { count: crew.roadieCount.toString() })
+									]
+								}, crew.id.toString()))] })]
+							})]
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "space-y-1.5",
@@ -106262,6 +109160,40 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canAp
 						}),
 						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 							className: "space-y-1.5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+									htmlFor: `ppclass-${key}`,
+									children: t("approvals.signup.ppClass.label")
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+									value: selectedPpClassId || NO_PP_CLASS,
+									onValueChange: (value) => setPpClassId(value === NO_PP_CLASS ? "" : value),
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+										id: `ppclass-${key}`,
+										"data-ocid": "approvals.signup.ppClass.select",
+										className: "touch-target w-full",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("approvals.signup.ppClass.placeholder") })
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+										value: NO_PP_CLASS,
+										children: t("approvals.signup.ppClass.none")
+									}), ppClassOptions.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectItem, {
+										value: option.id.toString(),
+										children: [
+											formatPpClass(option, timeZone),
+											" ·",
+											" ",
+											ppClassSeatsLabel(option)
+										]
+									}, option.id.toString()))] })]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-muted-foreground",
+									children: t("approvals.signup.ppClass.hint")
+								})
+							]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
 							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
 								htmlFor: `start-${key}`,
 								children: t("approvals.signup.start.label")
@@ -106276,6 +109208,35 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canAp
 								"data-ocid": "approvals.signup.start.input",
 								className: "touch-target"
 							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "space-y-1.5",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+									htmlFor: `hourly-${key}`,
+									children: t("approvals.signup.hourly.label")
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+									value: isHourly ? "hourly" : "not-hourly",
+									onValueChange: (value) => setIsHourly(value === "hourly"),
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+										id: `hourly-${key}`,
+										"data-ocid": "approvals.signup.hourly.select",
+										className: "touch-target w-full",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, {})
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+										value: "hourly",
+										children: t("approvals.signup.hourly.yes")
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+										value: "not-hourly",
+										children: t("approvals.signup.hourly.no")
+									})] })]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-xs text-muted-foreground",
+									children: t("approvals.signup.hourly.hint")
+								})
+							]
 						})
 					]
 				}),
@@ -106329,12 +109290,20 @@ function PendingSignupCard({ signup, positions, crews, sessions, timeZone, canAp
 				pending: reject.isPending,
 				onOpenChange: setRejectOpen,
 				onConfirm: confirmReject
+			}),
+			canEdit && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhotoCropDialog, {
+				open: photoOpen,
+				onOpenChange: setPhotoOpen,
+				initialFile: photoFile,
+				onSaved: (photo) => void savePhoto(photo),
+				saving: photoSaving,
+				error: photoError
 			})
 		]
 	});
 }
 /** The pending kiosk submissions queue with its loading, error, and empty states. */
-function PendingSignupList({ signups, positions, crews, sessions, timeZone, canApprove, isLoading, isError, onRetry }) {
+function PendingSignupList({ signups, positions, crews, sessions, ppClassOptions, allPpClasses, timeZone, canApprove, canEdit, isLoading, isError, onRetry }) {
 	const { t } = useI18n();
 	if (isLoading) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadingState, { label: t("approvals.signup.loading") });
 	if (isError) return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ErrorState, {
@@ -106350,8 +109319,11 @@ function PendingSignupList({ signups, positions, crews, sessions, timeZone, canA
 			positions,
 			crews,
 			sessions,
+			ppClassOptions,
+			allPpClasses,
 			timeZone,
-			canApprove
+			canApprove,
+			canEdit
 		}, signup.id.toString()))
 	});
 }
@@ -106368,6 +109340,7 @@ function ApprovalsPage() {
 	const role = access.kind === "granted" ? access.grant.role : void 0;
 	const isAdmin = canAdmin(role);
 	const canApprove = canApproveSignups(role);
+	const canEdit = canEditAnswers(role);
 	const { data: storeInfo } = useStoreInfo();
 	const timeZone = storeInfo?.timeZone || "America/Chicago";
 	const { data: pending, isLoading, isError, refetch } = usePendingUsers(isAdmin);
@@ -106375,6 +109348,8 @@ function ApprovalsPage() {
 	const { data: positions } = usePositions();
 	const { data: crews } = useCrewSummaries();
 	const { data: schedule } = useSchedule();
+	const { data: ppClassOptions } = usePpClassOptions();
+	const { data: allPpClasses } = useAllPpClasses(canLeaderTalks(role));
 	const sessions = (0, import_react.useMemo)(() => upcomingOrientations(schedule ?? []), [schedule]);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-8",
@@ -106395,8 +109370,11 @@ function ApprovalsPage() {
 					positions: positions ?? [],
 					crews: crews ?? [],
 					sessions,
+					ppClassOptions: ppClassOptions ?? [],
+					allPpClasses: allPpClasses ?? [],
 					timeZone,
 					canApprove,
+					canEdit,
 					isLoading: signupsLoading,
 					isError: signupsError,
 					onRetry: () => void refetchSignups()
@@ -106992,8 +109970,8 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 };
 //#endregion
 //#region src/pages/Dashboard.tsx
-var KpiTiles = (0, import_react.lazy)(() => __vitePreload(() => import("./KpiTiles-B_HwbHM6.js").then((m) => ({ default: m.KpiTiles })), []));
-var OpeningTimeline = (0, import_react.lazy)(() => __vitePreload(() => import("./OpeningTimeline-BVVYRVtH.js").then((m) => ({ default: m.OpeningTimelineView })), []));
+var KpiTiles = (0, import_react.lazy)(() => __vitePreload(() => import("./KpiTiles-DWC2SKVQ.js").then((m) => ({ default: m.KpiTiles })), []));
+var OpeningTimeline = (0, import_react.lazy)(() => __vitePreload(() => import("./OpeningTimeline-TEX1Bq7Q.js").then((m) => ({ default: m.OpeningTimelineView })), []));
 var KPI_SKELETON_TILES = [
 	"hired",
 	"needed",
@@ -108316,6 +111294,24 @@ function EventsPage() {
 }
 //#endregion
 //#region src/lib/export.ts
+/** The default store zone, matching the backend's `defaultTimeZone`. */
+var DEFAULT_STORE_TIME_ZONE$1 = "America/Chicago";
+/**
+* Format a picked P&P class start as its date and time in the store time zone,
+* for example `Sat, Jan 16, 11:00 AM`, using the shared P&P formatter so the
+* export column reads exactly like every other P&P class label. Returns an
+* empty string when absent or invalid so the cell stays blank for a roadie with
+* no class picked.
+*/
+function formatPpClassStart(start, timeZone) {
+	if (start === void 0) return "";
+	const date = new Date(Number(start / 1000000n));
+	if (Number.isNaN(date.getTime())) return "";
+	return formatPpClass({
+		name: "",
+		start
+	}, timeZone);
+}
 var OVERVIEW_SHEET$1 = "Staff Pars and Overview";
 /** Excel sheet names are capped at 31 chars and forbid : \ / ? * [ ]. */
 function safeSheetName$1(name, used) {
@@ -108350,6 +111346,13 @@ function shiftDays(row, shift) {
 function yesNo(value) {
 	return value ? "Yes" : "No";
 }
+/**
+* The two age answers as a cell value: "Yes"/"No" when answered, blank when the
+* roadie has no saved answer.
+*/
+function ageAnswer$1(value) {
+	return value === void 0 ? "" : yesNo(value);
+}
 /** Column headers for a position-group sheet, in the required order. */
 function groupHeaders(variant) {
 	const headers = [
@@ -108358,19 +111361,19 @@ function groupHeaders(variant) {
 		"Weekday lunch (Y)",
 		"Name"
 	];
-	if (variant === "full") headers.push("Phone", "Email", "Emergency contact name", "Emergency contact phone", "Date of birth");
-	headers.push("Onboarding complete", "Policies & procedures", "Alcohol cert", "Food handlers", "Availability Wed-Tue AM", "Availability Wed-Tue PM", "Favorite team", "Favorite candy/snack", "Favorite drink", "Favorite color");
+	if (variant === "full") headers.push("Email", "18 or older", "21 or older", "Needs contact", "Needs contact reason");
+	headers.push("Onboarding complete", "Policies & procedures", "P&P class", "Alcohol cert", "Food handlers", "Availability Wed-Tue AM", "Availability Wed-Tue PM", "Favorite team", "Favorite candy/snack", "Favorite drink", "Favorite color");
 	return headers;
 }
-function groupRow(row, variant) {
+function groupRow(row, variant, timeZone) {
 	const cells = [
 		row.dateHired !== void 0 ? formatDateOnly(row.dateHired) : "",
 		row.shirtSize ?? "",
 		row.weekdayLunch ? "Y" : "",
 		row.name
 	];
-	if (variant === "full") cells.push(row.phone ?? "", row.email ?? "", row.emergencyContactName ?? "", row.emergencyContactPhone ?? "", row.dateOfBirth !== void 0 ? formatDateOnly(row.dateOfBirth) : "");
-	cells.push(yesNo(row.onboardingComplete), yesNo(row.policiesComplete), yesNo(row.alcoholCert), yesNo(row.foodHandlers), shiftDays(row, Shift.am), shiftDays(row, Shift.pm), row.favoriteTeam ?? "", row.favoriteSnack ?? "", row.favoriteDrink ?? "", row.favoriteColor ?? "");
+	if (variant === "full") cells.push(row.email ?? "", ageAnswer$1(row.is18OrOlder), ageAnswer$1(row.is21OrOlder), yesNo(row.needsContact), row.needsContactReason ?? "");
+	cells.push(yesNo(row.onboardingComplete), yesNo(row.policiesComplete), formatPpClassStart(row.ppClassStart, timeZone), yesNo(row.alcoholCert), yesNo(row.foodHandlers), shiftDays(row, Shift.am), shiftDays(row, Shift.pm), row.favoriteTeam ?? "", row.favoriteSnack ?? "", row.favoriteDrink ?? "", row.favoriteColor ?? "");
 	return cells;
 }
 /** Build the "Staff Pars and Overview" worksheet. */
@@ -108432,12 +111435,12 @@ function addOverviewSheet$1(workbook, data) {
 	}];
 }
 /** Build one worksheet per position group. */
-function addGroupSheets(workbook, data, variant) {
+function addGroupSheets(workbook, data, variant, timeZone) {
 	const used = /* @__PURE__ */ new Set([OVERVIEW_SHEET$1.toLowerCase()]);
 	for (const [groupName, rows] of data.groups) {
 		const sheet = workbook.addWorksheet(safeSheetName$1(groupName, used));
 		sheet.addRow(groupHeaders(variant));
-		for (const row of rows) sheet.addRow(groupRow(row, variant));
+		for (const row of rows) sheet.addRow(groupRow(row, variant, timeZone));
 		sheet.getRow(1).font = { bold: true };
 		sheet.views = [{
 			state: "frozen",
@@ -108446,17 +111449,17 @@ function addGroupSheets(workbook, data, variant) {
 	}
 }
 /** Build the workbook for the requested export variant. */
-function buildExportWorkbook(data, variant) {
+function buildExportWorkbook(data, variant, timeZone = DEFAULT_STORE_TIME_ZONE$1) {
 	const workbook = new import_exceljs_min.default.Workbook();
 	workbook.creator = "Roadie";
 	workbook.created = /* @__PURE__ */ new Date();
 	addOverviewSheet$1(workbook, data);
-	addGroupSheets(workbook, data, variant);
+	addGroupSheets(workbook, data, variant, timeZone);
 	return workbook;
 }
 /** Serialize the workbook to an .xlsx Blob. */
-async function exportWorkbookToBlob(data, variant) {
-	const buffer = await buildExportWorkbook(data, variant).xlsx.writeBuffer();
+async function exportWorkbookToBlob(data, variant, timeZone = DEFAULT_STORE_TIME_ZONE$1) {
+	const buffer = await buildExportWorkbook(data, variant, timeZone).xlsx.writeBuffer();
 	return new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
 /** Whether the current device is an iPhone or iPad (incl. iPadOS desktop UA). */
@@ -108473,8 +111476,8 @@ function isIosDevice$2() {
 * may not have started the download when the click returns; when the Web Share
 * API can share files it is preferred so the user picks where the file goes.
 */
-async function downloadExport(data, variant, filename) {
-	const blob = await exportWorkbookToBlob(data, variant);
+async function downloadExport(data, variant, filename, timeZone = DEFAULT_STORE_TIME_ZONE$1) {
+	const blob = await exportWorkbookToBlob(data, variant, timeZone);
 	if (isIosDevice$2()) {
 		const file = new File([blob], filename, { type: blob.type });
 		if (typeof navigator !== "undefined" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) try {
@@ -108507,6 +111510,8 @@ async function downloadExport(data, variant, filename) {
 var RECRUITING_SHEET = "Recruiting Locations";
 var OVERVIEW_SHEET = "Staff Pars and Overview";
 var COVERAGE_SHEET = "Shift Coverage";
+/** The default store zone, matching the backend's `defaultTimeZone`. */
+var DEFAULT_STORE_TIME_ZONE = "America/Chicago";
 /** The recruiting-locations headers, written with no rows beneath them. */
 var RECRUITING_HEADERS = [
 	"Location",
@@ -108725,6 +111730,14 @@ function excelTimestamp(timestamp) {
 function yesMark(value) {
 	return value ? "Y" : "";
 }
+/**
+* The two age answers as a cell value: "Yes"/"No" when answered, blank when the
+* roadie has no saved answer.
+*/
+function ageAnswer(value) {
+	if (value === void 0) return "";
+	return value ? "Yes" : "No";
+}
 /** The UTC calendar day of a date, as a day number since the epoch. */
 function utcDayNumber(date) {
 	return Math.floor(Date.UTC(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate()) / 864e5);
@@ -108757,7 +111770,7 @@ function isAvailable(row, day, shift) {
 	return row.availabilityByDay.some(([slotDay, shifts]) => slotDay === day && shifts.includes(shift));
 }
 /** Split a full name into first and last at the last space. */
-function splitName(name) {
+function splitName$1(name) {
 	const trimmed = name.trim();
 	const lastSpace = trimmed.lastIndexOf(" ");
 	if (lastSpace <= 0) return [trimmed, ""];
@@ -108775,6 +111788,26 @@ function tickedDate(checkoff, itemId) {
 	const entry = checkoff.paperworkDates.find((item) => item.itemId === itemId);
 	return entry ? excelDate(entry.date) : null;
 }
+/**
+* The P&P date: the date the Policies & Procedures item was ticked when it is
+* ticked, otherwise the store-local calendar date of the roadie's picked P&P
+* class. Returns null when neither is available.
+*/
+function ppDate(checkoff, itemId, ppClassStart, timeZone) {
+	const ticked = tickedDate(checkoff, itemId);
+	if (ticked) return ticked;
+	if (ppClassStart === void 0) return null;
+	const start = excelTimestamp(ppClassStart);
+	if (!start) return null;
+	const parts = new Intl.DateTimeFormat("en-US", {
+		timeZone,
+		year: "numeric",
+		month: "2-digit",
+		day: "2-digit"
+	}).formatToParts(start);
+	const get = (type) => Number(parts.find((part) => part.type === type)?.value ?? "0");
+	return new Date(Date.UTC(get("year"), get("month") - 1, get("day")));
+}
 /** The pay setup choice for a roadie, from the orientation check-off. */
 function paySetupOf(checkoff) {
 	return checkoff?.paySetup ?? PaySetup.notSet;
@@ -108784,7 +111817,7 @@ function blockHeaders(isServer, isAlcohol, weekStarts) {
 	const headers = ["#"];
 	if (isServer) headers.push("First Name", "Last Name");
 	else headers.push("Name");
-	headers.push("Date hired", "Wkdy Lunch (Y)", "Shirt size", "Phone", "Onboarding date complete", "Onboarding pay", "Direct deposit (Y)", "Pay card (Y)", "P&P date", "P&P pay");
+	headers.push("Date hired", "Wkdy Lunch (Y)", "Shirt size", "18 or older", "21 or older", "Onboarding date complete", "Onboarding pay", "Direct deposit (Y)", "Pay card (Y)", "P&P date", "P&P pay");
 	if (isAlcohol) headers.push("Alcohol certification complete", "Alcohol cert. time paid");
 	headers.push("Food handlers");
 	for (const week of weekStarts) headers.push(week.toLocaleDateString("en-US", {
@@ -108797,14 +111830,14 @@ function blockHeaders(isServer, isAlcohol, weekStarts) {
 	return headers;
 }
 /** One roadie's row inside a position block. */
-function blockRow(row, index, roadie, checkoff, isServer, isAlcohol, weekStarts, paidItemIds) {
+function blockRow(row, index, roadie, checkoff, isServer, isAlcohol, weekStarts, paidItemIds, timeZone) {
 	const cells = [index + 1];
 	if (isServer) {
-		const [first, last] = splitName(row.name);
+		const [first, last] = splitName$1(row.name);
 		cells.push(first, last);
 	} else cells.push(row.name);
 	const paySetup = paySetupOf(checkoff);
-	cells.push(excelDate(row.dateHired), yesMark(row.weekdayLunch ?? false), row.shirtSize ?? "", row.phone ?? "", tickedDate(checkoff, paidItemIds.onboarding), paidDate(checkoff, paidItemIds.onboarding), yesMark(paySetup === PaySetup.directDeposit), yesMark(paySetup === PaySetup.payCard), tickedDate(checkoff, paidItemIds.policies), paidDate(checkoff, paidItemIds.policies));
+	cells.push(excelDate(row.dateHired), yesMark(row.weekdayLunch ?? false), row.shirtSize ?? "", ageAnswer(row.is18OrOlder), ageAnswer(row.is21OrOlder), tickedDate(checkoff, paidItemIds.onboarding), paidDate(checkoff, paidItemIds.onboarding), yesMark(paySetup === PaySetup.directDeposit), yesMark(paySetup === PaySetup.payCard), ppDate(checkoff, paidItemIds.policies, row.ppClassStart, timeZone), paidDate(checkoff, paidItemIds.policies));
 	if (isAlcohol) cells.push(yesMark(row.alcoholCert), paidDate(checkoff, paidItemIds.alcohol));
 	cells.push("");
 	for (const week of weekStarts) cells.push(roadie ? checkInInWeek(roadie, week) : null);
@@ -108816,7 +111849,7 @@ function blockRow(row, index, roadie, checkoff, isServer, isAlcohol, weekStarts,
 	return cells;
 }
 /** Write one position block: a title row, a header row, then its roadies. */
-function addBlock(sheet, title, rows, extras, isServer, isAlcohol, weekStarts) {
+function addBlock(sheet, title, rows, extras, isServer, isAlcohol, weekStarts, timeZone) {
 	const titleRow = sheet.addRow([title]);
 	titleRow.font = {
 		bold: true,
@@ -108828,7 +111861,7 @@ function addBlock(sheet, title, rows, extras, isServer, isAlcohol, weekStarts) {
 	rows.forEach((row, index) => {
 		const roadie = roadieByName.get(normalize(row.name));
 		const checkoff = roadie ? extras.checkoffs.get(roadie.id.toString()) : void 0;
-		sheet.addRow(blockRow(row, index, roadie, checkoff, isServer, isAlcohol, weekStarts, extras.paidItemIds));
+		sheet.addRow(blockRow(row, index, roadie, checkoff, isServer, isAlcohol, weekStarts, extras.paidItemIds, timeZone));
 	});
 	sheet.addRow([]);
 }
@@ -108927,13 +111960,13 @@ function addOverviewSheet(workbook, data, extras, unmapped) {
 	}];
 }
 /** Build one position sheet, stacking a block per position in order. */
-function addPositionSheet(workbook, entry, data, extras, weekStarts) {
+function addPositionSheet(workbook, entry, data, extras, weekStarts, timeZone) {
 	const sheet = workbook.addWorksheet(entry.sheet);
 	const isServer = entry.sheet === "Servers";
 	const isAlcohol = entry.sheet === "Servers" || entry.sheet === "Bartenders";
 	for (const block of entry.blocks) {
 		const rows = rowsForPosition(data, block.position);
-		addBlock(sheet, block.title, rows, extras, isServer, isAlcohol, weekStarts);
+		addBlock(sheet, block.title, rows, extras, isServer, isAlcohol, weekStarts, timeZone);
 	}
 }
 /** Excel sheet names are capped at 31 chars and forbid : \ / ? * [ ]. */
@@ -109028,7 +112061,7 @@ function addCoverageSheet(workbook, coverage) {
 * Staff Pars and Overview, the position sheets, any unmapped position sheets,
 * then Shift Coverage.
 */
-function buildPeopleMatrixWorkbook(data, coverage, extras) {
+function buildPeopleMatrixWorkbook(data, coverage, extras, timeZone = DEFAULT_STORE_TIME_ZONE) {
 	const workbook = new import_exceljs_min.default.Workbook();
 	workbook.creator = "Roadie";
 	workbook.created = /* @__PURE__ */ new Date();
@@ -109036,15 +112069,15 @@ function buildPeopleMatrixWorkbook(data, coverage, extras) {
 	const unmapped = unmappedPositions(data, extras);
 	addRecruitingSheet(workbook);
 	addOverviewSheet(workbook, data, extras, unmapped);
-	for (const entry of POSITION_SHEETS) addPositionSheet(workbook, entry, data, extras, weekStarts);
+	for (const entry of POSITION_SHEETS) addPositionSheet(workbook, entry, data, extras, weekStarts, timeZone);
 	const used = new Set(workbook.worksheets.map((sheet) => sheet.name.toLowerCase()));
-	for (const position of unmapped) addBlock(workbook.addWorksheet(safeSheetName(position.name, used)), position.name, rowsForPosition(data, position.name), extras, false, false, weekStarts);
+	for (const position of unmapped) addBlock(workbook.addWorksheet(safeSheetName(position.name, used)), position.name, rowsForPosition(data, position.name), extras, false, false, weekStarts, timeZone);
 	addCoverageSheet(workbook, coverage);
 	return workbook;
 }
 /** Serialize the People Matrix workbook to an .xlsx Blob. */
-async function peopleMatrixToBlob(data, coverage, extras) {
-	const buffer = await buildPeopleMatrixWorkbook(data, coverage, extras).xlsx.writeBuffer();
+async function peopleMatrixToBlob(data, coverage, extras, timeZone = DEFAULT_STORE_TIME_ZONE) {
+	const buffer = await buildPeopleMatrixWorkbook(data, coverage, extras, timeZone).xlsx.writeBuffer();
 	return new Blob([buffer], { type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" });
 }
 /** Whether the current device is an iPhone or iPad (incl. iPadOS desktop UA). */
@@ -109059,8 +112092,8 @@ function isIosDevice$1() {
 * Build the People Matrix workbook and trigger a browser download, preferring
 * the Web Share sheet on iPhone and iPad so the user picks where it goes.
 */
-async function downloadPeopleMatrix(data, coverage, extras, filename) {
-	const blob = await peopleMatrixToBlob(data, coverage, extras);
+async function downloadPeopleMatrix(data, coverage, extras, filename, timeZone = DEFAULT_STORE_TIME_ZONE) {
+	const blob = await peopleMatrixToBlob(data, coverage, extras, timeZone);
 	if (isIosDevice$1()) {
 		const file = new File([blob], filename, { type: blob.type });
 		if (typeof navigator !== "undefined" && typeof navigator.canShare === "function" && navigator.canShare({ files: [file] })) try {
@@ -109093,7 +112126,7 @@ function useCanDownloadFull() {
 	const access = useAccessState();
 	return access.kind === "granted" && canDownloadFullExport(access.grant.role);
 }
-function ExportCard({ title, hint, data, isLoading, isError, onRetry, onDownload, variant, filename, ocid, locked, lockedHint }) {
+function ExportCard({ title, hint, data, isLoading, isError, onRetry, onDownload, variant, filename, ocid, locked, lockedHint, timeZone }) {
 	const { t } = useI18n();
 	const [isDownloading, setIsDownloading] = (0, import_react.useState)(false);
 	const [downloadError, setDownloadError] = (0, import_react.useState)(false);
@@ -109103,7 +112136,7 @@ function ExportCard({ title, hint, data, isLoading, isError, onRetry, onDownload
 		try {
 			const payload = onDownload ? await onDownload() : data;
 			if (!payload) return;
-			await downloadExport(payload, variant, filename);
+			await downloadExport(payload, variant, filename, timeZone);
 		} catch {
 			setDownloadError(true);
 		} finally {
@@ -109206,6 +112239,7 @@ function PeopleMatrixCard({ locked }) {
 	const roadies = useRoadies();
 	const positions = usePositions();
 	const checklists = useChecklists$1();
+	const storeInfo = useStoreInfo();
 	const [isDownloading, setIsDownloading] = (0, import_react.useState)(false);
 	const [downloadError, setDownloadError] = (0, import_react.useState)(false);
 	async function handleDownload() {
@@ -109234,7 +112268,7 @@ function PeopleMatrixCard({ locked }) {
 					alcohol: findItem("alcohol")
 				}
 			};
-			await downloadPeopleMatrix(data, coverage.data ?? null, extras, "roadie-people-matrix.xlsx");
+			await downloadPeopleMatrix(data, coverage.data ?? null, extras, "roadie-people-matrix.xlsx", storeInfo.data?.timeZone);
 		} catch {
 			setDownloadError(true);
 		} finally {
@@ -109289,6 +112323,7 @@ function ExportPage() {
 	const canFull = useCanDownloadFull();
 	const shareable = useShareableExport();
 	const full = useFullExport();
+	const timeZone = useStoreInfo().data?.timeZone;
 	const hasAnyData = !!shareable.data || canFull && !!full.data;
 	const settled = !shareable.isLoading && !full.isPending;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -109315,7 +112350,8 @@ function ExportPage() {
 						onRetry: () => void shareable.refetch(),
 						variant: "shareable",
 						filename: "roadie-shareable-export.xlsx",
-						ocid: "export.shareable.section"
+						ocid: "export.shareable.section",
+						timeZone
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ExportCard, {
 						title: t("export.full"),
@@ -109329,7 +112365,8 @@ function ExportPage() {
 						filename: "roadie-full-export.xlsx",
 						ocid: "export.full.section",
 						locked: !canFull,
-						lockedHint: t("export.full.locked")
+						lockedHint: t("export.full.locked"),
+						timeZone
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PeopleMatrixCard, { locked: !canFull })
 				]
@@ -112089,14 +115126,74 @@ var WEEKDAY_ORDER = [
 	Weekday.mon,
 	Weekday.tue
 ];
-var SHIFTS$1 = [Shift.am, Shift.pm];
+var SHIFTS = [Shift.am, Shift.pm];
+/** The 30-minute choice list, built once for every picker. */
+var TIME_OPTIONS = buildAvailabilityTimeOptions();
+/** The default earliest start (10:00 AM) and latest finish (1:00 AM closing). */
+var DEFAULT_EARLIEST = 600;
+var DEFAULT_LATEST = AVAILABILITY_MAX_MINUTES;
 /** A stable key for one availability cell. */
 function slotKey(day, shift) {
 	return `${day}-${shift}`;
 }
-/** Availability step: a Wed–Tue × AM/PM toggle grid. */
-function KioskAvailabilityStep({ selected, onToggle, error }) {
+/** A native select styled to match the kiosk inputs. */
+function TimeSelect({ value, onChange, label, ocid, invalid }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("select", {
+		"aria-label": label,
+		"aria-invalid": invalid || void 0,
+		"data-ocid": ocid,
+		value,
+		onChange: (event) => onChange(Number(event.target.value)),
+		className: cn("touch-target h-11 w-full min-w-0 rounded-md border border-input bg-background px-3 text-sm text-foreground shadow-xs outline-none transition-[color,box-shadow] focus-visible:border-ring focus-visible:ring-ring/50 focus-visible:ring-[3px]", invalid && "border-destructive ring-destructive/20"),
+		children: TIME_OPTIONS.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("option", {
+			value: option.minutes,
+			children: option.label
+		}, option.minutes))
+	});
+}
+/**
+* Availability step: a Wed–Tue × AM/PM toggle grid, plus an optional earliest
+* start and latest finish picker for each day the roadie taps. Times stay
+* optional; Any time ticks AM and PM and sets 6:00 AM to 1:00 AM.
+*/
+function KioskAvailabilityStep({ selected, onToggle, hours, onHoursChange, error }) {
 	const t = useKioskCopy();
+	const commit = (day, next) => {
+		const others = hours.filter((entry) => entry.day !== day);
+		if (!next) {
+			onHoursChange(others);
+			return;
+		}
+		onHoursChange([...others, {
+			day,
+			earliestStart: BigInt(next.earliestStart),
+			latestEnd: BigInt(next.latestEnd)
+		}]);
+	};
+	const setEarliest = (day, minutes) => {
+		const current = hoursForDay(hours, day);
+		const latestEnd = current ? Number(current.latestEnd) : DEFAULT_LATEST;
+		commit(day, {
+			earliestStart: minutes,
+			latestEnd
+		});
+	};
+	const setLatest = (day, minutes) => {
+		const current = hoursForDay(hours, day);
+		const earliestStart = current ? Number(current.earliestStart) : DEFAULT_EARLIEST;
+		commit(day, {
+			earliestStart,
+			latestEnd: minutes
+		});
+	};
+	const handleAnyTime = (day) => {
+		commit(day, {
+			earliestStart: 360,
+			latestEnd: AVAILABILITY_MAX_MINUTES
+		});
+		if (!selected.has(slotKey(day, Shift.am))) onToggle(day, Shift.am);
+		if (!selected.has(slotKey(day, Shift.pm))) onToggle(day, Shift.pm);
+	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-6",
 		"data-ocid": "kiosk.availability_step",
@@ -112126,40 +115223,138 @@ function KioskAvailabilityStep({ selected, onToggle, error }) {
 								scope: "col",
 								className: "px-3 py-3 text-left font-display text-xs font-semibold uppercase tracking-wider",
 								children: t("availability.day")
-							}), SHIFTS$1.map((shift) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+							}), SHIFTS.map((shift) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
 								scope: "col",
 								className: "px-3 py-3 text-center font-display text-xs font-semibold uppercase tracking-wider",
 								children: shift === Shift.am ? t("availability.am") : t("availability.pm")
 							}, shift))]
 						}) }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: WEEKDAY_ORDER.map((day, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
-							className: cn("border-t border-border", index % 2 === 1 && "bg-muted/30"),
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
-								scope: "row",
-								className: "px-3 py-2 text-left font-display text-sm font-medium uppercase tracking-wide text-foreground",
-								children: t(`kiosk.weekday.${day}`)
-							}), SHIFTS$1.map((shift) => {
-								const key = slotKey(day, shift);
-								const active = selected.has(key);
-								return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
-									className: "px-2 py-2 text-center",
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
-										type: "button",
-										"data-ocid": `kiosk.availability.${day}.${shift}`,
-										"aria-pressed": active,
-										"aria-label": `${t(`kiosk.weekday.${day}`)} ${shift === Shift.am ? t("availability.am") : t("availability.pm")}`,
-										onClick: () => onToggle(day, shift),
-										className: cn("touch-target mx-auto flex h-11 w-full max-w-24 items-center justify-center gap-1.5 rounded-md border font-display text-xs font-semibold uppercase tracking-wider transition-colors", active ? "border-accent bg-accent text-accent-foreground" : "border-input bg-card text-muted-foreground hover:bg-muted hover:text-foreground"),
-										children: [active && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
-											className: "h-4 w-4",
-											"aria-hidden": "true"
-										}), active ? t("availability.available") : t("availability.unavailable")]
-									})
-								}, shift);
-							})]
-						}, day)) })
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: WEEKDAY_ORDER.map((day, index) => {
+							const dayLabel = t(`kiosk.weekday.${day}`);
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", {
+								className: cn("border-t border-border align-top", index % 2 === 1 && "bg-muted/30"),
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+									scope: "row",
+									className: "px-3 py-3 text-left font-display text-sm font-medium uppercase tracking-wide text-foreground",
+									children: dayLabel
+								}), SHIFTS.map((shift) => {
+									const key = slotKey(day, shift);
+									const active = selected.has(key);
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+										className: "px-2 py-3 text-center",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											"data-ocid": `kiosk.availability.${day}.${shift}`,
+											"aria-pressed": active,
+											"aria-label": `${dayLabel} ${shift === Shift.am ? t("availability.am") : t("availability.pm")}`,
+											onClick: () => onToggle(day, shift),
+											className: cn("touch-target mx-auto flex h-11 w-full max-w-24 items-center justify-center gap-1.5 rounded-md border font-display text-xs font-semibold uppercase tracking-wider transition-colors", active ? "border-accent bg-accent text-accent-foreground" : "border-input bg-card text-muted-foreground hover:bg-muted hover:text-foreground"),
+											children: [active && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Check, {
+												className: "h-4 w-4",
+												"aria-hidden": "true"
+											}), active ? t("availability.available") : t("availability.unavailable")]
+										})
+									}, shift);
+								})]
+							}, day);
+						}) })
 					]
 				})
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "space-y-3",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "space-y-1",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
+						children: t("availability.times.title")
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						className: "text-sm text-muted-foreground",
+						children: t("availability.times.body")
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+					className: "space-y-2",
+					children: WEEKDAY_ORDER.map((day) => {
+						const dayLabel = t(`kiosk.weekday.${day}`);
+						const current = hoursForDay(hours, day);
+						const earliest = current ? Number(current.earliestStart) : DEFAULT_EARLIEST;
+						const latest = current ? Number(current.latestEnd) : DEFAULT_LATEST;
+						const invalid = current !== void 0 && !isLatestAfterEarliest(earliest, latest);
+						const daySelected = selected.has(slotKey(day, Shift.am)) || selected.has(slotKey(day, Shift.pm));
+						return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+							"data-ocid": `kiosk.availability.times.${day}`,
+							className: cn("rounded-lg border p-3 transition-colors", daySelected ? "border-border bg-card" : "border-dashed border-border bg-muted/20"),
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex flex-wrap items-center justify-between gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+										className: "font-display text-sm font-semibold uppercase tracking-wide text-foreground",
+										children: dayLabel
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "flex items-center gap-2",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "text-xs text-muted-foreground",
+											children: current ? `${formatAvailabilityTime(earliest)} – ${formatAvailabilityTime(latest)}` : t("availability.times.notGiven")
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("button", {
+											type: "button",
+											"data-ocid": `kiosk.availability.any_time.${day}`,
+											onClick: () => handleAnyTime(day),
+											className: "touch-target inline-flex h-11 items-center gap-1.5 rounded-full border border-input bg-card px-4 font-display text-xs font-semibold uppercase tracking-wider text-foreground transition-colors hover:bg-muted",
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Clock, {
+												className: "h-4 w-4",
+												"aria-hidden": "true"
+											}), t("availability.times.anyTime")]
+										})]
+									})]
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "mt-2 grid grid-cols-1 gap-2 sm:grid-cols-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "block text-xs font-medium text-muted-foreground",
+											children: t("availability.times.earliest")
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TimeSelect, {
+											value: earliest,
+											onChange: (minutes) => setEarliest(day, minutes),
+											label: `${dayLabel} ${t("availability.times.earliest")}`,
+											ocid: `kiosk.availability.earliest.${day}`,
+											invalid
+										})]
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "block text-xs font-medium text-muted-foreground",
+											children: t("availability.times.latest")
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(TimeSelect, {
+											value: latest,
+											onChange: (minutes) => setLatest(day, minutes),
+											label: `${dayLabel} ${t("availability.times.latest")}`,
+											ocid: `kiosk.availability.latest.${day}`,
+											invalid
+										})]
+									})]
+								}),
+								invalid && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									role: "alert",
+									"data-ocid": `kiosk.availability.invalid.${day}`,
+									className: "mt-2 text-xs text-destructive",
+									children: t("availability.times.invalid")
+								}),
+								current && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+									className: "mt-2 flex justify-end",
+									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+										type: "button",
+										"data-ocid": `kiosk.availability.clear.${day}`,
+										onClick: () => commit(day, null),
+										className: "touch-target inline-flex h-11 items-center rounded-full px-4 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground",
+										children: t("availability.times.clear")
+									})
+								})
+							]
+						}, day);
+					})
+				})]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 				className: "text-sm text-muted-foreground",
@@ -112209,18 +115404,64 @@ function KioskField({ id, label, hint, error, required, children, className }) {
 //#region src/components/kiosk/KioskContactStep.tsx
 var EMPTY_CONTACT = {
 	email: "",
-	phone: "",
-	dateOfBirth: "",
-	emergencyContactName: "",
-	emergencyContactPhone: ""
+	is18OrOlder: "",
+	is21OrOlder: ""
 };
-/** Contact step: reachability and emergency details. */
+/** A required yes/no question rendered as two large touch targets. */
+function AgeQuestion({ id, label, hint, value, error, onChange }) {
+	const t = useKioskCopy();
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("fieldset", {
+		className: "flex flex-col gap-1.5",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("legend", {
+				className: "font-display text-sm uppercase tracking-wide",
+				children: [label, /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "text-primary",
+					"aria-hidden": "true",
+					children: "*"
+				})]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+				className: "flex gap-2",
+				children: ["yes", "no"].map((choice) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+					type: "button",
+					"data-ocid": `kiosk.${id}.${choice}`,
+					"aria-pressed": value === choice,
+					onClick: () => onChange(choice),
+					className: cn("touch-target flex-1 rounded-md border px-4 font-display text-sm font-semibold uppercase tracking-wider transition-colors", value === choice ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-foreground hover:bg-muted"),
+					children: choice === "yes" ? t("common.yes") : t("common.no")
+				}, choice))
+			}),
+			hint && !error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "text-xs text-muted-foreground",
+				children: hint
+			}),
+			error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				role: "alert",
+				className: "text-xs font-medium text-destructive",
+				children: error
+			})
+		]
+	});
+}
+/** Contact step: email plus the two required age questions. */
 function KioskContactStep({ value, onChange, errors }) {
 	const t = useKioskCopy();
 	const set = (key, next) => {
 		onChange({
 			...value,
 			[key]: next
+		});
+	};
+	const set18 = (next) => {
+		if (next === "no") onChange({
+			...value,
+			is18OrOlder: "no",
+			is21OrOlder: "no"
+		});
+		else onChange({
+			...value,
+			is18OrOlder: next
 		});
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -112255,71 +115496,20 @@ function KioskContactStep({ value, onChange, errors }) {
 						className: "touch-target"
 					})
 				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
-					id: "kiosk-phone",
-					label: t("field.phone"),
-					required: true,
-					error: errors.phone,
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-						id: "kiosk-phone",
-						"data-ocid": "kiosk.phone.input",
-						type: "tel",
-						inputMode: "tel",
-						autoComplete: "off",
-						value: value.phone,
-						"aria-invalid": !!errors.phone,
-						onChange: (e) => set("phone", e.target.value),
-						className: "touch-target"
-					})
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(AgeQuestion, {
+					id: "age18",
+					label: t("field.is18OrOlder"),
+					hint: t("field.ageHint"),
+					value: value.is18OrOlder,
+					error: errors.is18OrOlder,
+					onChange: set18
 				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
-					id: "kiosk-dob",
-					label: t("field.dateOfBirth"),
-					required: true,
-					error: errors.dateOfBirth,
-					hint: t("field.dateOfBirthHint"),
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-						id: "kiosk-dob",
-						"data-ocid": "kiosk.date_of_birth.input",
-						type: "date",
-						autoComplete: "off",
-						value: value.dateOfBirth,
-						"aria-invalid": !!errors.dateOfBirth,
-						onChange: (e) => set("dateOfBirth", e.target.value),
-						className: "touch-target"
-					})
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
-					id: "kiosk-emergency-name",
-					label: t("field.emergencyContact"),
-					required: true,
-					error: errors.emergencyContactName,
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-						id: "kiosk-emergency-name",
-						"data-ocid": "kiosk.emergency_contact_name.input",
-						value: value.emergencyContactName,
-						autoComplete: "off",
-						"aria-invalid": !!errors.emergencyContactName,
-						onChange: (e) => set("emergencyContactName", e.target.value),
-						className: "touch-target"
-					})
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
-					id: "kiosk-emergency-phone",
-					label: t("field.emergencyPhone"),
-					required: true,
-					error: errors.emergencyContactPhone,
-					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-						id: "kiosk-emergency-phone",
-						"data-ocid": "kiosk.emergency_contact_phone.input",
-						type: "tel",
-						inputMode: "tel",
-						autoComplete: "off",
-						value: value.emergencyContactPhone,
-						"aria-invalid": !!errors.emergencyContactPhone,
-						onChange: (e) => set("emergencyContactPhone", e.target.value),
-						className: "touch-target"
-					})
+				value.is18OrOlder === "yes" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AgeQuestion, {
+					id: "age21",
+					label: t("field.is21OrOlder"),
+					value: value.is21OrOlder,
+					error: errors.is21OrOlder,
+					onChange: (next) => set("is21OrOlder", next)
 				})
 			]
 		})]
@@ -112396,96 +115586,6 @@ function KioskSelect({ id, value, onValueChange, placeholder, options, otherLabe
 		})]
 	});
 }
-//#endregion
-//#region src/components/roadie/constants.ts
-/** Archive reasons offered when moving a roadie out of the roster. */
-var ARCHIVE_REASONS = [
-	{
-		value: "noShow",
-		labelKey: "roadie.reason.noShow"
-	},
-	{
-		value: "quitDuringTraining",
-		labelKey: "roadie.reason.quitDuringTraining"
-	},
-	{
-		value: "tookAnotherJob",
-		labelKey: "roadie.reason.tookAnotherJob"
-	},
-	{
-		value: "letGo",
-		labelKey: "roadie.reason.letGo"
-	},
-	{
-		value: "other",
-		labelKey: "roadie.reason.other"
-	}
-];
-/** Reasons that require a warning and a mandatory reason on rehire. */
-var REHIRE_WARN_REASONS = ["noShow", "letGo"];
-/** Weekday display order and copy keys. */
-var WEEKDAYS = [
-	{
-		value: Weekday.mon,
-		labelKey: "roadie.weekday.mon"
-	},
-	{
-		value: Weekday.tue,
-		labelKey: "roadie.weekday.tue"
-	},
-	{
-		value: Weekday.wed,
-		labelKey: "roadie.weekday.wed"
-	},
-	{
-		value: Weekday.thu,
-		labelKey: "roadie.weekday.thu"
-	},
-	{
-		value: Weekday.fri,
-		labelKey: "roadie.weekday.fri"
-	},
-	{
-		value: Weekday.sat,
-		labelKey: "roadie.weekday.sat"
-	},
-	{
-		value: Weekday.sun,
-		labelKey: "roadie.weekday.sun"
-	}
-];
-/** Shift display order and copy keys. */
-var SHIFTS = [{
-	value: Shift.am,
-	labelKey: "roadie.shift.am"
-}, {
-	value: Shift.pm,
-	labelKey: "roadie.shift.pm"
-}];
-/** Human label for an archive reason value. */
-function archiveReasonLabel(reason, t) {
-	const match = ARCHIVE_REASONS.find((item) => item.value === reason);
-	return match ? t(match.labelKey) : reason;
-}
-/**
-* The shared uniform size vocabulary. Shirt sizes run XS through 3XL and hat
-* sizes are One size, S/M and L/XL, matching the kiosk and staff profile
-* vocabulary so a size chosen anywhere is understood everywhere.
-*/
-var SHIRT_SIZES = [
-	"XS",
-	"S",
-	"M",
-	"L",
-	"XL",
-	"2XL",
-	"3XL"
-];
-var HAT_SIZES = [
-	"One size",
-	"S/M",
-	"L/XL"
-];
 //#endregion
 //#region src/components/kiosk/KioskDetailsStep.tsx
 /** Popular candies, alphabetical, with "Other" always last. */
@@ -112601,13 +115701,14 @@ var EMPTY_DETAILS = {
 	funFact: "",
 	goalHere: "",
 	positionAppliedFor: "",
+	ppClassEventId: "",
 	shirtSize: "",
 	hatSize: "",
 	shiftsWantedPerWeek: "",
 	weekdayLunch: ""
 };
 /** Details step: identity, personality and role preferences. */
-function KioskDetailsStep({ value, onChange, errors }) {
+function KioskDetailsStep({ value, onChange, errors, ppClasses, timeZone }) {
 	const t = useKioskCopy();
 	const { data: positions } = usePositionOptions();
 	const set = (key, next) => {
@@ -112616,6 +115717,7 @@ function KioskDetailsStep({ value, onChange, errors }) {
 			[key]: next
 		});
 	};
+	const hasPpClasses = ppClasses.length > 0;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-6",
 		"data-ocid": "kiosk.details_step",
@@ -112701,6 +115803,47 @@ function KioskDetailsStep({ value, onChange, errors }) {
 							placeholder: t("field.positionPlaceholder"),
 							options: (positions ?? []).map((position) => position.name),
 							invalid: !!errors.positionAppliedFor
+						})
+					}),
+					hasPpClasses && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
+						id: "kiosk-pp-class",
+						label: t("field.ppClass"),
+						required: true,
+						error: errors.ppClassEventId,
+						className: "sm:col-span-2",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+							role: "radiogroup",
+							"aria-labelledby": "kiosk-pp-class",
+							"aria-invalid": !!errors.ppClassEventId,
+							"data-ocid": "kiosk.pp_class.select",
+							className: "max-h-[50vh] space-y-2 overflow-y-auto overscroll-contain rounded-md border border-input bg-card p-2 [touch-action:pan-y]",
+							children: ppClasses.map((option) => {
+								const full = Number(option.seatsLeft) <= 0;
+								const selected = value.ppClassEventId === String(option.id);
+								return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("label", {
+									"data-ocid": `kiosk.pp_class.option.${String(option.id)}`,
+									className: cn("touch-target flex w-full cursor-pointer flex-col gap-0.5 rounded-md border px-4 py-3 text-left transition-colors", full ? "cursor-not-allowed border-border bg-muted text-muted-foreground opacity-70" : selected ? "border-primary bg-primary text-primary-foreground" : "border-input bg-card text-foreground hover:bg-muted"),
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+											type: "radio",
+											name: "kiosk-pp-class",
+											value: String(option.id),
+											checked: selected,
+											disabled: full,
+											onChange: () => set("ppClassEventId", String(option.id)),
+											className: "sr-only"
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: "font-display text-sm font-semibold uppercase tracking-wide",
+											children: formatPpClassWithPast(option, timeZone, t("field.ppClassPast"))
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											className: cn("text-xs", selected ? "text-primary-foreground/90" : "text-muted-foreground"),
+											children: full ? t("field.ppClassFull") : Number(option.seatsLeft) === 1 ? t("field.ppClassSeatLeft") : t("field.ppClassSeatsLeft", { count: Number(option.seatsLeft) })
+										})
+									]
+								}, String(option.id));
+							})
 						})
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskField, {
@@ -112922,223 +116065,9 @@ function KioskDetailsStep({ value, onChange, errors }) {
 	});
 }
 //#endregion
-//#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@caffeineai+camera@0.1.2/node_modules/@caffeineai/camera/dist/hooks/useCamera.js
-var useCamera = (config = {}) => {
-	const { facingMode = "environment", width = 1920, height = 1080, quality = .8, format = "image/jpeg" } = config;
-	const [isActive, setIsActive] = (0, import_react.useState)(false);
-	const [isSupported, setIsSupported] = (0, import_react.useState)(null);
-	const [error, setError] = (0, import_react.useState)(null);
-	const [isLoading, setIsLoading] = (0, import_react.useState)(false);
-	const [currentFacingMode, setCurrentFacingMode] = (0, import_react.useState)(facingMode);
-	const videoRef = (0, import_react.useRef)(null);
-	const canvasRef = (0, import_react.useRef)(null);
-	const streamRef = (0, import_react.useRef)(null);
-	const isMountedRef = (0, import_react.useRef)(true);
-	(0, import_react.useEffect)(() => {
-		const supported = !!navigator.mediaDevices?.getUserMedia;
-		setIsSupported(supported);
-	}, []);
-	const cleanup = (0, import_react.useCallback)(() => {
-		if (streamRef.current) {
-			for (const track of streamRef.current.getTracks()) track.stop();
-			streamRef.current = null;
-		}
-		if (videoRef.current) videoRef.current.srcObject = null;
-		setIsActive(false);
-	}, []);
-	(0, import_react.useEffect)(() => {
-		return () => {
-			isMountedRef.current = false;
-			cleanup();
-		};
-	}, [cleanup]);
-	const createMediaStream = (0, import_react.useCallback)(async (facing) => {
-		try {
-			const constraints = { video: {
-				facingMode: facing,
-				width: { ideal: width },
-				height: { ideal: height }
-			} };
-			const stream = await navigator.mediaDevices.getUserMedia(constraints);
-			if (!isMountedRef.current) {
-				for (const track of stream.getTracks()) track.stop();
-				return null;
-			}
-			return stream;
-		} catch (err) {
-			let errorType = "unknown";
-			let errorMessage = "Failed to access camera";
-			if (err.name === "NotAllowedError") {
-				errorType = "permission";
-				errorMessage = "Camera permission denied";
-			} else if (err.name === "NotFoundError") {
-				errorType = "not-found";
-				errorMessage = "No camera device found";
-			} else if (err.name === "NotSupportedError") {
-				errorType = "not-supported";
-				errorMessage = "Camera is not supported";
-			}
-			throw {
-				type: errorType,
-				message: errorMessage
-			};
-		}
-	}, [width, height]);
-	const setupVideo = (0, import_react.useCallback)(async (stream) => {
-		if (!videoRef.current) return false;
-		const video = videoRef.current;
-		video.srcObject = stream;
-		return new Promise((resolve) => {
-			const onLoadedMetadata = () => {
-				video.removeEventListener("loadedmetadata", onLoadedMetadata);
-				video.removeEventListener("error", onError);
-				video.play().catch((err) => {
-					console.warn("Video autoplay failed:", err);
-				});
-				resolve(true);
-			};
-			const onError = () => {
-				video.removeEventListener("loadedmetadata", onLoadedMetadata);
-				video.removeEventListener("error", onError);
-				resolve(false);
-			};
-			video.addEventListener("loadedmetadata", onLoadedMetadata);
-			video.addEventListener("error", onError);
-			if (video.readyState >= 1) onLoadedMetadata();
-		});
-	}, []);
-	const startCamera = (0, import_react.useCallback)(async () => {
-		if (isSupported === false || isLoading) return false;
-		setIsLoading(true);
-		setError(null);
-		try {
-			cleanup();
-			const stream = await createMediaStream(currentFacingMode);
-			if (!stream) return false;
-			streamRef.current = stream;
-			if (await setupVideo(stream) && isMountedRef.current) {
-				setIsActive(true);
-				return true;
-			}
-			cleanup();
-			return false;
-		} catch (err) {
-			if (isMountedRef.current) setError(err);
-			cleanup();
-			return false;
-		} finally {
-			if (isMountedRef.current) setIsLoading(false);
-		}
-	}, [
-		isSupported,
-		isLoading,
-		currentFacingMode,
-		cleanup,
-		createMediaStream,
-		setupVideo
-	]);
-	const stopCamera = (0, import_react.useCallback)(async () => {
-		if (isLoading) return;
-		setIsLoading(true);
-		cleanup();
-		setError(null);
-		await new Promise((resolve) => setTimeout(resolve, 100));
-		if (isMountedRef.current) setIsLoading(false);
-	}, [isLoading, cleanup]);
-	const switchCamera = (0, import_react.useCallback)(async (newFacingMode) => {
-		if (isSupported === false || isLoading) return false;
-		const targetFacingMode = newFacingMode || (currentFacingMode === "user" ? "environment" : "user");
-		setIsLoading(true);
-		setError(null);
-		try {
-			cleanup();
-			setCurrentFacingMode(targetFacingMode);
-			await new Promise((resolve) => setTimeout(resolve, 100));
-			const stream = await createMediaStream(targetFacingMode);
-			if (!stream) return false;
-			streamRef.current = stream;
-			if (await setupVideo(stream) && isMountedRef.current) {
-				setIsActive(true);
-				return true;
-			}
-			cleanup();
-			return false;
-		} catch (err) {
-			if (isMountedRef.current) setError(err);
-			cleanup();
-			return false;
-		} finally {
-			if (isMountedRef.current) setIsLoading(false);
-		}
-	}, [
-		isSupported,
-		isLoading,
-		currentFacingMode,
-		cleanup,
-		createMediaStream,
-		setupVideo
-	]);
-	const retry = (0, import_react.useCallback)(async () => {
-		if (isLoading) return false;
-		setError(null);
-		await stopCamera();
-		await new Promise((resolve) => setTimeout(resolve, 200));
-		return startCamera();
-	}, [
-		isLoading,
-		stopCamera,
-		startCamera
-	]);
-	return {
-		isActive,
-		isSupported,
-		error,
-		isLoading,
-		currentFacingMode,
-		startCamera,
-		stopCamera,
-		capturePhoto: (0, import_react.useCallback)(() => {
-			return new Promise((resolve) => {
-				if (!videoRef.current || !canvasRef.current || !isActive) {
-					resolve(null);
-					return;
-				}
-				const video = videoRef.current;
-				const canvas = canvasRef.current;
-				canvas.width = video.videoWidth;
-				canvas.height = video.videoHeight;
-				const ctx = canvas.getContext("2d");
-				if (!ctx) {
-					resolve(null);
-					return;
-				}
-				if (currentFacingMode === "user") {
-					ctx.scale(-1, 1);
-					ctx.drawImage(video, -canvas.width, 0);
-				} else ctx.drawImage(video, 0, 0);
-				canvas.toBlob((blob) => {
-					if (blob) {
-						const extension = format.split("/")[1];
-						resolve(new File([blob], `photo_${Date.now()}.${extension}`, { type: format }));
-					} else resolve(null);
-				}, format, quality);
-			});
-		}, [
-			isActive,
-			format,
-			quality,
-			currentFacingMode
-		]),
-		switchCamera,
-		retry,
-		videoRef,
-		canvasRef
-	};
-};
-//#endregion
 //#region src/components/kiosk/KioskPhotoStep.tsx
 /** Read a `File` into a data URL for previewing without a storage round trip. */
-function fileToDataUrl(file) {
+function fileToDataUrl$1(file) {
 	return new Promise((resolve, reject) => {
 		const reader = new FileReader();
 		reader.onload = () => resolve(String(reader.result));
@@ -113147,26 +116076,34 @@ function fileToDataUrl(file) {
 	});
 }
 /**
-* Photo step: live device-camera preview with capture, retake and switch.
-* Falls back to a file picker when the browser exposes no camera.
+* Photo step: two side-by-side choices. "Take photo" runs the live device
+* camera with capture, retake and switch; "Upload from phone" opens a normal
+* image picker (no capture attribute) so the phone offers its library. Either
+* path opens the shared square crop tool, and the result is saved as a
+* 1080×1080 square plus the shrunk original.
 */
-function KioskPhotoStep({ photo, onCapture, onClear }) {
+function KioskPhotoStep({ photo, onCapture, onClear, requiredError }) {
 	const t = useKioskCopy();
 	const { isActive, isSupported, error, isLoading, currentFacingMode, startCamera, stopCamera, capturePhoto, switchCamera, retry, videoRef, canvasRef } = useCamera({
 		facingMode: "user",
-		width: 720,
-		height: 720
+		width: 1440,
+		height: 1440
 	});
 	const [previewUrl, setPreviewUrl] = (0, import_react.useState)(null);
+	const [cropOpen, setCropOpen] = (0, import_react.useState)(false);
+	const [cropFile, setCropFile] = (0, import_react.useState)(null);
+	const [cropSaving, setCropSaving] = (0, import_react.useState)(false);
+	const [cropError, setCropError] = (0, import_react.useState)(false);
+	const [uploadError, setUploadError] = (0, import_react.useState)(null);
 	const fileInputRef = (0, import_react.useRef)(null);
-	const previewDataUrl = (0, import_react.useMemo)(() => photo, [photo]);
+	const previewDataUrl = (0, import_react.useMemo)(() => photo?.cropped ?? null, [photo]);
 	(0, import_react.useEffect)(() => {
 		if (!previewDataUrl) {
 			setPreviewUrl(null);
 			return;
 		}
 		let active = true;
-		fileToDataUrl(previewDataUrl).then((url) => {
+		fileToDataUrl$1(previewDataUrl).then((url) => {
 			if (active) setPreviewUrl(url);
 		});
 		return () => {
@@ -113183,14 +116120,64 @@ function KioskPhotoStep({ photo, onCapture, onClear }) {
 		startCamera,
 		stopCamera
 	]);
+	/** Open the crop tool on a chosen file, clearing any earlier upload error. */
+	const openCrop = (file) => {
+		setUploadError(null);
+		setCropError(false);
+		setCropFile(file);
+		setCropOpen(true);
+	};
 	const handleCapture = async () => {
 		const file = await capturePhoto();
-		if (file) onCapture(file);
+		if (file) openCrop(file);
 	};
 	const handleFile = (event) => {
 		const file = event.target.files?.[0];
-		if (file) onCapture(file);
 		event.target.value = "";
+		if (!file) return;
+		if (!isAcceptedPhoto(file)) {
+			setUploadError(t("photo.unreadable"));
+			return;
+		}
+		if (file.size > 20971520) {
+			setUploadError(t("photo.tooLarge"));
+			return;
+		}
+		openCrop(file);
+	};
+	const handleCropSaved = async (croppedRef) => {
+		if (!cropFile) return;
+		setCropSaving(true);
+		setCropError(false);
+		try {
+			onCapture({
+				cropped: new File([croppedRef.buffer.slice(0, croppedRef.byteLength)], "photo-square.jpg", { type: "image/jpeg" }),
+				original: await shrinkOriginalPhoto(cropFile)
+			});
+			setCropOpen(false);
+		} catch {
+			setCropError(true);
+		} finally {
+			setCropSaving(false);
+		}
+	};
+	const cropLabels = {
+		title: t("photo.crop.title"),
+		body: t("photo.crop.body"),
+		zoom: t("photo.crop.zoom"),
+		reset: t("photo.crop.reset"),
+		cancel: t("photo.crop.cancel"),
+		save: t("photo.crop.save"),
+		saving: t("photo.crop.saving"),
+		retake: t("photo.crop.retake"),
+		upload: t("photo.crop.upload"),
+		guide: t("photo.crop.guide"),
+		alt: t("photo.crop.alt"),
+		error: t("photo.crop.error"),
+		cameraUnsupported: t("photo.crop.cameraUnsupported"),
+		cameraStarting: t("photo.crop.cameraStarting"),
+		capture: t("photo.crop.capture"),
+		switchCamera: t("photo.crop.switchCamera")
 	};
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-5",
@@ -113205,6 +116192,12 @@ function KioskPhotoStep({ photo, onCapture, onClear }) {
 					className: "text-sm text-muted-foreground",
 					children: t("photo.body")
 				})]
+			}),
+			requiredError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				role: "alert",
+				"data-ocid": "kiosk.photo.required_error_state",
+				className: "rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive",
+				children: requiredError
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "mx-auto w-full max-w-md",
@@ -113240,9 +116233,15 @@ function KioskPhotoStep({ photo, onCapture, onClear }) {
 						className: "mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive",
 						children: error.type === "permission" ? t("photo.error.permission") : t("photo.error.generic")
 					}),
-					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+					uploadError && !previewUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+						role: "alert",
+						"data-ocid": "kiosk.photo.upload_error_state",
+						className: "mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive",
+						children: uploadError
+					}),
+					previewUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "mt-4 flex flex-wrap items-center justify-center gap-3",
-						children: previewUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
 							type: "button",
 							variant: "outline",
 							"data-ocid": "kiosk.photo.retake_button",
@@ -113252,8 +116251,11 @@ function KioskPhotoStep({ photo, onCapture, onClear }) {
 								className: "h-4 w-4",
 								"aria-hidden": "true"
 							}), t("photo.retake")]
-						}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+						})
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
 								type: "button",
 								"data-ocid": "kiosk.photo.capture_button",
 								onClick: handleCapture,
@@ -113263,8 +116265,25 @@ function KioskPhotoStep({ photo, onCapture, onClear }) {
 									className: "h-5 w-5",
 									"aria-hidden": "true"
 								}), t("photo.capture")]
-							}),
-							isSupported && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+								type: "button",
+								variant: "outline",
+								"data-ocid": "kiosk.photo.upload_button",
+								onClick: () => fileInputRef.current?.click(),
+								className: "touch-target h-12 rounded-full px-6 font-display uppercase tracking-wider",
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImageUp, {
+									className: "h-5 w-5",
+									"aria-hidden": "true"
+								}), t("photo.uploadChoice")]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "mt-2 text-center text-xs text-muted-foreground",
+							children: t("photo.uploadHint")
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "mt-3 flex flex-wrap items-center justify-center gap-3",
+							children: [isSupported && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
 								type: "button",
 								variant: "outline",
 								"data-ocid": "kiosk.photo.switch_button",
@@ -113275,34 +116294,22 @@ function KioskPhotoStep({ photo, onCapture, onClear }) {
 									className: "h-4 w-4",
 									"aria-hidden": "true"
 								}), currentFacingMode === "user" ? t("photo.switchToBack") : t("photo.switchToFront")]
-							}),
-							error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+							}), error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
 								type: "button",
 								variant: "outline",
 								"data-ocid": "kiosk.photo.retry_button",
 								onClick: () => void retry(),
 								className: "touch-target rounded-full",
 								children: t("common.retry")
-							})
-						] })
-					}),
-					!previewUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "mt-4 text-center",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
-							ref: fileInputRef,
-							type: "file",
-							accept: "image/*",
-							capture: "user",
-							className: "hidden",
-							onChange: handleFile
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-							type: "button",
-							variant: "ghost",
-							"data-ocid": "kiosk.photo.upload_button",
-							onClick: () => fileInputRef.current?.click(),
-							className: "touch-target rounded-full text-muted-foreground",
-							children: t("photo.useFile")
-						})]
+							})]
+						})
+					] }),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("input", {
+						ref: fileInputRef,
+						type: "file",
+						accept: PHOTO_ACCEPT,
+						className: "hidden",
+						onChange: handleFile
 					}),
 					previewUrl && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 						className: "mt-3 flex justify-center",
@@ -113328,6 +116335,15 @@ function KioskPhotoStep({ photo, onCapture, onClear }) {
 					className: "text-sm text-muted-foreground",
 					children: photo ? t("photo.ready") : t("photo.notReady")
 				})
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhotoCropDialog, {
+				open: cropOpen,
+				onOpenChange: setCropOpen,
+				initialFile: cropFile,
+				onSaved: (ref) => void handleCropSaved(ref),
+				saving: cropSaving,
+				error: cropError,
+				labels: cropLabels
 			})
 		]
 	});
@@ -113383,9 +116399,32 @@ function KioskProgress({ steps, current, label }) {
 }
 //#endregion
 //#region src/components/kiosk/KioskReviewStep.tsx
+/** Read a `File` into a data URL for previewing without a storage round trip. */
+function fileToDataUrl(file) {
+	return new Promise((resolve, reject) => {
+		const reader = new FileReader();
+		reader.onload = () => resolve(String(reader.result));
+		reader.onerror = () => reject(/* @__PURE__ */ new Error("Could not read the photo"));
+		reader.readAsDataURL(file);
+	});
+}
 /** Review step: a read-only summary of everything the roadie entered. */
-function KioskReviewStep({ details, contact, availability, hasPhoto, hasSignature }) {
+function KioskReviewStep({ details, contact, availability, availabilityHours, photo, hasSignature, ppClassLabel }) {
 	const t = useKioskCopy();
+	const [photoUrl, setPhotoUrl] = (0, import_react.useState)(null);
+	(0, import_react.useEffect)(() => {
+		if (!photo) {
+			setPhotoUrl(null);
+			return;
+		}
+		let active = true;
+		fileToDataUrl(photo).then((url) => {
+			if (active) setPhotoUrl(url);
+		});
+		return () => {
+			active = false;
+		};
+	}, [photo]);
 	const fullName = [details.firstName.trim(), details.lastName.trim()].filter(Boolean).join(" ");
 	const rows = [
 		{
@@ -113400,6 +116439,10 @@ function KioskReviewStep({ details, contact, availability, hasPhoto, hasSignatur
 			label: t("field.position"),
 			value: details.positionAppliedFor
 		},
+		...ppClassLabel ? [{
+			label: t("field.ppClass"),
+			value: ppClassLabel
+		}] : [],
 		{
 			label: t("field.hometown"),
 			value: details.hometown || t("common.none")
@@ -113425,20 +116468,12 @@ function KioskReviewStep({ details, contact, availability, hasPhoto, hasSignatur
 			value: contact.email
 		},
 		{
-			label: t("field.phone"),
-			value: contact.phone
+			label: t("field.is18OrOlder"),
+			value: contact.is18OrOlder === "yes" ? t("common.yes") : t("common.no")
 		},
 		{
-			label: t("field.dateOfBirth"),
-			value: contact.dateOfBirth
-		},
-		{
-			label: t("field.emergencyContact"),
-			value: contact.emergencyContactName
-		},
-		{
-			label: t("field.emergencyPhone"),
-			value: contact.emergencyContactPhone
+			label: t("field.is21OrOlder"),
+			value: contact.is21OrOlder === "yes" ? t("common.yes") : t("common.no")
 		},
 		{
 			label: t("field.hobbies"),
@@ -113469,7 +116504,16 @@ function KioskReviewStep({ details, contact, availability, hasPhoto, hasSignatur
 			value: details.goalHere || t("common.none")
 		}
 	];
-	const availabilityLabel = WEEKDAY_ORDER.flatMap((day) => [Shift.am, Shift.pm].filter((shift) => availability.has(`${day}-${shift}`)).map((shift) => `${t(`kiosk.weekday.${day}`)} ${shift === Shift.am ? t("availability.am") : t("availability.pm")}`));
+	const availabilityLines = WEEKDAY_ORDER.flatMap((day) => {
+		const shifts = [Shift.am, Shift.pm].filter((shift) => availability.has(`${day}-${shift}`));
+		const hours = hoursForDay(availabilityHours, day);
+		if (shifts.length === 0 && !hours) return [];
+		const parts = [shifts.map((shift) => shift === Shift.am ? t("availability.am") : t("availability.pm")).join(", "), hours ? t("availability.summary.times", {
+			earliest: formatAvailabilityTime(Number(hours.earliestStart)),
+			latest: formatAvailabilityTime(Number(hours.latestEnd))
+		}) : t("availability.summary.timesNotGiven")].filter(Boolean);
+		return [`${t(`kiosk.weekday.${day}`)}: ${parts.join(" · ")}`];
+	});
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-6",
 		"data-ocid": "kiosk.review_step",
@@ -113491,9 +116535,19 @@ function KioskReviewStep({ details, contact, availability, hasPhoto, hasSignatur
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 						className: "font-display text-xs font-semibold uppercase tracking-wider text-muted-foreground",
 						children: t("review.photo")
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					}), photoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+						className: "mt-2 flex items-center gap-3",
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+							src: photoUrl,
+							alt: t("photo.previewAlt"),
+							className: "h-16 w-16 shrink-0 rounded-md border border-border object-cover"
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							className: "text-sm text-foreground",
+							children: t("review.photoReady")
+						})]
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 						className: "mt-1 text-sm text-foreground",
-						children: hasPhoto ? t("review.photoReady") : t("common.none")
+						children: t("common.none")
 					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "rounded-lg border border-border bg-card p-4",
@@ -113524,9 +116578,15 @@ function KioskReviewStep({ details, contact, availability, hasPhoto, hasSignatur
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "font-display text-xs font-semibold uppercase tracking-wider text-muted-foreground",
 					children: t("availability.title")
-				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				}), availabilityLines.length > 0 ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
+					className: "mt-2 space-y-1 text-sm text-foreground",
+					children: availabilityLines.map((line) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
+						className: "break-words",
+						children: line
+					}, line))
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
 					className: "mt-2 text-sm text-foreground",
-					children: availabilityLabel.length > 0 ? availabilityLabel.join(" · ") : t("availability.noneSelected")
+					children: t("availability.noneSelected")
 				})]
 			})
 		]
@@ -113805,33 +116865,11 @@ var STEP_KEYS = [
 	"step.review"
 ];
 var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** A basic phone format: optional +, spaces, dashes, parens, at least 7 digits. */
-var PHONE_RE = /^\+?[\d\s().-]{7,}$/;
-/** Count the actual digits in a phone string. */
-function phoneDigitCount(value) {
-	return (value.match(/\d/g) ?? []).length;
-}
-/** A phone is valid when it matches the format and carries at least 7 digits. */
-function isValidPhone(value) {
-	const trimmed = value.trim();
-	return PHONE_RE.test(trimmed) && phoneDigitCount(trimmed) >= 7;
-}
-var MIN_AGE = 14;
-var MAX_AGE = 100;
 var MAX_SHIFTS = 7;
 /** The success screen clears itself after this long. */
 var SUCCESS_RESET_MS = 1e4;
 /** Any step with no input for this long resets the whole kiosk. */
 var IDLE_RESET_MS = 9e4;
-/** Whole years between a date of birth and a reference instant, in UTC. */
-function ageInYears(dateOfBirth, now) {
-	const dob = /* @__PURE__ */ new Date(`${dateOfBirth}T00:00:00Z`);
-	if (Number.isNaN(dob.getTime())) return null;
-	let age = now.getUTCFullYear() - dob.getUTCFullYear();
-	const monthDiff = now.getUTCMonth() - dob.getUTCMonth();
-	if (monthDiff < 0 || monthDiff === 0 && now.getUTCDate() < dob.getUTCDate()) age -= 1;
-	return age;
-}
 /** Build the backend `RoadieProfile` from the collected details. */
 function toProfile(details) {
 	const shifts = Number.parseInt(details.shiftsWantedPerWeek, 10);
@@ -113855,7 +116893,7 @@ function toProfile(details) {
 	};
 }
 /** Build the backend `ContactSet` from the collected contact + availability. */
-function toContactSet(contact, availability) {
+function toContactSet(contact, availability, availabilityHours) {
 	const slots = [];
 	for (const key of availability) {
 		const [day, shift] = key.split("-");
@@ -113866,11 +116904,10 @@ function toContactSet(contact, availability) {
 	}
 	return {
 		email: contact.email.trim(),
-		phone: contact.phone.trim(),
-		dateOfBirth: dateToDateOnly(/* @__PURE__ */ new Date(`${contact.dateOfBirth}T00:00:00Z`)),
-		emergencyContactName: contact.emergencyContactName.trim(),
-		emergencyContactPhone: contact.emergencyContactPhone.trim(),
+		is18OrOlder: contact.is18OrOlder === "yes",
+		is21OrOlder: contact.is21OrOlder === "yes",
 		availability: slots,
+		availabilityHours,
 		availabilityResignPending: false
 	};
 }
@@ -113977,32 +117014,26 @@ function KioskPage() {
 	const t = useKioskCopy();
 	const { setLocale } = useI18n();
 	const { actor } = useActor(createActor);
-	const demo = useDemo();
 	const { data: storeInfo } = useStoreInfo();
-	const effectiveNow = (0, import_react.useMemo)(() => {
-		if (demo.enabled && demo.pretendDate && storeInfo) {
-			const instant = pretendDateToInstant(demo.pretendDate, storeInfo.timeZone, storeInfo.amShiftStart, storeInfo.pmShiftStart);
-			if (instant) return instant;
-		}
-		return /* @__PURE__ */ new Date();
-	}, [
-		demo.enabled,
-		demo.pretendDate,
-		storeInfo
-	]);
+	const { data: ppClasses } = usePpClassOptions();
 	const [phase, setPhase] = (0, import_react.useState)("welcome");
 	const [step, setStep] = (0, import_react.useState)(0);
 	const [photo, setPhoto] = (0, import_react.useState)(null);
 	const [details, setDetails] = (0, import_react.useState)(EMPTY_DETAILS);
 	const [contact, setContact] = (0, import_react.useState)(EMPTY_CONTACT);
 	const [availability, setAvailability] = (0, import_react.useState)(/* @__PURE__ */ new Set());
+	const [availabilityHours, setAvailabilityHours] = (0, import_react.useState)([]);
 	const [signature, setSignature] = (0, import_react.useState)(null);
 	const [errors, setErrors] = (0, import_react.useState)({});
 	const submit = useMutation({
 		mutationFn: async () => {
 			if (!actor) throw new Error("Backend is not ready");
-			const [photoRef, signatureRef] = await Promise.all([photo ? resizeImageFile(photo).then(fileToRef) : Promise.resolve(null), signature ? resizeImageFile(signature).then(fileToRef) : Promise.resolve(null)]);
-			return actor.submitSignup(toProfile(details), photoRef, signatureRef, toContactSet(contact, availability));
+			const [photoRef, photoOriginalRef, signatureRef] = await Promise.all([
+				photo ? fileToRef(photo.cropped) : Promise.resolve(null),
+				photo ? fileToRef(photo.original) : Promise.resolve(null),
+				signature ? resizeImageFile(signature).then(fileToRef) : Promise.resolve(null)
+			]);
+			return actor.submitSignup(toProfile(details), photoRef, photoOriginalRef, signatureRef, toContactSet(contact, availability, availabilityHours), details.ppClassEventId ? BigInt(details.ppClassEventId) : null, true);
 		},
 		onSuccess: () => {
 			resetForm();
@@ -114018,6 +117049,7 @@ function KioskPage() {
 		setDetails(EMPTY_DETAILS);
 		setContact(EMPTY_CONTACT);
 		setAvailability(/* @__PURE__ */ new Set());
+		setAvailabilityHours([]);
 		setSignature(null);
 		setErrors({});
 		resetSubmit();
@@ -114074,10 +117106,12 @@ function KioskPage() {
 	};
 	const validateStep = (index) => {
 		const next = {};
+		if (index === 0 && !photo) next.photo = t("error.photoRequired");
 		if (index === 1) {
 			if (!details.firstName.trim()) next.firstName = t("error.firstNameRequired");
 			if (!details.lastName.trim()) next.lastName = t("error.lastNameRequired");
 			if (!details.positionAppliedFor.trim()) next.positionAppliedFor = t("error.positionRequired");
+			if ((ppClasses?.length ?? 0) > 0 && !details.ppClassEventId) next.ppClassEventId = t("error.ppClassRequired");
 			if (details.shiftsWantedPerWeek.trim() !== "") {
 				const shifts = Number.parseInt(details.shiftsWantedPerWeek, 10);
 				if (Number.isNaN(shifts) || shifts < 0 || shifts > MAX_SHIFTS) next.shiftsWantedPerWeek = t("error.shiftsRange");
@@ -114085,19 +117119,8 @@ function KioskPage() {
 		}
 		if (index === 2) {
 			if (!EMAIL_RE.test(contact.email.trim())) next.email = t("error.emailInvalid");
-			if (!contact.phone.trim()) next.phone = t("error.phoneRequired");
-			else if (!isValidPhone(contact.phone)) next.phone = t("error.phoneInvalid");
-			if (!contact.dateOfBirth) next.dateOfBirth = t("error.dobRequired");
-			else {
-				const dob = /* @__PURE__ */ new Date(`${contact.dateOfBirth}T00:00:00Z`);
-				const age = ageInYears(contact.dateOfBirth, effectiveNow);
-				if (Number.isNaN(dob.getTime()) || age === null) next.dateOfBirth = t("error.dobInvalid");
-				else if (dob.getTime() >= effectiveNow.getTime()) next.dateOfBirth = t("error.dobPast");
-				else if (age < MIN_AGE || age > MAX_AGE) next.dateOfBirth = t("error.dobAge");
-			}
-			if (!contact.emergencyContactName.trim()) next.emergencyContactName = t("error.emergencyRequired");
-			if (!contact.emergencyContactPhone.trim()) next.emergencyContactPhone = t("error.emergencyPhoneRequired");
-			else if (!isValidPhone(contact.emergencyContactPhone)) next.emergencyContactPhone = t("error.emergencyPhoneInvalid");
+			if (contact.is18OrOlder === "") next.is18OrOlder = t("error.age18Required");
+			else if (contact.is18OrOlder === "yes" && contact.is21OrOlder === "") next.is21OrOlder = t("error.age21Required");
 		}
 		if (index === 3 && availability.size === 0) next.availability = t("error.availabilityRequired");
 		if (index === 4 && !signature) next.signature = t("error.signatureRequired");
@@ -114122,6 +117145,8 @@ function KioskPage() {
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskSuccess, { onReset: resetAll })
 	});
 	const isLast = step === STEP_KEYS.length - 1;
+	const chosenPpClass = details.ppClassEventId ? (ppClasses ?? []).find((option) => String(option.id) === details.ppClassEventId) : void 0;
+	const chosenPpClassLabel = chosenPpClass ? formatPpClass(chosenPpClass, storeInfo?.timeZone) : void 0;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "mx-auto w-full max-w-3xl space-y-6",
 		"data-ocid": "kiosk.page",
@@ -114137,12 +117162,15 @@ function KioskPage() {
 					step === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskPhotoStep, {
 						photo,
 						onCapture: setPhoto,
-						onClear: () => setPhoto(null)
+						onClear: () => setPhoto(null),
+						requiredError: errors.photo
 					}),
 					step === 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskDetailsStep, {
 						value: details,
 						onChange: setDetails,
-						errors
+						errors,
+						ppClasses: ppClasses ?? [],
+						timeZone: storeInfo?.timeZone
 					}),
 					step === 2 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskContactStep, {
 						value: contact,
@@ -114152,6 +117180,8 @@ function KioskPage() {
 					step === 3 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskAvailabilityStep, {
 						selected: availability,
 						onToggle: toggleSlot,
+						hours: availabilityHours,
+						onHoursChange: setAvailabilityHours,
 						error: errors.availability
 					}),
 					step === 4 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskSignatureStep, {
@@ -114165,8 +117195,10 @@ function KioskPage() {
 						details,
 						contact,
 						availability,
-						hasPhoto: !!photo,
-						hasSignature: !!signature
+						availabilityHours,
+						photo: photo?.cropped ?? null,
+						hasSignature: !!signature,
+						ppClassLabel: chosenPpClassLabel
 					})
 				]
 			}),
@@ -120100,6 +123132,7 @@ function changeLogActionKey(action) {
 		case "moveRoadieToSession": return "roadie.changeHistory.action.movedToSession";
 		case "changePosition": return "roadie.changeHistory.action.crewChanged";
 		case "updateContactSet": return "roadie.changeHistory.action.contactUpdated";
+		case "setRoadiePpClass": return "roadie.changeHistory.action.ppClassChanged";
 		default: return null;
 	}
 }
@@ -120390,6 +123423,676 @@ function OrientationPage() {
 	});
 }
 //#endregion
+//#region src/components/roadie/EditRoadieAnswersDialog.tsx
+/**
+* Turn stored photo bytes into a `File` so the crop dialog can open on the
+* roadie's original photo instead of the already-cropped one. Returns null when
+* there are no bytes.
+*/
+function refToFile$1(ref) {
+	if (!ref || ref.length === 0) return null;
+	const buffer = ref.buffer.slice(ref.byteOffset, ref.byteOffset + ref.byteLength);
+	return new File([buffer], "photo-original.jpg", { type: "image/jpeg" });
+}
+/** Split a stored full name into first and last name for the two boxes. */
+function splitName(name) {
+	const trimmed = name.trim();
+	const space = trimmed.indexOf(" ");
+	if (space === -1) return {
+		firstName: trimmed,
+		lastName: ""
+	};
+	return {
+		firstName: trimmed.slice(0, space),
+		lastName: trimmed.slice(space + 1).trim()
+	};
+}
+/** A labelled text input row. */
+function TextField({ id, label, value, onChange, type = "text", placeholder, ocid }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-1.5",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+			htmlFor: id,
+			children: label
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+			id,
+			type,
+			value,
+			placeholder,
+			"data-ocid": ocid,
+			className: "touch-target",
+			onChange: (event) => onChange(event.target.value)
+		})]
+	});
+}
+/** A labelled multi-line text input row. */
+function TextAreaField({ id, label, value, onChange, ocid }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-1.5",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+			htmlFor: id,
+			children: label
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Textarea, {
+			id,
+			value,
+			rows: 2,
+			"data-ocid": ocid,
+			className: "min-h-11",
+			onChange: (event) => onChange(event.target.value)
+		})]
+	});
+}
+/** A section heading inside the form. */
+function FormSection({ title, children }) {
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("fieldset", {
+		className: "space-y-3 rounded-lg border border-border bg-background p-4",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("legend", {
+			className: "px-1 font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
+			children: title
+		}), children]
+	});
+}
+/**
+* The Managing-Partner-only sign-up answers editor. It opens pre-filled with the
+* roadie's current answers, lets the manager change any field, and on save sends
+* only the fields that actually changed so the backend merge keeps everything
+* else (photo and signatures) untouched. A new date of birth that is below the
+* minimum age of the roadie's position shows a warning and holds the save until
+* the manager acknowledges it. Availability uses the shared per-day times editor
+* beside the unchanged AM/PM grid.
+*/
+function EditRoadieAnswersDialog({ roadie, contactSet, open, onOpenChange }) {
+	const { t } = useI18n();
+	const edit = useEditRoadieAnswers();
+	const setPhoto = useSetRoadiePhoto();
+	const { data: positions } = usePositions();
+	const initialName = splitName(roadie.profile.name);
+	const [profile, setProfile] = (0, import_react.useState)({
+		firstName: initialName.firstName,
+		lastName: initialName.lastName,
+		preferredName: roadie.profile.preferredName ?? "",
+		hometown: roadie.profile.hometown ?? "",
+		positionAppliedFor: roadie.profile.positionAppliedFor ?? "",
+		hobbies: roadie.profile.hobbies ?? "",
+		favoriteSnack: roadie.profile.favoriteSnack ?? "",
+		favoriteTeam: roadie.profile.favoriteTeam ?? "",
+		favoriteDrink: roadie.profile.favoriteDrink ?? "",
+		favoriteColor: roadie.profile.favoriteColor ?? "",
+		funFact: roadie.profile.funFact ?? "",
+		goalHere: roadie.profile.goalHere ?? ""
+	});
+	const [shirtSize, setShirtSize] = (0, import_react.useState)(roadie.profile.shirtSize ?? "");
+	const [hatSize, setHatSize] = (0, import_react.useState)(roadie.profile.hatSize ?? "");
+	const [shiftsWanted, setShiftsWanted] = (0, import_react.useState)(roadie.profile.shiftsWantedPerWeek?.toString() ?? "");
+	const [weekdayLunch, setWeekdayLunch] = (0, import_react.useState)(roadie.profile.weekdayLunch === void 0 ? "unset" : roadie.profile.weekdayLunch ? "yes" : "no");
+	const [contact, setContact] = (0, import_react.useState)({ email: contactSet.email });
+	const [is18OrOlder, setIs18OrOlder] = (0, import_react.useState)(contactSet.is18OrOlder);
+	const [is21OrOlder, setIs21OrOlder] = (0, import_react.useState)(contactSet.is21OrOlder);
+	const [availability, setAvailability] = (0, import_react.useState)(contactSet.availability);
+	const [hours, setHours] = (0, import_react.useState)(contactSet.availabilityHours);
+	const [ageWarning, setAgeWarning] = (0, import_react.useState)(null);
+	const [photoOpen, setPhotoOpen] = (0, import_react.useState)(false);
+	(0, import_react.useEffect)(() => {
+		const name = splitName(roadie.profile.name);
+		setProfile({
+			firstName: name.firstName,
+			lastName: name.lastName,
+			preferredName: roadie.profile.preferredName ?? "",
+			hometown: roadie.profile.hometown ?? "",
+			positionAppliedFor: roadie.profile.positionAppliedFor ?? "",
+			hobbies: roadie.profile.hobbies ?? "",
+			favoriteSnack: roadie.profile.favoriteSnack ?? "",
+			favoriteTeam: roadie.profile.favoriteTeam ?? "",
+			favoriteDrink: roadie.profile.favoriteDrink ?? "",
+			favoriteColor: roadie.profile.favoriteColor ?? "",
+			funFact: roadie.profile.funFact ?? "",
+			goalHere: roadie.profile.goalHere ?? ""
+		});
+		setShirtSize(roadie.profile.shirtSize ?? "");
+		setHatSize(roadie.profile.hatSize ?? "");
+		setShiftsWanted(roadie.profile.shiftsWantedPerWeek?.toString() ?? "");
+		setWeekdayLunch(roadie.profile.weekdayLunch === void 0 ? "unset" : roadie.profile.weekdayLunch ? "yes" : "no");
+		setContact({ email: contactSet.email });
+		setIs18OrOlder(contactSet.is18OrOlder);
+		setIs21OrOlder(contactSet.is21OrOlder);
+		setAvailability(contactSet.availability);
+		setHours(contactSet.availabilityHours);
+		setAgeWarning(null);
+	}, [roadie, contactSet]);
+	const selectedSlots = (0, import_react.useMemo)(() => new Set(availability.map((slot) => `${slot.day}:${slot.shift}`)), [availability]);
+	const toggleSlot = (day, shift) => {
+		setAvailability((current) => {
+			return current.some((slot) => slot.day === day && slot.shift === shift) ? current.filter((slot) => !(slot.day === day && slot.shift === shift)) : [...current, {
+				day,
+				shift
+			}];
+		});
+	};
+	const tickAnyTime = (day) => {
+		setAvailability((current) => {
+			const next = [...current];
+			for (const shift of [Shift.am, Shift.pm]) if (!next.some((slot) => slot.day === day && slot.shift === shift)) next.push({
+				day,
+				shift
+			});
+			return next;
+		});
+	};
+	const minimumAge = (0, import_react.useMemo)(() => {
+		const position = (positions ?? []).find((entry) => entry.id === roadie.mainPositionId);
+		return position ? position.minimumAge : 0n;
+	}, [positions, roadie.mainPositionId]);
+	const positionName = (0, import_react.useMemo)(() => {
+		return (positions ?? []).find((entry) => entry.id === roadie.mainPositionId)?.name ?? "";
+	}, [positions, roadie.mainPositionId]);
+	/** Build the profile with only the fields that changed from the stored one. */
+	const buildChangedProfile = () => {
+		const next = { ...roadie.profile };
+		const fullName = [profile.firstName.trim(), profile.lastName.trim()].filter(Boolean).join(" ");
+		if (fullName !== roadie.profile.name) next.name = fullName;
+		const setOpt = (key, value, current) => {
+			const trimmed = value.trim();
+			const nextValue = trimmed === "" ? void 0 : trimmed;
+			if (nextValue !== current) next[key] = nextValue;
+		};
+		setOpt("preferredName", profile.preferredName, roadie.profile.preferredName);
+		setOpt("hometown", profile.hometown, roadie.profile.hometown);
+		setOpt("positionAppliedFor", profile.positionAppliedFor, roadie.profile.positionAppliedFor);
+		setOpt("hobbies", profile.hobbies, roadie.profile.hobbies);
+		setOpt("favoriteSnack", profile.favoriteSnack, roadie.profile.favoriteSnack);
+		setOpt("favoriteTeam", profile.favoriteTeam, roadie.profile.favoriteTeam);
+		setOpt("favoriteDrink", profile.favoriteDrink, roadie.profile.favoriteDrink);
+		setOpt("favoriteColor", profile.favoriteColor, roadie.profile.favoriteColor);
+		setOpt("funFact", profile.funFact, roadie.profile.funFact);
+		setOpt("goalHere", profile.goalHere, roadie.profile.goalHere);
+		if ((shirtSize || void 0) !== roadie.profile.shirtSize) next.shirtSize = shirtSize || void 0;
+		if ((hatSize || void 0) !== roadie.profile.hatSize) next.hatSize = hatSize || void 0;
+		const shifts = Number.parseInt(shiftsWanted, 10);
+		const nextShifts = Number.isNaN(shifts) ? void 0 : BigInt(shifts);
+		if (nextShifts !== roadie.profile.shiftsWantedPerWeek) next.shiftsWantedPerWeek = nextShifts;
+		const nextLunch = weekdayLunch === "unset" ? void 0 : weekdayLunch === "yes";
+		if (nextLunch !== roadie.profile.weekdayLunch) next.weekdayLunch = nextLunch;
+		return next;
+	};
+	/** Build the contact set with only the fields that changed. */
+	const buildChangedContactSet = () => {
+		const next = { ...contactSet };
+		if (contact.email.trim() !== contactSet.email) next.email = contact.email.trim();
+		if (is18OrOlder !== contactSet.is18OrOlder) next.is18OrOlder = is18OrOlder;
+		if (is21OrOlder !== contactSet.is21OrOlder) next.is21OrOlder = is21OrOlder;
+		next.availability = availability;
+		next.availabilityHours = hours;
+		return next;
+	};
+	const hasChanges = () => {
+		const nextProfile = buildChangedProfile();
+		const nextContact = buildChangedContactSet();
+		return JSON.stringify(nextProfile) !== JSON.stringify(roadie.profile) || nextContact.email !== contactSet.email || nextContact.is18OrOlder !== contactSet.is18OrOlder || nextContact.is21OrOlder !== contactSet.is21OrOlder || JSON.stringify(nextContact.availability) !== JSON.stringify(contactSet.availability) || JSON.stringify(nextContact.availabilityHours) !== JSON.stringify(contactSet.availabilityHours);
+	};
+	const submit = () => {
+		const nextProfile = buildChangedProfile();
+		const nextContact = buildChangedContactSet();
+		edit.mutate({
+			id: roadie.id,
+			profile: nextProfile,
+			contactSet: nextContact
+		}, { onSuccess: () => {
+			onOpenChange(false);
+		} });
+	};
+	const handleSave = () => {
+		if (minimumAge >= 21n && !is21OrOlder || minimumAge >= 18n && !is18OrOlder) {
+			setAgeWarning(t("roadie.answers.ageWarning", { position: positionName }));
+			return;
+		}
+		setAgeWarning(null);
+		submit();
+	};
+	const busy = edit.isPending || setPhoto.isPending;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Dialog, {
+		open,
+		onOpenChange,
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogContent, {
+			"data-ocid": "roadie.answers.dialog",
+			className: "max-h-[92dvh] w-[calc(100vw-2rem)] max-w-2xl overflow-y-auto p-5",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogHeader, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogTitle, {
+					className: "font-display text-lg font-bold uppercase tracking-tight",
+					children: t("roadie.answers.title")
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(DialogDescription, {
+					className: "text-sm text-muted-foreground",
+					children: t("roadie.answers.body")
+				})] }),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "space-y-4",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							className: "flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-3",
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+								type: "button",
+								variant: "outline",
+								className: "touch-target rounded-full",
+								"data-ocid": "roadie.answers.photo_button",
+								onClick: () => setPhotoOpen(true),
+								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, {
+									className: "mr-2 h-4 w-4",
+									"aria-hidden": "true"
+								}), t("roadie.answers.photo")]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+								className: "min-w-0 flex-1 text-xs text-muted-foreground",
+								children: t("roadie.answers.photoHint")
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(FormSection, {
+							title: t("roadie.answers.section.person"),
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-1 gap-4 sm:grid-cols-2",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextField, {
+										id: "answers-first-name",
+										label: t("roadie.answers.field.firstName"),
+										value: profile.firstName,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											firstName: value
+										})),
+										ocid: "roadie.answers.first_name_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextField, {
+										id: "answers-last-name",
+										label: t("roadie.answers.field.lastName"),
+										value: profile.lastName,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											lastName: value
+										})),
+										ocid: "roadie.answers.last_name_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextField, {
+										id: "answers-preferred-name",
+										label: t("roadie.answers.field.preferredName"),
+										value: profile.preferredName,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											preferredName: value
+										})),
+										ocid: "roadie.answers.preferred_name_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextField, {
+										id: "answers-hometown",
+										label: t("roadie.answers.field.hometown"),
+										value: profile.hometown,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											hometown: value
+										})),
+										ocid: "roadie.answers.hometown_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextField, {
+										id: "answers-position",
+										label: t("roadie.answers.field.positionAppliedFor"),
+										value: profile.positionAppliedFor,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											positionAppliedFor: value
+										})),
+										ocid: "roadie.answers.position_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextField, {
+										id: "answers-shifts",
+										label: t("roadie.answers.field.shiftsWanted"),
+										value: shiftsWanted,
+										type: "number",
+										onChange: setShiftsWanted,
+										ocid: "roadie.answers.shifts_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+											htmlFor: "answers-weekday-lunch",
+											children: t("roadie.answers.field.weekdayLunch")
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+											value: weekdayLunch,
+											onValueChange: (next) => setWeekdayLunch(next),
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+												id: "answers-weekday-lunch",
+												"data-ocid": "roadie.answers.weekday_lunch.select",
+												className: "touch-target w-full",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, {})
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+													value: "unset",
+													children: t("roadie.answers.field.notSet")
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+													value: "yes",
+													children: t("roadie.answers.field.yes")
+												}),
+												/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+													value: "no",
+													children: t("roadie.answers.field.no")
+												})
+											] })]
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+											htmlFor: "answers-shirt-size",
+											children: t("roadie.answers.field.shirtSize")
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+											value: shirtSize || void 0,
+											onValueChange: setShirtSize,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+												id: "answers-shirt-size",
+												"data-ocid": "roadie.answers.shirt_size.select",
+												className: "touch-target w-full",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("roadie.answers.field.selectPlaceholder") })
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectContent, { children: SHIRT_SIZES.map((size) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+												value: size,
+												children: size
+											}, size)) })]
+										})]
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+											htmlFor: "answers-hat-size",
+											children: t("roadie.answers.field.hatSize")
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+											value: hatSize || void 0,
+											onValueChange: setHatSize,
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+												id: "answers-hat-size",
+												"data-ocid": "roadie.answers.hat_size.select",
+												className: "touch-target w-full",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("roadie.answers.field.selectPlaceholder") })
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectContent, { children: HAT_SIZES.map((size) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+												value: size,
+												children: size
+											}, size)) })]
+										})]
+									})
+								]
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-1 gap-4 sm:grid-cols-2",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextAreaField, {
+										id: "answers-hobbies",
+										label: t("roadie.answers.field.hobbies"),
+										value: profile.hobbies,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											hobbies: value
+										})),
+										ocid: "roadie.answers.hobbies_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextAreaField, {
+										id: "answers-favorite-snack",
+										label: t("roadie.answers.field.favoriteSnack"),
+										value: profile.favoriteSnack,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											favoriteSnack: value
+										})),
+										ocid: "roadie.answers.favorite_snack_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextAreaField, {
+										id: "answers-favorite-team",
+										label: t("roadie.answers.field.favoriteTeam"),
+										value: profile.favoriteTeam,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											favoriteTeam: value
+										})),
+										ocid: "roadie.answers.favorite_team_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextAreaField, {
+										id: "answers-favorite-drink",
+										label: t("roadie.answers.field.favoriteDrink"),
+										value: profile.favoriteDrink,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											favoriteDrink: value
+										})),
+										ocid: "roadie.answers.favorite_drink_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextAreaField, {
+										id: "answers-favorite-color",
+										label: t("roadie.answers.field.favoriteColor"),
+										value: profile.favoriteColor,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											favoriteColor: value
+										})),
+										ocid: "roadie.answers.favorite_color_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextAreaField, {
+										id: "answers-fun-fact",
+										label: t("roadie.answers.field.funFact"),
+										value: profile.funFact,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											funFact: value
+										})),
+										ocid: "roadie.answers.fun_fact_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextAreaField, {
+										id: "answers-goal-here",
+										label: t("roadie.answers.field.goalHere"),
+										value: profile.goalHere,
+										onChange: (value) => setProfile((current) => ({
+											...current,
+											goalHere: value
+										})),
+										ocid: "roadie.answers.goal_here_input"
+									})
+								]
+							})]
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(FormSection, {
+							title: t("roadie.answers.section.contact"),
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+								className: "grid grid-cols-1 gap-4 sm:grid-cols-2",
+								children: [
+									/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TextField, {
+										id: "answers-email",
+										label: t("roadie.answers.field.email"),
+										value: contact.email,
+										type: "email",
+										onChange: (value) => setContact((current) => ({
+											...current,
+											email: value
+										})),
+										ocid: "roadie.answers.email_input"
+									}),
+									/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+											htmlFor: "answers-is18",
+											children: t("roadie.answers.field.is18OrOlder")
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+											value: is18OrOlder ? "yes" : "no",
+											onValueChange: (next) => {
+												setIs18OrOlder(next === "yes");
+												setAgeWarning(null);
+											},
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+												id: "answers-is18",
+												"data-ocid": "roadie.answers.is18_select",
+												className: "touch-target w-full",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, {})
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+												value: "yes",
+												children: t("roadie.answers.field.yes")
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+												value: "no",
+												children: t("roadie.answers.field.no")
+											})] })]
+										})]
+									}),
+									is18OrOlder && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+										className: "space-y-1.5",
+										children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+											htmlFor: "answers-is21",
+											children: t("roadie.answers.field.is21OrOlder")
+										}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+											value: is21OrOlder ? "yes" : "no",
+											onValueChange: (next) => {
+												setIs21OrOlder(next === "yes");
+												setAgeWarning(null);
+											},
+											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+												id: "answers-is21",
+												"data-ocid": "roadie.answers.is21_select",
+												className: "touch-target w-full",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, {})
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+												value: "yes",
+												children: t("roadie.answers.field.yes")
+											}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+												value: "no",
+												children: t("roadie.answers.field.no")
+											})] })]
+										})]
+									})
+								]
+							})
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(FormSection, {
+							title: t("roadie.answers.section.availability"),
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+								className: "overflow-x-auto",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("table", {
+									className: "w-full min-w-[24rem] border-collapse text-sm",
+									children: [
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("caption", {
+											className: "sr-only",
+											children: t("roadie.field.availability")
+										}),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+											scope: "col",
+											className: "border-b border-border px-2 py-2 text-left font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
+											children: t("roadie.field.availability")
+										}), [Shift.am, Shift.pm].map((shift) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+											scope: "col",
+											className: "border-b border-border px-2 py-2 text-center font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
+											children: shift === Shift.am ? t("roadie.shift.am") : t("roadie.shift.pm")
+										}, shift))] }) }),
+										/* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: WEEKDAYS.map((day) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+											scope: "row",
+											className: "border-b border-border px-2 py-2 text-left font-medium text-foreground",
+											children: t(day.labelKey)
+										}), [Shift.am, Shift.pm].map((shift) => {
+											const key = `${day.value}:${shift}`;
+											const checked = selectedSlots.has(key);
+											return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+												className: "border-b border-border px-2 py-2 text-center",
+												children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("button", {
+													type: "button",
+													"aria-pressed": checked,
+													"aria-label": `${t(day.labelKey)} ${shift === Shift.am ? t("roadie.shift.am") : t("roadie.shift.pm")}`,
+													"data-ocid": `roadie.answers.slot.${day.value}.${shift}`,
+													onClick: () => toggleSlot(day.value, shift),
+													className: cn("inline-flex h-11 w-11 items-center justify-center rounded-full border transition-colors", checked ? "border-accent bg-accent text-accent-foreground" : "border-input bg-background text-muted-foreground hover:bg-muted"),
+													children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { className: cn("h-3 w-3 rounded-full", checked ? "bg-accent-foreground" : "bg-muted") })
+												})
+											}, shift);
+										})] }, day.value)) })
+									]
+								})
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AvailabilityHoursEditor, {
+								value: hours,
+								onChange: setHours,
+								onAnyTime: tickAnyTime,
+								disabled: busy,
+								ocidPrefix: "roadie.answers.availability"
+							})]
+						}),
+						ageWarning && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+							role: "alert",
+							"data-ocid": "roadie.answers.age_warning",
+							className: "space-y-3 rounded-lg border border-destructive/40 bg-destructive/5 p-4",
+							children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "font-display text-sm font-semibold uppercase tracking-wide text-destructive",
+									children: t("roadie.answers.ageTitle")
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+									className: "text-sm text-foreground",
+									children: ageWarning
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+									className: "flex flex-wrap gap-2",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+										type: "button",
+										variant: "outline",
+										className: "touch-target",
+										"data-ocid": "roadie.answers.age_cancel_button",
+										onClick: () => setAgeWarning(null),
+										children: t("roadie.answers.ageCancel")
+									}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+										type: "button",
+										variant: "destructive",
+										className: "touch-target",
+										"data-ocid": "roadie.answers.age_acknowledge_button",
+										disabled: busy,
+										onClick: () => {
+											setAgeWarning(null);
+											submit();
+										},
+										children: t("roadie.answers.ageAcknowledge")
+									})]
+								})
+							]
+						}),
+						edit.isError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							role: "alert",
+							"data-ocid": "roadie.answers.error_state",
+							className: "text-sm text-destructive",
+							children: t("roadie.answers.error")
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(DialogFooter, {
+					className: "flex-wrap gap-2",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+						type: "button",
+						variant: "outline",
+						className: "touch-target",
+						"data-ocid": "roadie.answers.cancel_button",
+						onClick: () => onOpenChange(false),
+						disabled: busy,
+						children: t("common.cancel")
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+						type: "button",
+						className: "touch-target",
+						"data-ocid": "roadie.answers.save_button",
+						onClick: handleSave,
+						disabled: busy || !hasChanges(),
+						children: [edit.isPending && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
+							className: "mr-2 h-4 w-4 animate-spin",
+							"aria-hidden": "true"
+						}), t("roadie.answers.save")]
+					})]
+				})
+			]
+		})
+	}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhotoCropDialog, {
+		open: photoOpen,
+		onOpenChange: setPhotoOpen,
+		initialFile: refToFile$1(roadie.photoOriginal),
+		saving: setPhoto.isPending,
+		error: setPhoto.isError,
+		onSaved: (photo) => {
+			setPhoto.mutate({
+				id: roadie.id,
+				photo
+			}, { onSuccess: () => setPhotoOpen(false) });
+		}
+	})] });
+}
+//#endregion
 //#region src/components/roadie/OrientationSessionControl.tsx
 /**
 * The roadie's current orientation session, resolved from the session options.
@@ -120531,7 +124234,149 @@ function OrientationSessionControl({ roadie }) {
 	});
 }
 //#endregion
+//#region src/components/roadie/PpClassControl.tsx
+/** The sentinel value the dropdown uses for "no class picked". */
+var NONE_VALUE = "none";
+/**
+* The manager tab's P&P class row: the roadie's current class (or a clear
+* "No class" state) with a dropdown to change it and a Clear control. The
+* backend records the change in the change log and refuses a role that may not
+* set it, so the controls render only for a role the backend accepts.
+*/
+function PpClassControl({ roadie }) {
+	const { t } = useI18n();
+	const access = useAccessState();
+	const role = access.kind === "granted" ? access.grant.role : void 0;
+	const mayChange = canSetPpClass(role);
+	const { data: store } = useStoreInfo();
+	const timeZone = store?.timeZone;
+	const pastLabel = t("roadie.ppClass.past");
+	const { data: options, isLoading } = usePpClassOptions();
+	const { data: allClasses } = useAllPpClasses(canReadAllPpClasses(role));
+	const save = useSetRoadiePpClass();
+	const [error, setError] = (0, import_react.useState)(null);
+	const classes = options ?? [];
+	const currentId = roadie.ppClassEventId;
+	const current = currentId === void 0 ? void 0 : (allClasses ?? classes).find((option) => option.id === currentId);
+	const onChange = (value) => {
+		setError(null);
+		save.mutate({
+			roadieId: roadie.id,
+			eventId: value === NONE_VALUE ? null : BigInt(value)
+		}, { onError: (err) => setError(err instanceof Error ? err.message : t("common.error")) });
+	};
+	const onClear = () => {
+		setError(null);
+		save.mutate({
+			roadieId: roadie.id,
+			eventId: null
+		}, { onError: (err) => setError(err instanceof Error ? err.message : t("common.error")) });
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-3",
+		"data-ocid": "roadie.ppClass.panel",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				"data-ocid": "roadie.ppClass.current",
+				className: "break-words text-sm text-foreground",
+				children: isLoading ? t("common.loading") : current ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "font-medium",
+					children: formatPpClassWithPast(current, timeZone, pastLabel)
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					"data-ocid": "roadie.ppClass.none",
+					className: "text-muted-foreground",
+					children: t("roadie.ppClass.none")
+				})
+			}),
+			mayChange && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "flex flex-wrap items-end gap-2",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "min-w-0 flex-1 space-y-1.5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("label", {
+						htmlFor: "roadie-pp-class",
+						className: "font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
+						children: t("roadie.ppClass.label")
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+						value: currentId === void 0 ? NONE_VALUE : currentId.toString(),
+						disabled: isLoading || save.isPending,
+						onValueChange: onChange,
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+							id: "roadie-pp-class",
+							"data-ocid": "roadie.ppClass.select",
+							className: "touch-target w-full",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("roadie.ppClass.placeholder") })
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+							value: NONE_VALUE,
+							"data-ocid": "roadie.ppClass.none.option",
+							children: t("roadie.ppClass.none")
+						}), classes.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+							value: option.id.toString(),
+							"data-ocid": "roadie.ppClass.option",
+							children: formatPpClass(option, timeZone)
+						}, option.id.toString()))] })]
+					})]
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					type: "button",
+					variant: "ghost",
+					className: "touch-target",
+					"data-ocid": "roadie.ppClass.clear_button",
+					disabled: save.isPending || currentId === void 0,
+					onClick: onClear,
+					children: [save.isPending ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
+						className: "mr-2 h-4 w-4 animate-spin",
+						"aria-hidden": "true"
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Eraser, {
+						className: "mr-2 h-4 w-4",
+						"aria-hidden": "true"
+					}), t("roadie.ppClass.clear")]
+				})]
+			}),
+			mayChange && classes.length === 0 && !isLoading && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+				"data-ocid": "roadie.ppClass.empty_state",
+				className: "flex items-center gap-2 text-xs text-muted-foreground",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(CalendarClock, {
+					className: "h-4 w-4",
+					"aria-hidden": "true"
+				}), t("roadie.ppClass.noClasses")]
+			}),
+			error && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				role: "alert",
+				"data-ocid": "roadie.ppClass.error_state",
+				className: "text-sm text-destructive",
+				children: error
+			})
+		]
+	});
+}
+/**
+* Whether a role may read every P&P class, past and upcoming. Mirrors the
+* backend's `requireLeaderTalkReader` gate on `listAllPpClasses` so the read is
+* never attempted for a role the backend refuses.
+*/
+function canReadAllPpClasses(role) {
+	return role === Role.admin || role === Role.managingPartner || role === Role.storeManager || role === Role.trainingManager || role === Role.kitchenManager || role === Role.serviceManager || role === Role.leadership || role === Role.visitingManager;
+}
+/**
+* Whether a role may set a roadie's P&P class: Admin, Managing Partner, Store
+* Manager, Training Manager, Kitchen Manager or Service Manager. Mirrors the
+* backend's `roleCanSetPpClass` so the controls never trigger a refused write.
+*/
+function canSetPpClass(role) {
+	return role === Role.admin || role === Role.managingPartner || role === Role.storeManager || role === Role.trainingManager || role === Role.kitchenManager || role === Role.serviceManager;
+}
+//#endregion
 //#region src/components/roadie/ManagerTab.tsx
+/** The longest Needs contact reason the backend accepts. */
+var NEEDS_CONTACT_REASON_MAX = 200;
+/**
+* Turn stored photo bytes into a `File` so the crop dialog can open on the
+* roadie's original photo instead of the already-cropped one.
+*/
+function refToFile(ref) {
+	if (!ref || ref.length === 0) return null;
+	const buffer = ref.buffer.slice(ref.byteOffset, ref.byteOffset + ref.byteLength);
+	return new File([buffer], "photo-original.jpg", { type: "image/jpeg" });
+}
 function Field({ label, value }) {
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "min-w-0",
@@ -120555,25 +124400,20 @@ function Section({ title, children, ocid }) {
 	});
 }
 /**
-* Contact-set editor: phone, email and emergency contact. On save it merges
-* only the fields the manager actually edited into the latest contact set, so
-* a signature drawn elsewhere (for example a re-sign) is never overwritten.
+* Contact-set editor: email and the two age answers. On save it merges only the
+* fields the manager actually edited into the latest contact set, so a
+* signature drawn elsewhere (for example a re-sign) is never overwritten.
 */
 function ContactEditor({ id, contactSet }) {
 	const { t } = useI18n();
 	const update = useUpdateContactSet();
 	const [draft, setDraft] = (0, import_react.useState)({
-		phone: contactSet.phone,
 		email: contactSet.email,
-		emergencyContactName: contactSet.emergencyContactName,
-		emergencyContactPhone: contactSet.emergencyContactPhone
+		is18OrOlder: contactSet.is18OrOlder,
+		is21OrOlder: contactSet.is21OrOlder
 	});
 	const [edited, setEdited] = (0, import_react.useState)(/* @__PURE__ */ new Set());
-	const set = (key, value) => {
-		setDraft((current) => ({
-			...current,
-			[key]: value
-		}));
+	const markEdited = (key) => {
 		setEdited((current) => {
 			if (current.has(key)) return current;
 			const next = new Set(current);
@@ -120586,7 +124426,11 @@ function ContactEditor({ id, contactSet }) {
 		onSubmit: (event) => {
 			event.preventDefault();
 			const merged = { ...contactSet };
-			for (const key of edited) merged[key] = draft[key];
+			for (const key of edited) {
+				if (key === "email") merged.email = draft.email;
+				if (key === "is18OrOlder") merged.is18OrOlder = draft.is18OrOlder;
+				if (key === "is21OrOlder") merged.is21OrOlder = draft.is21OrOlder;
+			}
 			update.mutate({
 				id,
 				contactSet: merged
@@ -120600,26 +124444,19 @@ function ContactEditor({ id, contactSet }) {
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "space-y-1.5",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-						htmlFor: "contact-phone",
-						children: t("roadie.field.phone")
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-						id: "contact-phone",
-						value: draft.phone,
-						onChange: (event) => set("phone", event.target.value),
-						"data-ocid": "roadie.contact.phone_input",
-						className: "touch-target"
-					})]
-				}),
-				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-					className: "space-y-1.5",
-					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
 						htmlFor: "contact-email",
 						children: t("roadie.field.email")
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
 						id: "contact-email",
 						type: "email",
 						value: draft.email,
-						onChange: (event) => set("email", event.target.value),
+						onChange: (event) => {
+							setDraft((current) => ({
+								...current,
+								email: event.target.value
+							}));
+							markEdited("email");
+						},
 						"data-ocid": "roadie.contact.email_input",
 						className: "touch-target"
 					})]
@@ -120627,27 +124464,57 @@ function ContactEditor({ id, contactSet }) {
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "space-y-1.5",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-						htmlFor: "contact-emergency",
-						children: t("roadie.field.emergencyContact")
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-						id: "contact-emergency",
-						value: draft.emergencyContactName,
-						onChange: (event) => set("emergencyContactName", event.target.value),
-						"data-ocid": "roadie.contact.emergency_input",
-						className: "touch-target"
+						htmlFor: "contact-age-18",
+						children: t("roadie.answers.field.is18OrOlder")
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+						value: draft.is18OrOlder ? "yes" : "no",
+						onValueChange: (next) => {
+							setDraft((current) => ({
+								...current,
+								is18OrOlder: next === "yes"
+							}));
+							markEdited("is18OrOlder");
+						},
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+							id: "contact-age-18",
+							"data-ocid": "roadie.contact.age18.select",
+							className: "touch-target w-full",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, {})
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+							value: "yes",
+							children: t("roadie.answers.field.yes")
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+							value: "no",
+							children: t("roadie.answers.field.no")
+						})] })]
 					})]
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "space-y-1.5",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
-						htmlFor: "contact-emergency-phone",
-						children: t("roadie.field.emergencyPhone")
-					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
-						id: "contact-emergency-phone",
-						value: draft.emergencyContactPhone,
-						onChange: (event) => set("emergencyContactPhone", event.target.value),
-						"data-ocid": "roadie.contact.emergency_phone_input",
-						className: "touch-target"
+						htmlFor: "contact-age-21",
+						children: t("roadie.answers.field.is21OrOlder")
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+						value: draft.is21OrOlder ? "yes" : "no",
+						onValueChange: (next) => {
+							setDraft((current) => ({
+								...current,
+								is21OrOlder: next === "yes"
+							}));
+							markEdited("is21OrOlder");
+						},
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+							id: "contact-age-21",
+							"data-ocid": "roadie.contact.age21.select",
+							className: "touch-target w-full",
+							children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, {})
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+							value: "yes",
+							children: t("roadie.answers.field.yes")
+						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+							value: "no",
+							children: t("roadie.answers.field.no")
+						})] })]
 					})]
 				})
 			]
@@ -120847,29 +124714,52 @@ function AvailabilityPanel({ id, contactSet }) {
 							className: "sr-only",
 							children: t("roadie.field.availability")
 						}),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
-							scope: "col",
-							className: "border-b border-border px-2 py-2 text-left font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
-							children: t("roadie.field.availability")
-						}), SHIFTS.map((shift) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
-							scope: "col",
-							className: "border-b border-border px-2 py-2 text-center font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
-							children: t(shift.labelKey)
-						}, shift.value))] }) }),
-						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: WEEKDAYS.map((day) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
-							scope: "row",
-							className: "border-b border-border px-2 py-2 text-left font-medium text-foreground",
-							children: t(day.labelKey)
-						}), SHIFTS.map((shift) => {
-							const key = `${day.value}:${shift.value}`;
-							return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
-								className: "border-b border-border px-2 py-2 text-center",
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									"aria-label": `${t(day.labelKey)} ${t(shift.labelKey)}`,
-									className: cn("inline-block h-3 w-3 rounded-full", selected.has(key) ? "bg-accent" : "bg-muted")
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("thead", { children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { children: [
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+								scope: "col",
+								className: "border-b border-border px-2 py-2 text-left font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
+								children: t("roadie.field.availability")
+							}),
+							SHIFTS$1.map((shift) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+								scope: "col",
+								className: "border-b border-border px-2 py-2 text-center font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
+								children: t(shift.labelKey)
+							}, shift.value)),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+								scope: "col",
+								className: "border-b border-border px-2 py-2 text-left font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground",
+								children: t("availability.editor.title")
+							})
+						] }) }),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)("tbody", { children: WEEKDAYS.map((day) => {
+							const dayHours = hoursForDay(contactSet.availabilityHours, day.value);
+							const timesText = dayHours ? t("availability.summary.times", {
+								earliest: formatAvailabilityTime(Number(dayHours.earliestStart)),
+								latest: formatAvailabilityTime(Number(dayHours.latestEnd))
+							}) : t("availability.summary.timesNotGiven");
+							return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("tr", { children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("th", {
+									scope: "row",
+									className: "border-b border-border px-2 py-2 text-left font-medium text-foreground",
+									children: t(day.labelKey)
+								}),
+								SHIFTS$1.map((shift) => {
+									const key = `${day.value}:${shift.value}`;
+									return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+										className: "border-b border-border px-2 py-2 text-center",
+										children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+											"aria-label": `${t(day.labelKey)} ${t(shift.labelKey)}`,
+											className: cn("inline-block h-3 w-3 rounded-full", selected.has(key) ? "bg-accent" : "bg-muted")
+										})
+									}, shift.value);
+								}),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)("td", {
+									"data-ocid": `roadie.availability.times.${day.value}`,
+									className: "border-b border-border px-2 py-2 text-left text-xs text-muted-foreground",
+									children: timesText
 								})
-							}, shift.value);
-						})] }, day.value)) })
+							] }, day.value);
+						}) })
 					]
 				})
 			}),
@@ -121392,11 +125282,185 @@ function ChangeHistory({ id }) {
 		}, row.id))
 	});
 }
+/**
+* Mark an existing roadie hourly or non-hourly. Only an hourly roadie carries a
+* roadie number, so turning hourly off clears the number and turning it on
+* issues the next number when the roadie has none. Admin and Store Manager may
+* change it; every other role sees the current choice read-only.
+*/
+function HourlyControl({ roadie }) {
+	const { t } = useI18n();
+	const access = useAccessState();
+	const mayEdit = canEditRoadie(access.kind === "granted" ? access.grant.role : void 0);
+	const save = useSetRoadieHourly();
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-1.5",
+		children: [
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+				htmlFor: "manager-hourly",
+				className: "text-xs text-muted-foreground",
+				children: t("roadie.hourly.title")
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+				value: roadie.isHourly ? "hourly" : "not-hourly",
+				disabled: !mayEdit || save.isPending,
+				onValueChange: (next) => save.mutate({
+					roadieId: roadie.id,
+					isHourly: next === "hourly"
+				}),
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+					id: "manager-hourly",
+					"data-ocid": "roadie.manager.hourly.select",
+					className: "touch-target w-full",
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, {})
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+					value: "hourly",
+					children: t("roadie.hourly.yes")
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+					value: "not-hourly",
+					children: t("roadie.hourly.no")
+				})] })]
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				className: "text-xs text-muted-foreground",
+				children: t("roadie.hourly.hint")
+			}),
+			save.isError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				role: "alert",
+				"data-ocid": "roadie.manager.hourly.error_state",
+				className: "text-sm text-destructive",
+				children: t("roadie.hourly.saveError")
+			})
+		]
+	});
+}
+/**
+* The Needs contact mark for one roadie. Shows the current state and its reason
+* when it is on. A role that can approve sign-ups may turn it on or off with an
+* optional reason of at most 200 characters; every other role sees it read-only.
+*/
+function NeedsContactPanel({ roadie }) {
+	const { t } = useI18n();
+	const access = useAccessState();
+	const mayEdit = canSetNeedsContact(access.kind === "granted" ? access.grant.role : void 0);
+	const save = useSetNeedsContact();
+	const mark = roadie.needsContact;
+	const [reason, setReason] = (0, import_react.useState)(mark.reason ?? "");
+	const tooLong = reason.length > NEEDS_CONTACT_REASON_MAX;
+	const setActive = (active) => {
+		if (tooLong) return;
+		save.mutate({
+			roadieId: roadie.id,
+			active,
+			reason: reason.trim() === "" ? null : reason.trim()
+		});
+	};
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+		className: "space-y-3",
+		"data-ocid": "roadie.needsContact.panel",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex flex-wrap items-center gap-3",
+			children: [mark.active ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
+				tone: "pending",
+				ocid: "roadie.needsContact.on_badge",
+				children: t("roadie.needsContact.on")
+			}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
+				tone: "hired",
+				ocid: "roadie.needsContact.off_badge",
+				children: t("roadie.needsContact.off")
+			}), mark.active && mark.reason && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				"data-ocid": "roadie.needsContact.reason_text",
+				className: "break-words text-sm text-foreground",
+				children: mark.reason
+			})]
+		}), mayEdit ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "space-y-2",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-xs text-muted-foreground",
+					children: t("roadie.needsContact.hint")
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "space-y-1.5",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Label, {
+							htmlFor: "needs-contact-reason",
+							children: t("roadie.needsContact.reason")
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Input, {
+							id: "needs-contact-reason",
+							value: reason,
+							maxLength: 240,
+							placeholder: t("roadie.needsContact.reasonPlaceholder"),
+							"aria-invalid": tooLong,
+							"aria-describedby": tooLong ? "needs-contact-reason-error" : void 0,
+							onChange: (event) => setReason(event.target.value),
+							"data-ocid": "roadie.needsContact.reason_input",
+							className: "touch-target"
+						}),
+						tooLong && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+							id: "needs-contact-reason-error",
+							role: "alert",
+							"data-ocid": "roadie.needsContact.reason_error",
+							className: "text-sm text-destructive",
+							children: t("roadie.needsContact.reasonTooLong", { max: NEEDS_CONTACT_REASON_MAX })
+						})
+					]
+				}),
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex flex-wrap items-center gap-3",
+					children: [
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+							type: "button",
+							className: "touch-target rounded-full font-display uppercase tracking-wider",
+							disabled: save.isPending || tooLong || mark.active,
+							"data-ocid": "roadie.needsContact.on_button",
+							onClick: () => setActive(true),
+							children: t("roadie.needsContact.on")
+						}),
+						/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
+							type: "button",
+							variant: "outline",
+							className: "touch-target rounded-full",
+							disabled: save.isPending || tooLong || !mark.active,
+							"data-ocid": "roadie.needsContact.off_button",
+							onClick: () => setActive(false),
+							children: t("roadie.needsContact.off")
+						}),
+						save.isPending && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "text-sm text-muted-foreground",
+							children: t("roadie.needsContact.saving")
+						}),
+						save.isSuccess && !save.isPending && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("output", {
+							"data-ocid": "roadie.needsContact.success_state",
+							className: "text-sm text-accent",
+							children: t("roadie.needsContact.saved")
+						}),
+						save.isError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							role: "alert",
+							"data-ocid": "roadie.needsContact.error_state",
+							className: "text-sm text-destructive",
+							children: t("roadie.needsContact.error")
+						})
+					]
+				})
+			]
+		}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+			className: "text-xs text-muted-foreground",
+			children: t("roadie.needsContact.readOnly")
+		})]
+	});
+}
 /** The manager-only tab: contact set, availability, paperwork, history. */
 function ManagerTab({ roadie }) {
 	const { t } = useI18n();
 	const id = roadie.id;
 	const { data: contactSet, isLoading } = useContactSet(id, true);
+	const access = useAccessState();
+	const mayEditAnswers = canEditAnswers(access.kind === "granted" ? access.grant.role : void 0);
+	const setPhoto = useSetRoadiePhoto();
+	const [answersOpen, setAnswersOpen] = (0, import_react.useState)(false);
+	const [photoOpen, setPhotoOpen] = (0, import_react.useState)(false);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-5",
 		"data-ocid": "roadie.manager.panel",
@@ -121405,10 +125469,48 @@ function ManagerTab({ roadie }) {
 				className: "text-sm text-muted-foreground",
 				children: t("roadie.managerOnly")
 			}),
+			mayEditAnswers && contactSet && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				"data-ocid": "roadie.manager.answers_actions",
+				className: "flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 shadow-subtle",
+				children: [
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+						type: "button",
+						className: "touch-target rounded-full font-display uppercase tracking-wider",
+						"data-ocid": "roadie.manager.edit_answers_button",
+						onClick: () => setAnswersOpen(true),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Pencil, {
+							className: "mr-2 h-4 w-4",
+							"aria-hidden": "true"
+						}), t("roadie.answers.edit")]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+						type: "button",
+						variant: "outline",
+						className: "touch-target rounded-full",
+						"data-ocid": "roadie.manager.adjust_photo_button",
+						onClick: () => setPhotoOpen(true),
+						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, {
+							className: "mr-2 h-4 w-4",
+							"aria-hidden": "true"
+						}), t("roadie.answers.photo")]
+					}),
+					setPhoto.isError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						role: "alert",
+						"data-ocid": "roadie.manager.photo_error_state",
+						className: "text-sm text-destructive",
+						children: t("photo.crop.error")
+					})
+				]
+			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, {
 				title: t("manager.sizes.title"),
 				ocid: "roadie.manager.sizes",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SizesEditor, { roadie })
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, {
+				title: t("roadie.hourly.title"),
+				ocid: "roadie.manager.hourly",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(HourlyControl, { roadie })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, {
 				title: t("roadie.section.contact"),
@@ -121419,9 +125521,19 @@ function ManagerTab({ roadie }) {
 				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, { title: t("roadie.manager.empty") })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, {
+				title: t("roadie.needsContact"),
+				ocid: "roadie.manager.needs_contact",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(NeedsContactPanel, { roadie })
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, {
 				title: t("roadie.field.orientation"),
 				ocid: "roadie.manager.orientation",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(OrientationSessionControl, { roadie })
+			}),
+			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, {
+				title: t("roadie.ppClass.title"),
+				ocid: "roadie.manager.pp_class",
+				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PpClassControl, { roadie })
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Section, {
 				title: t("roadie.section.availability"),
@@ -121449,15 +125561,24 @@ function ManagerTab({ roadie }) {
 				ocid: "roadie.manager.change_history",
 				children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChangeHistory, { id })
 			}),
-			roadie.contactSet?.dateOfBirth !== void 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-				className: "text-xs text-muted-foreground",
-				children: [
-					t("roadie.field.birthday"),
-					":",
-					" ",
-					formatDateOnly(roadie.contactSet.dateOfBirth)
-				]
-			})
+			mayEditAnswers && contactSet && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(EditRoadieAnswersDialog, {
+				roadie,
+				contactSet,
+				open: answersOpen,
+				onOpenChange: setAnswersOpen
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhotoCropDialog, {
+				open: photoOpen,
+				onOpenChange: setPhotoOpen,
+				initialFile: refToFile(roadie.photoOriginal),
+				saving: setPhoto.isPending,
+				error: setPhoto.isError,
+				onSaved: (photo) => {
+					setPhoto.mutate({
+						id,
+						photo
+					}, { onSuccess: () => setPhotoOpen(false) });
+				}
+			})] })
 		]
 	});
 }
@@ -121590,7 +125711,7 @@ function EditDetailsDialog({ roadie, open, onOpenChange }) {
 	});
 }
 /** Change a roadie's main position, second position or crew. */
-function ChangePositionDialog({ roadie, positions, crews, open, onOpenChange }) {
+function ChangePositionDialog({ roadie, positions, crewSummaries, open, onOpenChange }) {
 	const { t } = useI18n();
 	const change = useChangePosition();
 	const [mainPositionId, setMainPositionId] = (0, import_react.useState)(roadie.mainPositionId.toString());
@@ -121670,9 +125791,14 @@ function ChangePositionDialog({ roadie, positions, crews, open, onOpenChange }) 
 							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
 								value: NONE,
 								children: t("common.none")
-							}), crews.map((crew) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+							}), crewSummaries.map((crew) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectItem, {
 								value: crew.id.toString(),
-								children: crew.name
+								children: [
+									crew.name,
+									" ·",
+									" ",
+									crew.roadieCount === 1n ? t("roster.crew.roadies.one") : t("roster.crew.roadies", { count: crew.roadieCount.toString() })
+								]
 							}, crew.id.toString()))] })]
 						})]
 					}),
@@ -121882,7 +126008,7 @@ function RehireDialog({ roadie, open, onOpenChange }) {
 * The roadie card action bar. Edit and change-position are shown only to roles
 * that may use them; archive and rehire are Store Manager/Admin only.
 */
-function RoadieActions({ roadie, positions, crews, canEdit, canArchive }) {
+function RoadieActions({ roadie, positions, crewSummaries, canEdit, canArchive }) {
 	const { t } = useI18n();
 	const [editOpen, setEditOpen] = (0, import_react.useState)(false);
 	const [positionOpen, setPositionOpen] = (0, import_react.useState)(false);
@@ -121944,7 +126070,7 @@ function RoadieActions({ roadie, positions, crews, canEdit, canArchive }) {
 			canEdit && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChangePositionDialog, {
 				roadie,
 				positions,
-				crews,
+				crewSummaries,
 				open: positionOpen,
 				onOpenChange: setPositionOpen
 			}),
@@ -123108,6 +127234,7 @@ function RoadieCardContent() {
 	const { data: roadie, isLoading, isError, refetch } = useRoadie(id);
 	const { data: positions } = usePositions();
 	const { data: crews } = useCrews();
+	const { data: crewSummaries } = useCrewSummaries();
 	const { data: store } = useStoreInfo();
 	const access = useAccessState();
 	const role = access.kind === "granted" ? access.grant.role : void 0;
@@ -123120,6 +127247,7 @@ function RoadieCardContent() {
 	const callerPrincipal = access.kind === "granted" ? access.grant.principal.toText() : void 0;
 	const leadsRoadieCrew = roadie?.crewId !== void 0 && crews?.some((crew) => crew.id === roadie.crewId && crew.leaderPrincipal?.toText() === callerPrincipal) === true;
 	const mayCheckIn = canManageCheckIns(role) || leadsRoadieCrew;
+	const crewName = roadie?.crewId === void 0 ? void 0 : crews?.find((option) => option.id === roadie.crewId)?.name;
 	const positionList = positions ?? [];
 	const positionById = (positionId) => positionId === void 0 ? void 0 : positionList.find((position) => position.id === positionId);
 	if (id === void 0) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -123164,25 +127292,33 @@ function RoadieCardContent() {
 			!isLoading && !isError && !roadie && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, { title: t("roadie.notFound") }),
 			roadie && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(import_jsx_runtime.Fragment, { children: [
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PageHeader, {
-					title: roadie.profile.preferredName || roadie.profile.name,
+					title: roadieDisplayName$1(roadie.profile),
 					subtitle: positionById(roadie.mainPositionId)?.name,
 					action: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						className: "flex flex-wrap items-center gap-3",
-						children: [mayCheckIn && roadie.status !== RoadieStatus.archived && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CheckInControl, {
-							roadieId: roadie.id,
-							checkIns: roadie.checkIns,
-							timeZone: store?.timeZone
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RoadieStageBadge, {
-							stage: roadie.stage,
-							paperworkStep: roadie.paperworkStep,
-							ocid: "roadie.status"
-						})]
+						children: [
+							roadieNumberLabel(roadie.roadieNumber, roadie.isHourly) && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+								"data-ocid": "roadie.number",
+								className: "inline-flex items-center rounded-full border border-[#c9a45c] bg-[#c9a45c]/10 px-3 py-1 font-mono text-sm font-semibold tracking-wide text-[#8a6d2f]",
+								children: roadieNumberLabel(roadie.roadieNumber, roadie.isHourly)
+							}),
+							mayCheckIn && roadie.status !== RoadieStatus.archived && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CheckInControl, {
+								roadieId: roadie.id,
+								checkIns: roadie.checkIns,
+								timeZone: store?.timeZone
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RoadieStageBadge, {
+								stage: roadie.stage,
+								paperworkStep: roadie.paperworkStep,
+								ocid: "roadie.status"
+							})
+						]
 					})
 				}),
 				/* @__PURE__ */ (0, import_jsx_runtime.jsx)(RoadieActions, {
 					roadie,
 					positions: positionList,
-					crews: crews ?? [],
+					crewSummaries: crewSummaries ?? [],
 					canEdit: mayEdit,
 					canArchive: mayArchive
 				}),
@@ -123221,7 +127357,7 @@ function RoadieCardContent() {
 								position: positionById(roadie.mainPositionId),
 								secondPosition: positionById(roadie.secondPositionId),
 								crossTrainedPosition: positionById(roadie.crossTrainedPositionId),
-								crew: roadie.crewId === void 0 ? void 0 : crews?.find((crew) => crew.id === roadie.crewId),
+								crewName,
 								futureTrainer: signOff?.futureTrainer ?? false,
 								leaderTalkLine: leaderTalkLines.get(roadie.id.toString())
 							})
@@ -123258,6 +127394,10 @@ function RoadieCardPage() {
 }
 //#endregion
 //#region src/pages/Roster.tsx
+/** Narrow an arbitrary search value to a known sort, defaulting to name. */
+function sortFromSearch(value) {
+	return value === "number" ? "number" : "name";
+}
 /** Every roster view a `tab` search param may name, including Coverage. */
 var ROSTER_VIEWS = [...[
 	"all",
@@ -123428,19 +127568,33 @@ function CoveragePanel({ summary, isLoading, isError, onRetry }) {
 }
 function RosterPage() {
 	const { t } = useDashboardCopy();
-	const { locale } = useI18n();
 	const search = useSearch({ from: "/roster" });
+	const navigate = useNavigate({ from: "/roster" });
 	const [query, setQuery] = (0, import_react.useState)("");
 	const [tab, setTab] = (0, import_react.useState)(() => tabFromSearch(search.tab));
+	const sort = sortFromSearch(search.sort);
+	const setSort = (next) => {
+		navigate({
+			search: (prev) => ({
+				...prev,
+				sort: next === "name" ? void 0 : next
+			}),
+			replace: true
+		});
+	};
 	const [crewFilter, setCrewFilter] = (0, import_react.useState)("all");
+	const [ppClassFilter, setPpClassFilter] = (0, import_react.useState)("all");
 	const [showFormer, setShowFormer] = (0, import_react.useState)(false);
 	const [card, setCard] = (0, import_react.useState)(null);
 	const { data: roadies, isLoading, isError, refetch } = useRoadies();
 	const { data: positions } = usePositions();
 	const { data: crews } = useCrews();
+	const { data: crewSummaries } = useCrewSummaries();
 	const { data: myCrew } = useMyCrew();
 	const access = useAccessState();
 	const role = access.kind === "granted" ? access.grant.role : void 0;
+	const { data: ppClasses } = useAllPpClasses(canLeaderTalks(role));
+	const { data: store } = useStoreInfo();
 	const mayOpenFullProfile = canOpenFullProfile(role);
 	const maySeeCoverage = canCoverage(role);
 	const coverage = useCoverage(maySeeCoverage);
@@ -123458,9 +127612,18 @@ function RosterPage() {
 		for (const crew of crews ?? []) map.set(crew.id.toString(), crew.name);
 		return map;
 	}, [crews]);
-	const crewOptions = (0, import_react.useMemo)(() => [...crews ?? []].sort((a, b) => a.name.localeCompare(b.name)), [crews]);
+	const crewOptions = crewSummaries ?? [];
 	const myCrewId = myCrew ? myCrew.crewId.toString() : null;
 	const activeCrewFilter = crewFilter !== "all" && crewFilter !== "none" && !crewMap.has(crewFilter) ? "all" : crewFilter;
+	const ppClassOptions = (0, import_react.useMemo)(() => ppClasses ?? [], [ppClasses]);
+	const ppClassPastLabel = t("roadie.ppClass.past");
+	const activePpClassFilter = ppClassFilter !== "all" && ppClassFilter !== "none" && !ppClassOptions.some((option) => option.id.toString() === ppClassFilter) ? "all" : ppClassFilter;
+	const ppClassLineOf = (roadie) => {
+		const eventId = roadie.ppClassEventId;
+		if (eventId === void 0) return void 0;
+		const option = ppClassOptions.find((entry) => entry.id === eventId);
+		return option ? formatPpClassShortWithPast(option, store?.timeZone, ppClassPastLabel) : void 0;
+	};
 	const { live, archived } = (0, import_react.useMemo)(() => {
 		const list = roadies ?? [];
 		const q = query.trim().toLowerCase();
@@ -123469,10 +127632,16 @@ function RosterPage() {
 			if (activeCrewFilter === "none") return roadie.crewId === void 0;
 			return roadie.crewId?.toString() === activeCrewFilter;
 		};
+		const matchesPpClass = (roadie) => {
+			if (activePpClassFilter === "all") return true;
+			if (activePpClassFilter === "none") return roadie.ppClassEventId === void 0;
+			return roadie.ppClassEventId?.toString() === activePpClassFilter;
+		};
 		const matches = (roadie) => {
 			if (!matchesCrew(roadie)) return false;
+			if (!matchesPpClass(roadie)) return false;
 			if (!q) return true;
-			const name = (roadie.profile.preferredName || roadie.profile.name).toLowerCase();
+			const name = roadieDisplayName$1(roadie.profile).toLowerCase();
 			const position = (positionMap.get(roadie.mainPositionId.toString())?.name ?? "").toLowerCase();
 			return name.includes(q) || position.includes(q);
 		};
@@ -123484,8 +127653,28 @@ function RosterPage() {
 		roadies,
 		query,
 		positionMap,
-		activeCrewFilter
+		activeCrewFilter,
+		activePpClassFilter
 	]);
+	const byName = (a, b) => roadieDisplayName$1(a.profile).localeCompare(roadieDisplayName$1(b.profile));
+	const sortRoadies = (list) => {
+		if (sort !== "number") return [...list].sort(byName);
+		const numberFor = (roadie) => roadie.isHourly ? roadie.roadieNumber ?? null : null;
+		return [...list].sort((a, b) => {
+			const aNo = numberFor(a);
+			const bNo = numberFor(b);
+			if (aNo !== null && bNo !== null) {
+				if (aNo < bNo) return -1;
+				if (aNo > bNo) return 1;
+				return byName(a, b);
+			}
+			if (aNo !== null) return -1;
+			if (bNo !== null) return 1;
+			return byName(a, b);
+		});
+	};
+	const sortedLive = sortRoadies(live);
+	const sortedArchived = sortRoadies(archived);
 	const stageCounts = (0, import_react.useMemo)(() => {
 		const counts = {
 			all: live.length,
@@ -123504,17 +127693,20 @@ function RosterPage() {
 	}, [live]);
 	const paperworkFlags = usePaperworkIncompleteMap(roadies ?? [], canArchive(role));
 	const leaderTalkLines = useLeaderTalkLineMap(canLeaderTalks(role));
-	const shown = tab === "all" || tab === "coverage" ? live : live.filter((roadie) => roadie.stage === stageForTab(tab));
+	const shown = tab === "all" || tab === "coverage" ? sortedLive : sortedLive.filter((roadie) => roadie.stage === stageForTab(tab));
 	const shownEntries = (0, import_react.useMemo)(() => shown.map((roadie) => ({
 		key: roadie.id.toString(),
 		roadie
 	})), [shown]);
-	const formerEntries = (0, import_react.useMemo)(() => archived.map((roadie) => ({
+	const formerEntries = (0, import_react.useMemo)(() => sortedArchived.map((roadie) => ({
 		key: roadie.id.toString(),
 		roadie
-	})), [archived]);
+	})), [sortedArchived]);
 	const positionNameOf = (roadie) => positionMap.get(roadie.mainPositionId.toString())?.name ?? t("roadie.field.none");
-	const crewNameOf = (roadie) => roadie.crewId === void 0 ? void 0 : crewMap.get(roadie.crewId.toString());
+	const crewNameOf = (roadie) => {
+		if (roadie.crewId === void 0) return void 0;
+		return crewMap.get(roadie.crewId.toString());
+	};
 	const hasAny = live.length > 0 || archived.length > 0;
 	const tabs = [
 		{
@@ -123553,10 +127745,10 @@ function RosterPage() {
 		label: t("roster.tab.coverage"),
 		count: coverageSummary.stillToHire
 	});
-	const crewLabel = locale === "es" ? "Cuadrilla" : "Crew";
-	const allCrewsLabel = locale === "es" ? "Todas las cuadrillas" : "All crews";
-	const noCrewLabel = locale === "es" ? "Sin cuadrilla" : "No crew";
-	const myCrewLabel = locale === "es" ? "Mi cuadrilla" : "My crew";
+	const crewLabel = t("roster.crew.label");
+	const allCrewsLabel = t("roster.crew.all");
+	const noCrewLabel = t("roster.crew.none");
+	const myCrewLabel = t("roster.crew.myCrew");
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-6",
 		"data-ocid": "roster.page",
@@ -123601,16 +127793,21 @@ function RosterPage() {
 									"data-ocid": "roster.crew.all.option",
 									children: allCrewsLabel
 								}),
-								crewOptions.map((crew) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
-									value: crew.id.toString(),
-									"data-ocid": "roster.crew.option",
-									children: crew.name
-								}, crew.id.toString())),
 								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
 									value: "none",
 									"data-ocid": "roster.crew.none.option",
 									children: noCrewLabel
-								})
+								}),
+								crewOptions.map((crew) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectItem, {
+									value: crew.id.toString(),
+									"data-ocid": "roster.crew.option",
+									children: [
+										crew.name,
+										" ·",
+										" ",
+										crew.roadieCount === 1n ? t("roster.crew.roadies.one") : t("roster.crew.roadies", { count: crew.roadieCount.toString() })
+									]
+								}, crew.id.toString()))
 							] })]
 						})
 					}),
@@ -123624,6 +127821,58 @@ function RosterPage() {
 							className: "h-4 w-4",
 							"aria-hidden": "true"
 						}), myCrewLabel]
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "w-full sm:w-64",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+							value: activePpClassFilter,
+							onValueChange: (value) => setPpClassFilter(value),
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+								id: "roster-pp-class-filter",
+								"aria-label": t("roster.ppClass.filterLabel"),
+								"data-ocid": "roster.ppClass.select",
+								className: "touch-target w-full",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("roster.ppClass.all") })
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+									value: "all",
+									"data-ocid": "roster.ppClass.all.option",
+									children: t("roster.ppClass.all")
+								}),
+								ppClassOptions.map((option) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+									value: option.id.toString(),
+									"data-ocid": "roster.ppClass.option",
+									children: formatPpClassShortWithPast(option, store?.timeZone, ppClassPastLabel)
+								}, option.id.toString())),
+								/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+									value: "none",
+									"data-ocid": "roster.ppClass.none.option",
+									children: t("roster.ppClass.none")
+								})
+							] })]
+						})
+					}),
+					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "w-full sm:w-52",
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+							value: sort,
+							onValueChange: (value) => setSort(value),
+							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+								id: "roster-sort",
+								"aria-label": t("roster.sort.label"),
+								"data-ocid": "roster.sort.select",
+								className: "touch-target w-full",
+								children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: t("roster.sort.name") })
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectContent, { children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+								value: "name",
+								"data-ocid": "roster.sort.name.option",
+								children: t("roster.sort.name")
+							}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectItem, {
+								value: "number",
+								"data-ocid": "roster.sort.number.option",
+								children: t("roster.sort.number")
+							})] })]
+						})
 					})
 				]
 			}),
@@ -123667,9 +127916,10 @@ function RosterPage() {
 				children: shown.map((roadie, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RoadieTile, {
 					roadie,
 					positionName: positionNameOf(roadie),
-					crewName: crewNameOf(roadie) ?? t("roadie.field.none"),
-					crewLabel: t("roadie.field.crew"),
+					crewName: crewNameOf(roadie) ?? t("roadie.field.followUpManagerNone"),
+					crewLabel: t("roadie.field.followUpManager"),
 					leaderTalkLine: leaderTalkLines.get(roadie.id.toString()),
+					ppClassLine: ppClassLineOf(roadie),
 					paperworkIncomplete: paperworkFlags.get(roadie.id.toString()),
 					onOpen: () => setCard({
 						list: tab,
@@ -123702,7 +127952,7 @@ function RosterPage() {
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
 					className: "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4",
 					"data-ocid": "roster.former.list",
-					children: archived.map((roadie, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RoadieTile, {
+					children: sortedArchived.map((roadie, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(RoadieTile, {
 						roadie,
 						positionName: positionNameOf(roadie),
 						onOpen: () => setCard({
@@ -123994,18 +128244,12 @@ function MoveAlertDialog({ alertId, name, open, onOpenChange }) {
 }
 //#endregion
 //#region src/components/alerts/AbsentAlertsList.tsx
-/** Whether the given role may see the Call and Text contact actions. */
-function canContact(role) {
-	return canSeeContactInfo(role);
-}
-/** One absent roadie: photo, name, shift, contact links and alert actions. */
-function AbsentAlertCard({ alert, index, role }) {
+/** One absent roadie: photo, name, shift and alert actions. */
+function AbsentAlertCard({ alert, index }) {
 	const { t } = useI18n();
 	const [excuseOpen, setExcuseOpen] = (0, import_react.useState)(false);
 	const [archiveOpen, setArchiveOpen] = (0, import_react.useState)(false);
 	const [moveOpen, setMoveOpen] = (0, import_react.useState)(false);
-	const showContact = canContact(role) && !!alert.phone;
-	const phone = alert.phone ?? "";
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
 		"data-ocid": `alerts.item.${index}`,
 		className: "flex flex-col gap-4 rounded-lg border border-border bg-card p-4 shadow-subtle sm:flex-row sm:items-start",
@@ -124065,42 +128309,6 @@ function AbsentAlertCard({ alert, index, role }) {
 						"data-ocid": `alerts.item.${index}.excused`,
 						className: "rounded-md border border-accent/40 bg-accent/5 px-3 py-2 text-sm text-foreground",
 						children: t("today.alerts.excused", { reason: alert.excused })
-					}),
-					showContact && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						"data-ocid": `alerts.item.${index}.contact`,
-						className: "flex flex-wrap items-center gap-2",
-						children: [
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								className: "text-xs font-medium uppercase tracking-wide text-muted-foreground",
-								children: t("today.alerts.contact")
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-								asChild: true,
-								variant: "outline",
-								className: "touch-target",
-								"data-ocid": `alerts.item.${index}.call_button`,
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
-									href: `tel:${phone}`,
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Phone, {
-										className: "mr-2 h-4 w-4",
-										"aria-hidden": "true"
-									}), t("today.alerts.call")]
-								})
-							}),
-							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Button, {
-								asChild: true,
-								variant: "outline",
-								className: "touch-target",
-								"data-ocid": `alerts.item.${index}.text_button`,
-								children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("a", {
-									href: `sms:${phone}`,
-									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(MessageSquare, {
-										className: "mr-2 h-4 w-4",
-										"aria-hidden": "true"
-									}), t("today.alerts.text")]
-								})
-							})
-						]
 					}),
 					/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 						"data-ocid": `alerts.item.${index}.actions`,
@@ -124166,10 +128374,8 @@ function AbsentAlertCard({ alert, index, role }) {
 }
 /**
 * The absent alerts list for Admin, Store Manager and Training Manager: each
-* absent roadie with their photo, name and shift, plus the alert actions. Call
-* and Text render only for Admin and Store Manager, using the roadie's contact
-* phone as tel: and sms: links. The caller passes `role` so the contact actions
-* are gated; the backend enforces the same boundary.
+* absent roadie with their photo, name and shift, plus the alert actions. No
+* contact information is shown here.
 */
 function AbsentAlertsList({ role, className }) {
 	const { t } = useI18n();
@@ -124209,8 +128415,7 @@ function AbsentAlertsList({ role, className }) {
 				className: "space-y-3",
 				children: alerts.map((alert, index) => /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AbsentAlertCard, {
 					alert,
-					index,
-					role
+					index
 				}, alert.id.toString()))
 			})
 		]
@@ -125086,9 +129291,10 @@ function CrewCheckInControl({ roadieId, checkIns, index, name, timeZone }) {
 * One roadie in the caller's crew: photo, name, position, Pending/Active
 * status and paperwork "x of y", with a red "Absent today" tag when the roadie
 * is absent today and a red "Paperwork overdue" tag when their paperwork is
-* incomplete after the due date. Tapping the row opens the shared card pop-up.
-* A role that may check this roadie in also gets a Checked in button with the
-* most recent check-in date. No contact information is shown here.
+* incomplete after the due date, plus a highlighted "Needs contact" tag when the
+* roadie is marked as needing contact. Tapping the row opens the shared card
+* pop-up. A role that may check this roadie in also gets a Checked in button
+* with the most recent check-in date. No contact information is shown here.
 */
 function MyCrewRow({ row, index, onOpen, mayCheckIn, timeZone }) {
 	const { t } = useDashboardCopy();
@@ -125153,6 +129359,14 @@ function MyCrewRow({ row, index, onOpen, mayCheckIn, timeZone }) {
 									ocid: `today.myCrew.item.${index}.overdue`,
 									children: "Paperwork overdue"
 								}),
+								row.needsContact && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
+									"data-ocid": `today.myCrew.item.${index}.needs_contact`,
+									className: "inline-flex items-center gap-1 rounded-full border border-[oklch(0.75_0.14_85)] bg-[oklch(0.96_0.06_90)] px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-[oklch(0.35_0.08_85)]",
+									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(PhoneOff, {
+										className: "h-3 w-3",
+										"aria-hidden": "true"
+									}), t("roadie.needsContact")]
+								}),
 								atRisk && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(StatusBadge, {
 									tone: "danger",
 									ocid: `today.myCrew.item.${index}.at_risk`,
@@ -125196,6 +129410,7 @@ function MyCrewRow({ row, index, onOpen, mayCheckIn, timeZone }) {
 * for any role.
 */
 function MyCrewSection({ mayCheckIn }) {
+	const { t } = useDashboardCopy();
 	const { data: crew, isLoading, isError, refetch } = useMyCrew();
 	const { data: allRoadies } = useRoadies();
 	const { data: store } = useStoreInfo();
@@ -125230,19 +129445,22 @@ function MyCrewSection({ mayCheckIn }) {
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
 				className: "font-display text-xl font-bold uppercase tracking-wide text-foreground",
-				children: `My crew · ${crewRoadies.length} roadies`
+				children: crewRoadies.length === 1 ? t("today.myCrew.title.one", { crew: crew?.crewName ?? "" }) : t("today.myCrew.title", {
+					crew: crew?.crewName ?? "",
+					count: crewRoadies.length
+				})
 			}),
 			isLoading && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoadingState, {
-				label: "Loading your crew…",
+				label: t("today.myCrew.loading"),
 				ocid: "today.myCrew.loading_state"
 			}),
 			isError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ErrorState, {
-				message: "We couldn't load your crew.",
+				message: t("today.myCrew.error"),
 				onRetry: () => void refetch(),
 				ocid: "today.myCrew.error_state"
 			}),
 			!isLoading && !isError && crewRoadies.length === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(EmptyState, {
-				title: "No roadies in your crew yet.",
+				title: t("today.myCrew.empty"),
 				ocid: "today.myCrew.empty_state"
 			}),
 			!isLoading && !isError && crewRoadies.length > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("ul", {
@@ -126181,6 +130399,26 @@ function ReadOnlyToday() {
 	] });
 }
 /**
+* The Today view for a Kitchen or Service Manager who leads a crew: their own
+* follow-ups section when they own a crew, otherwise the neutral placeholder.
+*/
+function CrewLeaderToday({ mayCheckIn }) {
+	const { t } = useDashboardCopy();
+	const { data: crew, isLoading } = useMyCrew();
+	if (!isLoading && !crew) return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+		"data-ocid": "today.placeholder",
+		className: "rounded-lg border border-dashed border-border bg-card p-8 text-center",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
+			className: "font-display text-xl font-semibold uppercase tracking-wide",
+			children: t("today.placeholder.title")
+		}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+			className: "mx-auto mt-2 max-w-lg text-sm text-muted-foreground",
+			children: t("today.placeholder.body")
+		})]
+	});
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MyCrewSection, { mayCheckIn });
+}
+/**
 * The Today page. A trainer sees the check-in board for their own group on the
 * current or next shift — one row per roadie with Present / Late / Absent — plus
 * their roadies' photos and names and any undismissed "Your group changed"
@@ -126198,6 +130436,7 @@ function TodayPage() {
 	const mayCheckIn = canManageCheckIns(role);
 	const maySeeManager = canSeeManagerToday(role);
 	const readOnly = isTodayReadOnly(role);
+	const mayLeadCrew = role === Role.kitchenManager || role === Role.serviceManager;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 		className: "space-y-6",
 		"data-ocid": "today.page",
@@ -126213,7 +130452,7 @@ function TodayPage() {
 			}) : maySeeManager ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ManagerToday, {
 				role,
 				mayCheckIn
-			}) : readOnly ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ReadOnlyToday, {}) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
+			}) : readOnly ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ReadOnlyToday, {}) : mayLeadCrew ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(CrewLeaderToday, { mayCheckIn }) : /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("section", {
 				"data-ocid": "today.placeholder",
 				className: "rounded-lg border border-dashed border-border bg-card p-8 text-center",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("h2", {
@@ -126530,7 +130769,10 @@ var dashboardRoute = createRoute({
 var rosterRoute = createRoute({
 	getParentRoute: () => rootRoute,
 	path: "/roster",
-	validateSearch: (search) => ({ tab: typeof search.tab === "string" ? search.tab : void 0 }),
+	validateSearch: (search) => ({
+		tab: typeof search.tab === "string" ? search.tab : void 0,
+		sort: typeof search.sort === "string" ? search.sort : void 0
+	}),
 	component: RosterPage
 });
 var myProfileRoute = createRoute({

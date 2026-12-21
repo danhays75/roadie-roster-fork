@@ -3,6 +3,7 @@
   "files": {
     "ignore": [
       "**/backend.ts",
+      "**/backend.js",
       "**/backend.d.ts",
       "dist/**",
       "node_modules/**",

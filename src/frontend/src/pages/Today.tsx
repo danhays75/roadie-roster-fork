@@ -83,6 +83,7 @@ import {
   Loader2,
   MessageSquare,
   NotebookPen,
+  PhoneOff,
   Users,
   X,
 } from "lucide-react";
@@ -401,9 +402,10 @@ function CrewCheckInControl({
  * One roadie in the caller's crew: photo, name, position, Pending/Active
  * status and paperwork "x of y", with a red "Absent today" tag when the roadie
  * is absent today and a red "Paperwork overdue" tag when their paperwork is
- * incomplete after the due date. Tapping the row opens the shared card pop-up.
- * A role that may check this roadie in also gets a Checked in button with the
- * most recent check-in date. No contact information is shown here.
+ * incomplete after the due date, plus a highlighted "Needs contact" tag when the
+ * roadie is marked as needing contact. Tapping the row opens the shared card
+ * pop-up. A role that may check this roadie in also gets a Checked in button
+ * with the most recent check-in date. No contact information is shown here.
  */
 function MyCrewRow({
   row,
@@ -492,6 +494,15 @@ function MyCrewRow({
                 Paperwork overdue
               </StatusBadge>
             )}
+            {row.needsContact && (
+              <span
+                data-ocid={`today.myCrew.item.${index}.needs_contact`}
+                className="inline-flex items-center gap-1 rounded-full border border-[oklch(0.75_0.14_85)] bg-[oklch(0.96_0.06_90)] px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-[oklch(0.35_0.08_85)]"
+              >
+                <PhoneOff className="h-3 w-3" aria-hidden="true" />
+                {t("roadie.needsContact")}
+              </span>
+            )}
             {atRisk && (
               <StatusBadge
                 tone="danger"
@@ -535,6 +546,7 @@ function MyCrewRow({
  * for any role.
  */
 function MyCrewSection({ mayCheckIn }: { mayCheckIn: boolean }) {
+  const { t } = useDashboardCopy();
   const { data: crew, isLoading, isError, refetch } = useMyCrew();
   const { data: allRoadies } = useRoadies();
   const { data: store } = useStoreInfo();
@@ -581,19 +593,24 @@ function MyCrewSection({ mayCheckIn }: { mayCheckIn: boolean }) {
   return (
     <section className="space-y-4" data-ocid="today.myCrew.section">
       <h2 className="font-display text-xl font-bold uppercase tracking-wide text-foreground">
-        {`My crew · ${crewRoadies.length} roadies`}
+        {crewRoadies.length === 1
+          ? t("today.myCrew.title.one", { crew: crew?.crewName ?? "" })
+          : t("today.myCrew.title", {
+              crew: crew?.crewName ?? "",
+              count: crewRoadies.length,
+            })}
       </h2>
 
       {isLoading && (
         <LoadingState
-          label="Loading your crew…"
+          label={t("today.myCrew.loading")}
           ocid="today.myCrew.loading_state"
         />
       )}
 
       {isError && (
         <ErrorState
-          message="We couldn't load your crew."
+          message={t("today.myCrew.error")}
           onRetry={() => void refetch()}
           ocid="today.myCrew.error_state"
         />
@@ -601,7 +618,7 @@ function MyCrewSection({ mayCheckIn }: { mayCheckIn: boolean }) {
 
       {!isLoading && !isError && crewRoadies.length === 0 && (
         <EmptyState
-          title="No roadies in your crew yet."
+          title={t("today.myCrew.empty")}
           ocid="today.myCrew.empty_state"
         />
       )}
@@ -1731,6 +1748,33 @@ function ReadOnlyToday() {
 }
 
 /**
+ * The Today view for a Kitchen or Service Manager who leads a crew: their own
+ * follow-ups section when they own a crew, otherwise the neutral placeholder.
+ */
+function CrewLeaderToday({ mayCheckIn }: { mayCheckIn: boolean }) {
+  const { t } = useDashboardCopy();
+  const { data: crew, isLoading } = useMyCrew();
+
+  if (!isLoading && !crew) {
+    return (
+      <section
+        data-ocid="today.placeholder"
+        className="rounded-lg border border-dashed border-border bg-card p-8 text-center"
+      >
+        <h2 className="font-display text-xl font-semibold uppercase tracking-wide">
+          {t("today.placeholder.title")}
+        </h2>
+        <p className="mx-auto mt-2 max-w-lg text-sm text-muted-foreground">
+          {t("today.placeholder.body")}
+        </p>
+      </section>
+    );
+  }
+
+  return <MyCrewSection mayCheckIn={mayCheckIn} />;
+}
+
+/**
  * The Today page. A trainer sees the check-in board for their own group on the
  * current or next shift — one row per roadie with Present / Late / Absent — plus
  * their roadies' photos and names and any undismissed "Your group changed"
@@ -1748,6 +1792,10 @@ export default function TodayPage() {
   const mayCheckIn = canManageCheckIns(role);
   const maySeeManager = canSeeManagerToday(role);
   const readOnly = isTodayReadOnly(role);
+  // Kitchen and Service Managers are not routed to the manager Today view, but
+  // a crew leader among them still sees their own follow-ups section.
+  const mayLeadCrew =
+    role === Role.kitchenManager || role === Role.serviceManager;
 
   return (
     <div className="space-y-6" data-ocid="today.page">
@@ -1761,6 +1809,8 @@ export default function TodayPage() {
         <ManagerToday role={role} mayCheckIn={mayCheckIn} />
       ) : readOnly ? (
         <ReadOnlyToday />
+      ) : mayLeadCrew ? (
+        <CrewLeaderToday mayCheckIn={mayCheckIn} />
       ) : (
         <section
           data-ocid="today.placeholder"

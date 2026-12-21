@@ -252,6 +252,47 @@ module {
     };
   };
 
+  /// Render the per-day earliest start and latest finish times as one compact
+  /// text, in the fixed Wed–Tue order, or "" when no times were given.
+  func hoursText(hours : [Roadie.AvailabilityHours]) : Text {
+    if (hours.size() == 0) {
+      return "";
+    };
+    let order : [Common.Weekday] = [#wed, #thu, #fri, #sat, #sun, #mon, #tue];
+    let parts = order.filterMap(func(day) {
+      switch (hours.find(func(h) = h.day == day)) {
+        case (?h) { ?(weekdayLabel(day) # ": " # timeLabel(h.earliestStart) # " to " # timeLabel(h.latestEnd)) };
+        case null { null };
+      };
+    });
+    parts.values().join("; ");
+  };
+
+  /// The short weekday label.
+  func weekdayLabel(day : Common.Weekday) : Text {
+    switch (day) {
+      case (#wed) "Wed";
+      case (#thu) "Thu";
+      case (#fri) "Fri";
+      case (#sat) "Sat";
+      case (#sun) "Sun";
+      case (#mon) "Mon";
+      case (#tue) "Tue";
+    };
+  };
+
+  /// A minutes-after-midnight time as "h:mm AM/PM", where 1440 or more is after
+  /// midnight of the same day (1:00 AM = 1500).
+  func timeLabel(minutes : Nat) : Text {
+    let m = minutes % 1440;
+    let hour24 = m / 60;
+    let minute = m % 60;
+    let suffix = if (hour24 < 12) { "AM" } else { "PM" };
+    let hour12 = if (hour24 % 12 == 0) { 12 } else { hour24 % 12 };
+    let mm = if (minute < 10) { "0" # minute.toText() } else { minute.toText() };
+    hour12.toText() # ":" # mm # " " # suffix;
+  };
+
   /// The display name for a principal from their access grant's staff profile.
   func principalName(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
@@ -325,8 +366,18 @@ module {
   /// the caller's real role against it.
   public func roadieRow(
     finalSignOffs : Map.Map<Common.RoadieId, Phase23.FinalSignOff>,
+    schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
     roadie : Roadie.Roadie,
   ) : OqlTypes.RoadieRow {
+    let ppClassStart = switch (roadie.ppClassEventId) {
+      case (?id) {
+        switch (schedule.get(id)) {
+          case (?e) { e.start };
+          case null { 0 };
+        };
+      };
+      case null { 0 };
+    };
     {
       id = roadie.id;
       owner = roadie.id.toText();
@@ -336,13 +387,30 @@ module {
       status = statusText(roadie.status);
       crewId = roadie.crewId ?? 0;
       orientationEventId = roadie.orientationEventId ?? 0;
+      ppClassEventId = roadie.ppClassEventId ?? 0;
+      ppClassStart;
       paperworkDone = roadie.status != #hired and roadie.status != #archived;
       paperworkStep = roadie.paperworkStep ?? "";
       shirtSize = roadie.profile.shirtSize ?? "";
       hatSize = roadie.profile.hatSize ?? "";
+      availabilityHours = switch (roadie.contactSet) {
+        case (?cs) { hoursText(cs.availabilityHours) };
+        case null { "" };
+      };
+      is18OrOlder = switch (roadie.contactSet) {
+        case (?cs) { cs.is18OrOlder };
+        case null { false };
+      };
+      is21OrOlder = switch (roadie.contactSet) {
+        case (?cs) { cs.is21OrOlder };
+        case null { false };
+      };
+      needsContact = roadie.needsContact.active;
       finalOutcome = finalOutcome(finalSignOffs, roadie.id) ?? "";
       archived = roadie.status == #archived;
       isDemo = roadie.isDemo;
+      roadieNumber = roadie.roadieNumber ?? 0;
+      isHourly = roadie.isHourly;
     };
   };
 
@@ -369,13 +437,30 @@ module {
   };
 
   /// Build one pending sign-up row without a role check.
-  public func pendingSignupRow(signup : Signup.SignupSubmission) : OqlTypes.PendingSignupRow {
+  public func pendingSignupRow(
+    schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
+    signup : Signup.SignupSubmission,
+  ) : OqlTypes.PendingSignupRow {
+    let ppClassStart = switch (signup.ppClassEventId) {
+      case (?id) {
+        switch (schedule.get(id)) {
+          case (?e) { e.start };
+          case null { 0 };
+        };
+      };
+      case null { 0 };
+    };
     {
       id = signup.id;
       owner = signup.id.toText();
       name = signup.profile.name;
       positionAppliedFor = signup.profile.positionAppliedFor ?? "";
       submittedAt = signup.submittedAt;
+      ppClassEventId = signup.ppClassEventId ?? 0;
+      ppClassStart;
+      availabilityHours = hoursText(signup.contactSet.availabilityHours);
+      is18OrOlder = signup.contactSet.is18OrOlder;
+      is21OrOlder = signup.contactSet.is21OrOlder;
       isDemo = signup.isDemo;
     };
   };
@@ -387,6 +472,35 @@ module {
       owner = event.id.toText();
       name = event.name;
       start = event.start;
+    };
+  };
+
+  /// Build one P&P class row without a role check. `seatsTaken` counts pending
+  /// sign-ups that picked the class plus non-archived roadies assigned to it in
+  /// the current demo partition; `seatsLeft` is the store's P&P class size minus
+  /// `seatsTaken` (0 when full).
+  public func ppClassRow(
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
+    demo : Bool,
+    ppClassSize : Nat,
+    event : Store.ScheduleEvent,
+  ) : OqlTypes.PpClassRow {
+    let pendingPicks = signups.values()
+      .filter(func(s) = s.isDemo == demo and s.status == #pending and s.ppClassEventId == ?event.id)
+      .size();
+    let roadiePicks = roadies.values()
+      .filter(func(r) = r.isDemo == demo and r.status != #archived and r.ppClassEventId == ?event.id)
+      .size();
+    let seatsTaken = pendingPicks + roadiePicks;
+    {
+      id = event.id;
+      owner = event.id.toText();
+      name = event.name;
+      start = event.start;
+      end = event.end ?? event.start;
+      seatsTaken;
+      seatsLeft = if (seatsTaken >= ppClassSize) { 0 } else { ppClassSize - seatsTaken };
     };
   };
 

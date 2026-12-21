@@ -547,6 +547,31 @@ module {
     };
   };
 
+  /// Internal: the ids of the upcoming `#ppClass` events (start after `now`),
+  /// sorted by start then id, so demo roadies and sign-ups spread across the
+  /// demo classes deterministically. Empty when there are no upcoming classes.
+  func upcomingPpClassIds(
+    schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
+    now : Common.Timestamp,
+  ) : [Common.EventId] {
+    schedule.values()
+      .filter(func(e) = e.kind == #ppClass and e.start > now)
+      .toArray()
+      .sort(func(a, b) {
+        if (a.start < b.start) { #less } else if (a.start > b.start) { #greater } else {
+          Nat.compare(a.id, b.id);
+        };
+      })
+      .map(func(e) = e.id);
+  };
+
+  /// Internal: the demo P&P class pick for loop position `i`, or null when no
+  /// upcoming demo class exists. Demo picks are demo records, so they never
+  /// count against real seats.
+  func demoPpClassPick(ppClassIds : [Common.EventId], i : Nat) : ?Common.EventId {
+    if (ppClassIds.size() == 0) { null } else { ?ppClassIds[i % ppClassIds.size()] };
+  };
+
   /// Internal: the ids (as text) of the paperwork items that apply to a roadie
   /// with `position` and `isMinor`, mirroring the backend's applicable-paperwork
   /// rule (respecting "Only alcohol positions" and "Only under 18", and skipping
@@ -661,6 +686,8 @@ module {
 
     // --- The demo Orientation event, from the schedule ---
     let orientationEventId : ?Common.EventId = firstEventOfKind(schedule, #orientation);
+    // --- The upcoming demo P&P class events, sorted by start (empty when none) ---
+    let ppClassIds : [Common.EventId] = upcomingPpClassIds(schedule, now);
 
     // --- Roadies (40) ---
     let positionIds = positions.keys().toArray();
@@ -716,17 +743,20 @@ module {
         id;
         profile = demoProfile(person.fullName, person.preferredName, i);
         photo = null;
+        photoOriginal = null;
         demoPhotoUrl = ?(demoPhotoBase # person.file);
         mainPositionId = positionId;
         secondPositionId = null;
         crossTrainedPositionId = null;
         crewId;
         orientationEventId = if (isArchived) { null } else { orientationEventId };
+        ppClassEventId = if (isArchived) { null } else { demoPpClassPick(ppClassIds, i) };
         startDate = ?openingDate;
         status = if (isArchived) { #archived } else { #hired };
         corporateEmployeeId = null;
         contactSet = ?demoContactSet(i, person.birthday, person.age, now);
         isMinor;
+        needsContact = { active = false; reason = null; setBy = null; setAt = null };
         birthdayMonthDay = ?person.birthday;
         archivedReason = if (isArchived) { ?#noShow } else { null };
         archivedAt = if (isArchived) { ?now } else { null };
@@ -738,6 +768,8 @@ module {
         stage = null;
         paperworkStep = null;
         checkIns = [];
+        roadieNumber = null;
+        isHourly = true;
       });
       // Paperwork check-off for every non-archived roadie. No uniform
       // check-offs, no orientation attendance and no check-ins are seeded.
@@ -747,7 +779,7 @@ module {
           uniformItems = [];
           uniformCounts = [];
           paperworkItems;
-          paperworkDates = [];
+          paperworkDates = paperworkItems.map(func(itemId) = { itemId; date = openingDate });
           paidDates = [];
           paySetup = #notSet;
           shirtsCount = 0;
@@ -761,9 +793,9 @@ module {
 
     // --- Pending kiosk sign-ups (3), one a phone duplicate of another ---
     let duplicatePhone = "555-0100";
-    seedSignup(signups, counters, 0, "Brittany Landry", ?"Britt", duplicatePhone, "brittany.landry@example.com", "Servers", "02179409844976945fbeaee288e5855715c9c7643a6f5a868d286_0_1794098471182_477bc68b.webp", now);
-    seedSignup(signups, counters, 1, "Cameron Hebert", null, duplicatePhone, "cameron.hebert@example.com", "Broil / Saute", "021794098450810fea0cb63916d8b7cee037e8f30dc2746679fb1_0_1794098460748_9128231b.webp", now);
-    seedSignup(signups, counters, 2, "Natalie Fontenot", ?"Nat", "555-0199", "natalie.fontenot@example.com", "Hosts", "021794098451872f39d09b715cb307c823cd4ff1a5ec1abd30527_0_1794098479850_32075eb3.webp", now);
+    seedSignup(signups, counters, 0, "Brittany Landry", ?"Britt", duplicatePhone, "brittany.landry@example.com", "Servers", "02179409844976945fbeaee288e5855715c9c7643a6f5a868d286_0_1794098471182_477bc68b.webp", demoPpClassPick(ppClassIds, 0), now);
+    seedSignup(signups, counters, 1, "Cameron Hebert", null, duplicatePhone, "cameron.hebert@example.com", "Broil / Saute", "021794098450810fea0cb63916d8b7cee037e8f30dc2746679fb1_0_1794098460748_9128231b.webp", demoPpClassPick(ppClassIds, 1), now);
+    seedSignup(signups, counters, 2, "Natalie Fontenot", ?"Nat", "555-0199", "natalie.fontenot@example.com", "Hosts", "021794098451872f39d09b715cb307c823cd4ff1a5ec1abd30527_0_1794098479850_32075eb3.webp", demoPpClassPick(ppClassIds, 2), now);
 
     ignore ChangeLog.record(changeLog, counters, caller, "loadDemoData", null, false, "Loaded demo data");
     getDemoDataSummary(accessGrants, roadies, signups, crews, attendance, trainerNotes);
@@ -921,16 +953,16 @@ module {
   };
 
   /// Internal: a contact set for demo roadie `i`. Demo contact data is fake;
-  /// the date of birth is derived from the person's age and birthday so the
-  /// age math and the two minors stay correct.
+  /// the two age answers are derived from the person's age so the age math and
+  /// the two minors stay correct.
   func demoContactSet(i : Nat, birthday : Text, age : Nat, now : Common.Timestamp) : Roadie.ContactSet {
+    ignore (birthday, now);
     {
-      phone = "555-01" # pad2(i);
       email = "demo" # i.toText() # "@example.com";
-      emergencyContactName = "Emergency Contact";
-      emergencyContactPhone = "555-0199";
-      dateOfBirth = dateOfBirthFor(birthday, age, now);
+      is18OrOlder = age >= 18;
+      is21OrOlder = age >= 21;
       availability = [];
+      availabilityHours = [];
       availabilitySignature = null;
       availabilitySignedAt = null;
       availabilityResignPending = false;
@@ -938,17 +970,6 @@ module {
       managerSignedAt = null;
       managerSignedBy = null;
     };
-  };
-
-  /// Internal: the UTC-midnight date-of-birth timestamp for someone of `age`
-  /// with the given "MM-DD" birthday, as of `now`.
-  func dateOfBirthFor(birthday : Text, age : Nat, now : Common.Timestamp) : Common.DateOnly {
-    let parts = birthday.split(#char '-').toArray();
-    let bm = if (parts.size() == 2) { parts[0].toInt() ?? 1 } else { 1 };
-    let bd = if (parts.size() == 2) { parts[1].toInt() ?? 1 } else { 1 };
-    let (ny, _, _) = civilFromDays(floorDiv(now, dayNs));
-    let by = ny - age.toInt();
-    daysFromCivil(by, bm, bd) * dayNs;
   };
 
   /// Internal: zero-pad a small Nat to two digits.
@@ -970,27 +991,30 @@ module {
     email : Text,
     positionAppliedFor : Text,
     photoFile : Text,
+    ppClassEventId : ?Common.EventId,
     now : Int,
   ) {
+    ignore phone;
     let id = counters.nextSignupId;
     counters.nextSignupId := id + 1;
     signups.add(id, {
       id;
       submittedAt = now;
+      ppClassEventId;
       profile = {
         demoProfile(name, preferredName, 44 + i) with
         positionAppliedFor = ?positionAppliedFor;
       };
       photo = null;
+      photoOriginal = null;
       demoPhotoUrl = ?(demoPhotoBase # photoFile);
       signature = null;
       contactSet = {
-        phone;
         email;
-        emergencyContactName = "Emergency Contact";
-        emergencyContactPhone = "555-0199";
-        dateOfBirth = dateOfBirthFor("06-15", 22, now);
+        is18OrOlder = true;
+        is21OrOlder = true;
         availability = [];
+        availabilityHours = [];
         availabilitySignature = null;
         availabilitySignedAt = null;
         availabilityResignPending = false;
@@ -1000,6 +1024,7 @@ module {
       };
       status = #pending;
       isDemo = true;
+      isHourly = true;
     });
   };
 

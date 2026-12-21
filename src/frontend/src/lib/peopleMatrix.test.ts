@@ -59,6 +59,7 @@ function exportRow(
     foodHandlers: false,
     policiesComplete: true,
     alcoholCert: false,
+    needsContact: false,
     ...overrides,
   };
 }
@@ -76,6 +77,8 @@ function roadie(
     isDemo: false,
     rosterState: RosterState.active,
     isMinor: false,
+    isHourly: true,
+    needsContact: { active: false },
     checkIns: [],
     hiredAt: timestamp(2026, 1, 1),
     profile: { name },
@@ -141,8 +144,9 @@ function fixtureExport(): ExportData {
     dateHired: dateOnly(2026, 1, 15),
     weekdayLunch: true,
     shirtSize: "M",
-    phone: "555-0100",
     alcoholCert: true,
+    is18OrOlder: true,
+    is21OrOlder: false,
   });
   const host = exportRow({
     name: "Sam Lee",
@@ -413,7 +417,8 @@ function run(): void {
     "Date hired",
     "Wkdy Lunch (Y)",
     "Shirt size",
-    "Phone",
+    "18 or older",
+    "21 or older",
     "Onboarding date complete",
     "Onboarding pay",
     "Direct deposit (Y)",
@@ -428,8 +433,8 @@ function run(): void {
     assert.ok(headerIndex(serverHeaders, label) >= 0, `missing ${label}`);
   }
   // The 14 availability columns run Wed AM through Tue PM.
-  assert.equal(headerIndex(serverHeaders, "Wed AM"), 3 + 13 + 7);
-  assert.equal(headerIndex(serverHeaders, "Tue PM"), 3 + 13 + 7 + 13);
+  assert.equal(headerIndex(serverHeaders, "Wed AM"), 3 + 14 + 7);
+  assert.equal(headerIndex(serverHeaders, "Tue PM"), 3 + 14 + 7 + 13);
 
   const serverRow = rowValues(servers, 3);
   assert.equal(serverRow[0], 1);
@@ -445,7 +450,9 @@ function run(): void {
   );
   assert.equal(serverRow[headerIndex(serverHeaders, "Wkdy Lunch (Y)")], "Y");
   assert.equal(serverRow[headerIndex(serverHeaders, "Shirt size")], "M");
-  assert.equal(serverRow[headerIndex(serverHeaders, "Phone")], "555-0100");
+  assert.equal(serverRow[headerIndex(serverHeaders, "18 or older")], "Yes");
+  assert.equal(serverRow[headerIndex(serverHeaders, "21 or older")], "No");
+  assert.equal(headerIndex(serverHeaders, "Phone"), -1);
   assert.equal(
     serverRow[headerIndex(serverHeaders, "Direct deposit (Y)")],
     "Y",

@@ -142,6 +142,7 @@ actor {
     var nextQuestionHistoryId : Nat;
     var nextNudgeId : Nat;
     var nextCrewEventId : Nat;
+    var nextRoadieNumber : Nat;
   };
 
   // --- Domain APIs ---
@@ -157,6 +158,7 @@ actor {
     storeTemplates,
     roadies,
     attendance,
+    signups,
     changeLog,
     counters,
     demoState,
@@ -203,7 +205,7 @@ actor {
     changeLog,
     counters,
   );
-  include ExportApi(accessGrants, roadies, positions, checklists, orientationCheckoffs, changeLog, counters, demoState);
+  include ExportApi(accessGrants, roadies, positions, checklists, orientationCheckoffs, changeLog, counters, demoState, schedule);
   include GiftBagsApi(accessGrants, roadies, positions, demoState);
   include CoverageApi(accessGrants, demoState, roadies, positions);
   include KioskApi(accessGrants, kioskPin, demoState);
@@ -353,7 +355,7 @@ actor {
       // partitioned by the current demo mode exactly like the existing queries.
       Entity.manual<OqlTypes.RoadieRow>(
         "roadie",
-        func () = roadies.values().filter(func(r) = r.isDemo == Auth.demoActive(demoState)).map(func(r) = OqlLib.roadieRow(finalSignOffs, r)),
+        func () = roadies.values().filter(func(r) = r.isDemo == Auth.demoActive(demoState)).map(func(r) = OqlLib.roadieRow(finalSignOffs, schedule, r)),
         "RoadieRow",
         "id",
       )
@@ -366,13 +368,21 @@ actor {
           status = "hired";
           crewId = 0;
           orientationEventId = 0;
+          ppClassEventId = 0;
+          ppClassStart = 0;
           paperworkDone = false;
           paperworkStep = "";
           shirtSize = "";
           hatSize = "";
+          availabilityHours = "";
+          is18OrOlder = false;
+          is21OrOlder = false;
+          needsContact = false;
           finalOutcome = "";
           archived = false;
           isDemo = false;
+          roadieNumber = 0;
+          isHourly = true;
         })
         .payload("id", func r = r.id)
         .payload("owner", func r = r.owner)
@@ -382,13 +392,21 @@ actor {
         .payload("status", func r = r.status)
         .payload("crewId", func r = r.crewId)
         .payload("orientationEventId", func r = r.orientationEventId)
+        .payload("ppClassEventId", func r = r.ppClassEventId)
+        .payload("ppClassStart", func r = r.ppClassStart)
         .payload("paperworkDone", func r = r.paperworkDone)
         .payload("paperworkStep", func r = r.paperworkStep)
         .payload("shirtSize", func r = r.shirtSize)
         .payload("hatSize", func r = r.hatSize)
+        .payload("availabilityHours", func r = r.availabilityHours)
+        .payload("is18OrOlder", func r = r.is18OrOlder)
+        .payload("is21OrOlder", func r = r.is21OrOlder)
+        .payload("needsContact", func r = r.needsContact)
         .payload("finalOutcome", func r = r.finalOutcome)
         .payload("archived", func r = r.archived)
         .payload("isDemo", func r = r.isDemo)
+        .payload("roadieNumber", func r = r.roadieNumber)
+        .payload("isHourly", func r = r.isHourly)
         .ownedByWith("owner", func (subject, owner) =
           switch (roadieIdFromOwner(owner)) {
             case (?id) {
@@ -459,7 +477,7 @@ actor {
         .build(),
       Entity.manual<OqlTypes.PendingSignupRow>(
         "pendingSignup",
-        func () = signups.values().filter(func(s) = s.status == #pending and s.isDemo == Auth.demoActive(demoState)).map(func(s) = OqlLib.pendingSignupRow(s)),
+        func () = signups.values().filter(func(s) = s.status == #pending and s.isDemo == Auth.demoActive(demoState)).map(func(s) = OqlLib.pendingSignupRow(schedule, s)),
         "PendingSignupRow",
         "id",
       )
@@ -469,6 +487,11 @@ actor {
           name = "";
           positionAppliedFor = "";
           submittedAt = 0;
+          ppClassEventId = 0;
+          ppClassStart = 0;
+          availabilityHours = "";
+          is18OrOlder = false;
+          is21OrOlder = false;
           isDemo = false;
         })
         .payload("id", func s = s.id)
@@ -476,6 +499,11 @@ actor {
         .payload("name", func s = s.name)
         .payload("positionAppliedFor", func s = s.positionAppliedFor)
         .payload("submittedAt", func s = s.submittedAt)
+        .payload("ppClassEventId", func s = s.ppClassEventId)
+        .payload("ppClassStart", func s = s.ppClassStart)
+        .payload("availabilityHours", func s = s.availabilityHours)
+        .payload("is18OrOlder", func s = s.is18OrOlder)
+        .payload("is21OrOlder", func s = s.is21OrOlder)
         .payload("isDemo", func s = s.isDemo)
         .ownedByWith("owner", func (subject, _) = OqlLib.canSeeSignups(accessGrants, demoState, subject))
         .controllerOrScoped()
@@ -496,6 +524,31 @@ actor {
         .payload("owner", func e = e.owner)
         .payload("name", func e = e.name)
         .payload("start", func e = e.start)
+        .ownedByWith("owner", func (subject, _) = OqlLib.canSeeOrientation(accessGrants, demoState, subject))
+        .controllerOrScoped()
+        .build(),
+      Entity.manual<OqlTypes.PpClassRow>(
+        "ppClass",
+        func () = schedule.values().filter(func(e) = e.kind == #ppClass).map(func(e) = OqlLib.ppClassRow(roadies, signups, Auth.demoActive(demoState), storeInfo.value.ppClassSize, e)),
+        "PpClassRow",
+        "id",
+      )
+        .sample({
+          id = 0;
+          owner = "";
+          name = "";
+          start = 0;
+          end = 0;
+          seatsTaken = 0;
+          seatsLeft = 0;
+        })
+        .payload("id", func e = e.id)
+        .payload("owner", func e = e.owner)
+        .payload("name", func e = e.name)
+        .payload("start", func e = e.start)
+        .payload("end", func e = e.end)
+        .payload("seatsTaken", func e = e.seatsTaken)
+        .payload("seatsLeft", func e = e.seatsLeft)
         .ownedByWith("owner", func (subject, _) = OqlLib.canSeeOrientation(accessGrants, demoState, subject))
         .controllerOrScoped()
         .build(),

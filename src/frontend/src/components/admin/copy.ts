@@ -35,6 +35,8 @@ export interface AdminCopy {
   storeLeaderTalkName: string;
   storeTrainingGroupSize: string;
   storeLeaderTalkSize: string;
+  storePpClassSize: string;
+  storePpClassSizeHint: string;
 
   positionsTitle: string;
   positionsDescription: string;
@@ -265,6 +267,9 @@ const en: AdminCopy = {
   storeLeaderTalkName: "Leader talk name",
   storeTrainingGroupSize: "Training group size",
   storeLeaderTalkSize: "Leader talk size",
+  storePpClassSize: "P&P class size",
+  storePpClassSizeHint:
+    "How many roadies can join each P&P class. Defaults to 25.",
 
   positionsTitle: "Positions",
   positionsDescription:
@@ -361,6 +366,7 @@ const en: AdminCopy = {
     friendsAndFamily: "Friends & family",
     openingDay: "Opening day",
     signOff: "Sign-off",
+    ppClass: "P&P class",
     other: "Other",
   },
 
@@ -522,6 +528,9 @@ const es: AdminCopy = {
   storeLeaderTalkName: "Nombre de la charla",
   storeTrainingGroupSize: "Tamaño del grupo de entrenamiento",
   storeLeaderTalkSize: "Tamaño de la charla",
+  storePpClassSize: "Tamaño de la clase de P&P",
+  storePpClassSizeHint:
+    "Cuántos roadies pueden unirse a cada clase de P&P. Por defecto 25.",
 
   positionsTitle: "Puestos",
   positionsDescription:
@@ -618,6 +627,7 @@ const es: AdminCopy = {
     friendsAndFamily: "Amigos y familia",
     openingDay: "Día de apertura",
     signOff: "Firma final",
+    ppClass: "Clase de P&P",
     other: "Otro",
   },
 

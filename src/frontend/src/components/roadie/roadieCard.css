@@ -178,6 +178,7 @@
   padding: .5cqw 3cqw .7cqw;
   text-transform: uppercase;
   white-space: nowrap;
+  max-width: calc(100% - 2cqw);
 }
 .rc .tier.roadie {
   background: var(--red);
@@ -311,7 +312,9 @@
   bottom: 2cqw;
   display: flex;
   justify-content: center;
+  align-items: center;
   gap: 1.6cqw;
+  padding: 0 2.6cqw;
   z-index: 2;
 }
 .rc .pill {
@@ -325,6 +328,12 @@
   letter-spacing: .2cqw;
   text-transform: uppercase;
   white-space: nowrap;
+  min-width: 0;
+}
+.rc .pill.gold {
+  background: var(--gold);
+  color: var(--navy);
+  border-color: var(--cream);
 }
 .rc .pill.sm {
   font-size: 4.2cqw;
@@ -333,6 +342,7 @@
   color: var(--navy);
   border-color: var(--navy);
   align-self: center;
+  flex: 0 1 auto;
 }
 .rc .f-foot {
   height: 12cqw;
@@ -378,6 +388,39 @@
   color: var(--cream);
   border: .4cqw solid var(--gold);
 }
+.rc .tag.contact {
+  top: auto;
+  bottom: 2.2cqw;
+  right: 2.2cqw;
+  left: auto;
+  background: var(--red, #b22234);
+  color: var(--cream);
+  border: .4cqw solid var(--cream);
+}
+.rc .b-contact {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 1.4cqw;
+  margin: 0 4.5cqw 2cqw 6cqw;
+  padding: 1.6cqw 2.4cqw;
+  border-radius: 1.4cqw;
+  background: rgba(178, 34, 52, 0.16);
+  border: .3cqw solid var(--red, #b22234);
+  color: var(--cream);
+  font-size: 3.4cqw;
+  line-height: 1.25;
+}
+.rc .b-contact b {
+  font-family: "Archivo Black", sans-serif;
+  text-transform: uppercase;
+  letter-spacing: .1cqw;
+  font-size: 3.2cqw;
+  color: var(--gold);
+}
+.rc .b-contact span {
+  overflow-wrap: anywhere;
+}
 .rc .b-top {
   display: flex;
   align-items: center;
@@ -391,6 +434,20 @@
   font-size: 9.6cqw;
   line-height: 0.95;
   text-transform: uppercase;
+  overflow-wrap: anywhere;
+}
+.rc .b-name-wrap {
+  min-width: 0;
+  flex: 1;
+}
+.rc .b-crew {
+  margin-top: 1.4cqw;
+  color: var(--gold);
+  font-weight: 700;
+  font-size: 3.6cqw;
+  letter-spacing: .2cqw;
+  text-transform: uppercase;
+  line-height: 1.1;
   overflow-wrap: anywhere;
 }
 .rc .b-head {
@@ -498,4 +555,21 @@
 .rc .b-foot em {
   font-style: normal;
   color: var(--gold);
+}
+/* The small gold roadie-number tag under the back headshot. */
+.rc .b-head-wrap {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1.4cqw;
+  flex: none;
+}
+.rc .b-no {
+  color: var(--gold);
+  font-family: "Archivo Black", sans-serif;
+  font-size: 3.4cqw;
+  line-height: 1;
+  letter-spacing: .12cqw;
+  text-transform: uppercase;
+  white-space: nowrap;
 }

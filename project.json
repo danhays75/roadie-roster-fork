@@ -1,20 +1,18 @@
 {
-  "overview": "A hiring and onboarding roster for a restaurant opening team, with roadie cards, paperwork tracking, orientation, training groups and crew events.",
+  "overview": "A hiring and training roster app for a restaurant opening team, with collectible roadie cards, crews, check-ins and paperwork tracking.",
   "features": [
-    "Track roadies from sign-up through paperwork, orientation and certification",
-    "Collectible roadie and leader cards with photos and About Me details",
-    "Orientation sessions, shift boards and training groups",
-    "Crew events with answers and attendance",
-    "Opening Questions review with approvals and history",
-    "A Managing Partner-only Activity Log of sign-ins, page views and time spent"
+    "Collectible roadie cards with a front and back",
+    "Roadie card front shows the roadie's position and crew",
+    "Roadie card back shows a crew line under the name",
+    "Crews, rosters, check-ins and paperwork tracking"
   ],
   "category": "team-management",
   "tags": [
     "roster",
     "hiring",
-    "onboarding",
-    "restaurant",
-    "activity-log"
+    "training",
+    "crews",
+    "cards"
   ],
-  "last_updated": "2026-11-28T21:01:46.731Z"
+  "last_updated": "2026-12-17T22:43:46.466Z"
 }

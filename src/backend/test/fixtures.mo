@@ -138,18 +138,21 @@ module {
         weekdayLunch = null;
       };
       photo = null;
+      photoOriginal = null;
       demoPhotoUrl = null;
       mainPositionId;
       secondPositionId = null;
       crossTrainedPositionId = null;
       crewId = null;
       orientationEventId = null;
+      ppClassEventId = null;
       startDate = null;
       status;
       corporateEmployeeId = null;
       contactSet = null;
       isMinor = false;
       birthdayMonthDay = null;
+      needsContact = { active = false; reason = null; setBy = null; setAt = null };
       archivedReason = null;
       archivedAt = null;
       hiredAt = 0;
@@ -160,6 +163,8 @@ module {
       stage = null;
       paperworkStep = null;
       checkIns = [];
+      roadieNumber = null;
+      isHourly = true;
     };
   };
 
@@ -248,15 +253,15 @@ module {
         weekdayLunch = null;
       };
       photo = null;
+      photoOriginal = null;
       demoPhotoUrl = null;
       signature = null;
       contactSet = {
-        phone = "555-0100";
         email = "a@example.com";
-        emergencyContactName = "EC";
-        emergencyContactPhone = "555-0101";
-        dateOfBirth = 0;
+        is18OrOlder = true;
+        is21OrOlder = true;
         availability = [];
+        availabilityHours = [];
         availabilitySignature = null;
         availabilitySignedAt = null;
         availabilityResignPending = false;
@@ -265,7 +270,9 @@ module {
         managerSignedBy = null;
       };
       status = #pending;
+      ppClassEventId = null;
       isDemo;
+      isHourly = true;
     };
   };
 

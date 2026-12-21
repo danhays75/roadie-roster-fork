@@ -22,6 +22,8 @@ import {
 import {
   formatDateOnlyMonthDay,
   refToDataUrl,
+  roadieDisplayName,
+  roadieNumberLabel,
   roadieStageTag,
   roadieStageTagText,
 } from "@/lib/format";
@@ -29,7 +31,7 @@ import { paperworkDueEvent } from "@/lib/schedule";
 import { cn } from "@/lib/utils";
 import { useActor } from "@caffeineai/core-infrastructure";
 import { useQuery } from "@tanstack/react-query";
-import { Check } from "lucide-react";
+import { Check, PhoneOff } from "lucide-react";
 import { useMemo } from "react";
 
 /** The roadie's initials for the no-photo placeholder, at most two letters. */
@@ -272,7 +274,8 @@ export function RoadieStageBadge({
  * tag when the roadie is a minor. The tile is a button so tapping it opens the
  * shared card pop-up. A former roadie's tile is grayscale and shows "Former"
  * instead of a stage badge. When `paperworkIncomplete` is set, a red "Paperwork
- * incomplete" flag is shown.
+ * incomplete" flag is shown. A roadie marked Needs contact shows a highlighted
+ * "Needs contact" tag.
  */
 export function RoadieTile({
   roadie,
@@ -280,6 +283,7 @@ export function RoadieTile({
   crewName,
   crewLabel,
   leaderTalkLine,
+  ppClassLine,
   paperworkIncomplete: paperworkFlag,
   onOpen,
   ocid = "roadie.tile",
@@ -301,6 +305,11 @@ export function RoadieTile({
    * when the caller may read talks and the roadie is in one; omitted otherwise.
    */
   leaderTalkLine?: string;
+  /**
+   * The roadie's P&P class line ("P&P: Sat Jan 16, 11 AM"). Shown only when the
+   * roadie has a class picked; omitted otherwise.
+   */
+  ppClassLine?: string;
   /** When true, show the red "Paperwork incomplete" flag on the tile. */
   paperworkIncomplete?: boolean;
   onOpen: (roadie: Roadie) => void;
@@ -317,7 +326,8 @@ export function RoadieTile({
     () => refToDataUrl(photo) ?? roadie.demoPhotoUrl ?? null,
     [photo, roadie.demoPhotoUrl],
   );
-  const name = roadie.profile.preferredName || roadie.profile.name;
+  const name = roadieDisplayName(roadie.profile);
+  const numberLabel = roadieNumberLabel(roadie.roadieNumber, roadie.isHourly);
   const isArchived = roadie.status === RoadieStatus.archived;
 
   return (
@@ -371,6 +381,14 @@ export function RoadieTile({
           <span className="truncate font-display text-sm font-semibold uppercase tracking-wide text-foreground">
             {name}
           </span>
+          {numberLabel && (
+            <span
+              data-ocid={ocid ? `${ocid}.number` : undefined}
+              className="font-mono text-[11px] font-semibold tracking-wide text-[#8a6d2f]"
+            >
+              {numberLabel}
+            </span>
+          )}
           {positionName && (
             <span className="truncate text-xs text-muted-foreground">
               {positionName}
@@ -382,6 +400,14 @@ export function RoadieTile({
               className="truncate text-xs font-medium text-primary"
             >
               {leaderTalkLine}
+            </span>
+          )}
+          {ppClassLine && (
+            <span
+              data-ocid={ocid ? `${ocid}.pp_class` : undefined}
+              className="truncate text-xs font-medium text-foreground"
+            >
+              {ppClassLine}
             </span>
           )}
           <span className="mt-auto flex flex-wrap items-center gap-1.5 pt-1">
@@ -419,6 +445,15 @@ export function RoadieTile({
               >
                 Paperwork incomplete
               </StatusBadge>
+            )}
+            {roadie.needsContact.active && (
+              <span
+                data-ocid={ocid ? `${ocid}.needs_contact` : undefined}
+                className="inline-flex items-center gap-1 rounded-full border border-[oklch(0.75_0.14_85)] bg-[oklch(0.96_0.06_90)] px-2 py-0.5 font-display text-[11px] font-bold uppercase tracking-wider text-[oklch(0.35_0.08_85)]"
+              >
+                <PhoneOff className="h-3 w-3" aria-hidden="true" />
+                {t("roadie.needsContact")}
+              </span>
             )}
           </span>
         </span>

@@ -179,6 +179,7 @@ module {
       leaderTalkName = "10 Minutes with Dan";
       trainingGroupSize = 5;
       leaderTalkSize = 10;
+      ppClassSize = 25;
       logo = null;
       secondaryLogo = null;
     };

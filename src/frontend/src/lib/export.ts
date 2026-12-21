@@ -1,9 +1,36 @@
-import type { ExportData, ExportRow, Shift, Weekday } from "@/backend";
+import type {
+  DateTime,
+  ExportData,
+  ExportRow,
+  Shift,
+  Weekday,
+} from "@/backend";
 import { Shift as ShiftEnum, Weekday as WeekdayEnum } from "@/backend";
 import { formatDateOnly } from "@/lib/format";
+import { formatPpClass } from "@/lib/ppClass";
 import ExcelJS from "exceljs";
 
-/** Which columns a workbook includes. Full adds the contact phone column. */
+/** The default store zone, matching the backend's `defaultTimeZone`. */
+const DEFAULT_STORE_TIME_ZONE = "America/Chicago";
+
+/**
+ * Format a picked P&P class start as its date and time in the store time zone,
+ * for example `Sat, Jan 16, 11:00 AM`, using the shared P&P formatter so the
+ * export column reads exactly like every other P&P class label. Returns an
+ * empty string when absent or invalid so the cell stays blank for a roadie with
+ * no class picked.
+ */
+function formatPpClassStart(
+  start: DateTime | undefined,
+  timeZone: string,
+): string {
+  if (start === undefined) return "";
+  const date = new Date(Number(start / 1_000_000n));
+  if (Number.isNaN(date.getTime())) return "";
+  return formatPpClass({ name: "", start }, timeZone);
+}
+
+/** Which columns a workbook includes. Full adds the age answers and Needs contact. */
 export type ExportVariant = "shareable" | "full";
 
 const OVERVIEW_SHEET = "Staff Pars and Overview";
@@ -48,21 +75,30 @@ function yesNo(value: boolean): string {
   return value ? "Yes" : "No";
 }
 
+/**
+ * The two age answers as a cell value: "Yes"/"No" when answered, blank when the
+ * roadie has no saved answer.
+ */
+function ageAnswer(value: boolean | undefined): string {
+  return value === undefined ? "" : yesNo(value);
+}
+
 /** Column headers for a position-group sheet, in the required order. */
 function groupHeaders(variant: ExportVariant): string[] {
   const headers = ["Date hired", "Shirt size", "Weekday lunch (Y)", "Name"];
   if (variant === "full") {
     headers.push(
-      "Phone",
       "Email",
-      "Emergency contact name",
-      "Emergency contact phone",
-      "Date of birth",
+      "18 or older",
+      "21 or older",
+      "Needs contact",
+      "Needs contact reason",
     );
   }
   headers.push(
     "Onboarding complete",
     "Policies & procedures",
+    "P&P class",
     "Alcohol cert",
     "Food handlers",
     "Availability Wed-Tue AM",
@@ -75,7 +111,11 @@ function groupHeaders(variant: ExportVariant): string[] {
   return headers;
 }
 
-function groupRow(row: ExportRow, variant: ExportVariant): string[] {
+function groupRow(
+  row: ExportRow,
+  variant: ExportVariant,
+  timeZone: string,
+): string[] {
   const cells = [
     row.dateHired !== undefined ? formatDateOnly(row.dateHired) : "",
     row.shirtSize ?? "",
@@ -84,16 +124,17 @@ function groupRow(row: ExportRow, variant: ExportVariant): string[] {
   ];
   if (variant === "full") {
     cells.push(
-      row.phone ?? "",
       row.email ?? "",
-      row.emergencyContactName ?? "",
-      row.emergencyContactPhone ?? "",
-      row.dateOfBirth !== undefined ? formatDateOnly(row.dateOfBirth) : "",
+      ageAnswer(row.is18OrOlder),
+      ageAnswer(row.is21OrOlder),
+      yesNo(row.needsContact),
+      row.needsContactReason ?? "",
     );
   }
   cells.push(
     yesNo(row.onboardingComplete),
     yesNo(row.policiesComplete),
+    formatPpClassStart(row.ppClassStart, timeZone),
     yesNo(row.alcoholCert),
     yesNo(row.foodHandlers),
     shiftDays(row, ShiftEnum.am),
@@ -155,13 +196,14 @@ function addGroupSheets(
   workbook: ExcelJS.Workbook,
   data: ExportData,
   variant: ExportVariant,
+  timeZone: string,
 ): void {
   const used = new Set<string>([OVERVIEW_SHEET.toLowerCase()]);
   for (const [groupName, rows] of data.groups) {
     const sheet = workbook.addWorksheet(safeSheetName(groupName, used));
     sheet.addRow(groupHeaders(variant));
     for (const row of rows) {
-      sheet.addRow(groupRow(row, variant));
+      sheet.addRow(groupRow(row, variant, timeZone));
     }
     sheet.getRow(1).font = { bold: true };
     sheet.views = [{ state: "frozen", ySplit: 1 }];
@@ -172,12 +214,13 @@ function addGroupSheets(
 export function buildExportWorkbook(
   data: ExportData,
   variant: ExportVariant,
+  timeZone: string = DEFAULT_STORE_TIME_ZONE,
 ): ExcelJS.Workbook {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Roadie";
   workbook.created = new Date();
   addOverviewSheet(workbook, data);
-  addGroupSheets(workbook, data, variant);
+  addGroupSheets(workbook, data, variant, timeZone);
   return workbook;
 }
 
@@ -185,8 +228,9 @@ export function buildExportWorkbook(
 export async function exportWorkbookToBlob(
   data: ExportData,
   variant: ExportVariant,
+  timeZone: string = DEFAULT_STORE_TIME_ZONE,
 ): Promise<Blob> {
-  const workbook = buildExportWorkbook(data, variant);
+  const workbook = buildExportWorkbook(data, variant, timeZone);
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -213,8 +257,9 @@ export async function downloadExport(
   data: ExportData,
   variant: ExportVariant,
   filename: string,
+  timeZone: string = DEFAULT_STORE_TIME_ZONE,
 ): Promise<void> {
-  const blob = await exportWorkbookToBlob(data, variant);
+  const blob = await exportWorkbookToBlob(data, variant, timeZone);
 
   if (isIosDevice()) {
     const file = new File([blob], filename, { type: blob.type });

@@ -1,6 +1,6 @@
 import type {
   ArchiveReason,
-  Crew,
+  CrewSummary,
   Position,
   Roadie,
   RoadieProfile,
@@ -174,13 +174,13 @@ function EditDetailsDialog({
 function ChangePositionDialog({
   roadie,
   positions,
-  crews,
+  crewSummaries,
   open,
   onOpenChange,
 }: {
   roadie: Roadie;
   positions: Position[];
-  crews: Crew[];
+  crewSummaries: CrewSummary[];
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }) {
@@ -285,12 +285,17 @@ function ChangePositionDialog({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={NONE}>{t("common.none")}</SelectItem>
-                {crews.map((crew) => (
+                {crewSummaries.map((crew) => (
                   <SelectItem
                     key={crew.id.toString()}
                     value={crew.id.toString()}
                   >
-                    {crew.name}
+                    {crew.name} ·{" "}
+                    {crew.roadieCount === 1n
+                      ? t("roster.crew.roadies.one")
+                      : t("roster.crew.roadies", {
+                          count: crew.roadieCount.toString(),
+                        })}
                   </SelectItem>
                 ))}
               </SelectContent>
@@ -551,13 +556,13 @@ function RehireDialog({
 export function RoadieActions({
   roadie,
   positions,
-  crews,
+  crewSummaries,
   canEdit,
   canArchive,
 }: {
   roadie: Roadie;
   positions: Position[];
-  crews: Crew[];
+  crewSummaries: CrewSummary[];
   canEdit: boolean;
   canArchive: boolean;
 }) {
@@ -636,7 +641,7 @@ export function RoadieActions({
         <ChangePositionDialog
           roadie={roadie}
           positions={positions}
-          crews={crews}
+          crewSummaries={crewSummaries}
           open={positionOpen}
           onOpenChange={setPositionOpen}
         />

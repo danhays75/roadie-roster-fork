@@ -30,6 +30,7 @@ export function eventKindLabel(kind: EventKind): string {
     [EventKindEnum.friendsAndFamily]: "Friends & family",
     [EventKindEnum.openingDay]: "Opening day",
     [EventKindEnum.signOff]: "Sign-off",
+    [EventKindEnum.ppClass]: "P&P class",
     [EventKindEnum.other]: "Event",
   };
   return labels[kind] ?? "Event";

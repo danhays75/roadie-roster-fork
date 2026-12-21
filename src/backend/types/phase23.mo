@@ -161,7 +161,8 @@ module {
   /// tags. `paperworkDone` / `paperworkTotal` drive the "x of y" label;
   /// `absentToday` is true when the roadie is marked absent on a shift today;
   /// `paperworkOverdue` is true when the roadie's paperwork is incomplete after
-  /// the paperwork due date.
+  /// the paperwork due date. `needsContact` drives the highlighted "Needs
+  /// contact" tag.
   public type MyCrewRoadieRow = {
     roadieId : Common.RoadieId;
     name : Text;
@@ -187,6 +188,8 @@ module {
     atRiskEvents : Nat;
     /// The roadie's weekly check-in list, newest week first.
     checkIns : [WeeklyCheckIn];
+    /// True when the roadie carries the "Needs contact" mark.
+    needsContact : Bool;
   };
 
   /// A crew owner's "My crew" section on the Today screen: the crew name and
@@ -476,8 +479,8 @@ module {
   };
 
   /// One absent alert row shown to Admin, Store Manager and Training Manager.
-  /// `phone` is present only when the caller may see the roadie's contact set
-  /// (Admin and Store Manager), so Call/Text is never rendered for others.
+  /// Phone is no longer collected, so no phone is returned; managers contact
+  /// people outside the app.
   public type AbsentAlertView = {
     id : Common.AlertId;
     eventId : Common.EventId;
@@ -490,7 +493,6 @@ module {
     demoPhotoUrl : ?Text;
     excused : ?Text;
     archived : Bool;
-    phone : ?Common.Phone;
     createdAt : Common.Timestamp;
   };
 

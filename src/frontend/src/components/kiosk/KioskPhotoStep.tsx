@@ -1,8 +1,18 @@
 import { KioskField } from "@/components/kiosk/KioskField";
 import { useKioskCopy } from "@/components/kiosk/copy";
+import {
+  PhotoCropDialog,
+  type PhotoCropLabels,
+} from "@/components/roadie/PhotoCropDialog";
 import { Button } from "@/components/ui/button";
+import {
+  MAX_PHOTO_BYTES,
+  PHOTO_ACCEPT,
+  isAcceptedPhoto,
+  shrinkOriginalPhoto,
+} from "@/lib/format";
 import { useCamera } from "@caffeineai/camera";
-import { Camera, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
+import { Camera, ImageUp, RefreshCw, RotateCcw, Trash2 } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 
 /** Read a `File` into a data URL for previewing without a storage round trip. */
@@ -15,18 +25,31 @@ function fileToDataUrl(file: File): Promise<string> {
   });
 }
 
+/** The photo the kiosk keeps: the cropped square plus the shrunk original. */
+export interface KioskPhoto {
+  /** The 1080×1080 square the roadie framed in the crop tool. */
+  cropped: File;
+  /** The uncropped photo, shrunk to at most 1440 on its longest side. */
+  original: File;
+}
+
 /**
- * Photo step: live device-camera preview with capture, retake and switch.
- * Falls back to a file picker when the browser exposes no camera.
+ * Photo step: two side-by-side choices. "Take photo" runs the live device
+ * camera with capture, retake and switch; "Upload from phone" opens a normal
+ * image picker (no capture attribute) so the phone offers its library. Either
+ * path opens the shared square crop tool, and the result is saved as a
+ * 1080×1080 square plus the shrunk original.
  */
 export function KioskPhotoStep({
   photo,
   onCapture,
   onClear,
+  requiredError,
 }: {
-  photo: File | null;
-  onCapture: (file: File) => void;
+  photo: KioskPhoto | null;
+  onCapture: (photo: KioskPhoto) => void;
   onClear: () => void;
+  requiredError?: string;
 }) {
   const t = useKioskCopy();
   const {
@@ -42,14 +65,19 @@ export function KioskPhotoStep({
     retry,
     videoRef,
     canvasRef,
-  } = useCamera({ facingMode: "user", width: 720, height: 720 });
+  } = useCamera({ facingMode: "user", width: 1440, height: 1440 });
 
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [cropOpen, setCropOpen] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
+  const [cropSaving, setCropSaving] = useState(false);
+  const [cropError, setCropError] = useState(false);
+  const [uploadError, setUploadError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
-  // The preview data URL is derived once per captured file and memoized, so a
+  // The preview data URL is derived once per saved photo and memoized, so a
   // re-render never re-reads the file.
-  const previewDataUrl = useMemo(() => photo, [photo]);
+  const previewDataUrl = useMemo(() => photo?.cropped ?? null, [photo]);
 
   useEffect(() => {
     if (!previewDataUrl) {
@@ -72,15 +100,71 @@ export function KioskPhotoStep({
     };
   }, [isSupported, startCamera, stopCamera]);
 
+  /** Open the crop tool on a chosen file, clearing any earlier upload error. */
+  const openCrop = (file: File) => {
+    setUploadError(null);
+    setCropError(false);
+    setCropFile(file);
+    setCropOpen(true);
+  };
+
   const handleCapture = async () => {
     const file = await capturePhoto();
-    if (file) onCapture(file);
+    if (file) openCrop(file);
   };
 
   const handleFile = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
-    if (file) onCapture(file);
     event.target.value = "";
+    if (!file) return;
+    if (!isAcceptedPhoto(file)) {
+      setUploadError(t("photo.unreadable"));
+      return;
+    }
+    if (file.size > MAX_PHOTO_BYTES) {
+      setUploadError(t("photo.tooLarge"));
+      return;
+    }
+    openCrop(file);
+  };
+
+  const handleCropSaved = async (croppedRef: Uint8Array) => {
+    if (!cropFile) return;
+    setCropSaving(true);
+    setCropError(false);
+    try {
+      const cropped = new File(
+        [croppedRef.buffer.slice(0, croppedRef.byteLength) as ArrayBuffer],
+        "photo-square.jpg",
+        { type: "image/jpeg" },
+      );
+      const original = await shrinkOriginalPhoto(cropFile);
+      onCapture({ cropped, original });
+      setCropOpen(false);
+    } catch {
+      setCropError(true);
+    } finally {
+      setCropSaving(false);
+    }
+  };
+
+  const cropLabels: PhotoCropLabels = {
+    title: t("photo.crop.title"),
+    body: t("photo.crop.body"),
+    zoom: t("photo.crop.zoom"),
+    reset: t("photo.crop.reset"),
+    cancel: t("photo.crop.cancel"),
+    save: t("photo.crop.save"),
+    saving: t("photo.crop.saving"),
+    retake: t("photo.crop.retake"),
+    upload: t("photo.crop.upload"),
+    guide: t("photo.crop.guide"),
+    alt: t("photo.crop.alt"),
+    error: t("photo.crop.error"),
+    cameraUnsupported: t("photo.crop.cameraUnsupported"),
+    cameraStarting: t("photo.crop.cameraStarting"),
+    capture: t("photo.crop.capture"),
+    switchCamera: t("photo.crop.switchCamera"),
   };
 
   return (
@@ -91,6 +175,16 @@ export function KioskPhotoStep({
         </h2>
         <p className="text-sm text-muted-foreground">{t("photo.body")}</p>
       </div>
+
+      {requiredError && (
+        <p
+          role="alert"
+          data-ocid="kiosk.photo.required_error_state"
+          className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+        >
+          {requiredError}
+        </p>
+      )}
 
       <div className="mx-auto w-full max-w-md">
         <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-border bg-secondary">
@@ -137,8 +231,18 @@ export function KioskPhotoStep({
           </p>
         )}
 
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
-          {previewUrl ? (
+        {uploadError && !previewUrl && (
+          <p
+            role="alert"
+            data-ocid="kiosk.photo.upload_error_state"
+            className="mt-3 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          >
+            {uploadError}
+          </p>
+        )}
+
+        {previewUrl ? (
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3">
             <Button
               type="button"
               variant="outline"
@@ -149,8 +253,10 @@ export function KioskPhotoStep({
               <RotateCcw className="h-4 w-4" aria-hidden="true" />
               {t("photo.retake")}
             </Button>
-          ) : (
-            <>
+          </div>
+        ) : (
+          <>
+            <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
               <Button
                 type="button"
                 data-ocid="kiosk.photo.capture_button"
@@ -161,6 +267,22 @@ export function KioskPhotoStep({
                 <Camera className="h-5 w-5" aria-hidden="true" />
                 {t("photo.capture")}
               </Button>
+              <Button
+                type="button"
+                variant="outline"
+                data-ocid="kiosk.photo.upload_button"
+                onClick={() => fileInputRef.current?.click()}
+                className="touch-target h-12 rounded-full px-6 font-display uppercase tracking-wider"
+              >
+                <ImageUp className="h-5 w-5" aria-hidden="true" />
+                {t("photo.uploadChoice")}
+              </Button>
+            </div>
+            <p className="mt-2 text-center text-xs text-muted-foreground">
+              {t("photo.uploadHint")}
+            </p>
+
+            <div className="mt-3 flex flex-wrap items-center justify-center gap-3">
               {isSupported && (
                 <Button
                   type="button"
@@ -187,31 +309,17 @@ export function KioskPhotoStep({
                   {t("common.retry")}
                 </Button>
               )}
-            </>
-          )}
-        </div>
-
-        {!previewUrl && (
-          <div className="mt-4 text-center">
-            <input
-              ref={fileInputRef}
-              type="file"
-              accept="image/*"
-              capture="user"
-              className="hidden"
-              onChange={handleFile}
-            />
-            <Button
-              type="button"
-              variant="ghost"
-              data-ocid="kiosk.photo.upload_button"
-              onClick={() => fileInputRef.current?.click()}
-              className="touch-target rounded-full text-muted-foreground"
-            >
-              {t("photo.useFile")}
-            </Button>
-          </div>
+            </div>
+          </>
         )}
+
+        <input
+          ref={fileInputRef}
+          type="file"
+          accept={PHOTO_ACCEPT}
+          className="hidden"
+          onChange={handleFile}
+        />
 
         {previewUrl && (
           <div className="mt-3 flex justify-center">
@@ -238,6 +346,16 @@ export function KioskPhotoStep({
           {photo ? t("photo.ready") : t("photo.notReady")}
         </p>
       </KioskField>
+
+      <PhotoCropDialog
+        open={cropOpen}
+        onOpenChange={setCropOpen}
+        initialFile={cropFile}
+        onSaved={(ref) => void handleCropSaved(ref)}
+        saving={cropSaving}
+        error={cropError}
+        labels={cropLabels}
+      />
     </div>
   );
 }

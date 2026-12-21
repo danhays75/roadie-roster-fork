@@ -17,6 +17,9 @@ module {
     leaderTalkName : Text;
     trainingGroupSize : Nat;
     leaderTalkSize : Nat;
+    /// Whole-number P&P class size (default 25). The seat capacity of a P&P
+    /// class event; a class with seatsTaken >= ppClassSize is full.
+    ppClassSize : Nat;
     logo : ?Common.PhotoRef;
     secondaryLogo : ?Common.PhotoRef;
   };
@@ -95,7 +98,8 @@ module {
     by : Principal;
   };
 
-  /// The kind of an opening-schedule event.
+  /// The kind of an opening-schedule event. `#ppClass` is a Policies &
+  /// Procedures class, separate from an orientation session.
   public type EventKind = {
     #deadline;
     #orientation;
@@ -104,6 +108,35 @@ module {
     #openingDay;
     #signOff;
     #other;
+    #ppClass;
+  };
+
+  /// One upcoming P&P class option for the kiosk picker and the manager class
+  /// dropdown: the event id, name, start and end, and the seat counts. No
+  /// people data. `seatsTaken` counts pending sign-ups that picked the class
+  /// plus non-archived roadies assigned to it in the current demo partition;
+  /// `seatsLeft` is the store's P&P class size minus `seatsTaken` (0 when full).
+  public type PpClassOption = {
+    id : Common.EventId;
+    name : Text;
+    start : Common.DateTime;
+    end : ?Common.DateTime;
+    seatsTaken : Nat;
+    seatsLeft : Nat;
+  };
+
+  /// One P&P class for the manager-readable list: every #ppClass event, past
+  /// and upcoming, with its id, name, start, end and seat counts. No people
+  /// data. `seatsTaken` and `seatsLeft` use the same counting rule as
+  /// `PpClassOption`; `seatsLeft` is the store's P&P class size minus
+  /// `seatsTaken`, never below zero.
+  public type PpClassListItem = {
+    id : Common.EventId;
+    name : Text;
+    start : Common.DateTime;
+    end : ?Common.DateTime;
+    seatsTaken : Nat;
+    seatsLeft : Nat;
   };
 
   /// An opening-schedule event with a fixed identifier.

@@ -1814,7 +1814,7 @@ module {
   /// the timer and safe to call twice on the same day.
   public func runDailyEmail(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
-    demoState : Common.DemoState,
+    _demoState : Common.DemoState,
     state : State,
     storeInfo : StoreInfo,
     changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,

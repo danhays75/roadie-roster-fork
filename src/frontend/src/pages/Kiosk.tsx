@@ -1,4 +1,5 @@
 import {
+  type AvailabilityHours,
   type AvailabilitySlot,
   type ContactSet,
   type RoadieProfile,
@@ -21,22 +22,20 @@ import {
   type KioskDetails,
   KioskDetailsStep,
 } from "@/components/kiosk/KioskDetailsStep";
-import { KioskPhotoStep } from "@/components/kiosk/KioskPhotoStep";
+import {
+  type KioskPhoto,
+  KioskPhotoStep,
+} from "@/components/kiosk/KioskPhotoStep";
 import { KioskProgress } from "@/components/kiosk/KioskProgress";
 import { KioskReviewStep } from "@/components/kiosk/KioskReviewStep";
 import { KioskSignatureStep } from "@/components/kiosk/KioskSignatureStep";
 import { KioskSuccess } from "@/components/kiosk/KioskSuccess";
 import { useKioskCopy } from "@/components/kiosk/copy";
 import { Button } from "@/components/ui/button";
-import { useDemo } from "@/hooks/useDemo";
 import { useI18n } from "@/hooks/useI18n";
-import { useStoreInfo } from "@/hooks/useQueries";
-import {
-  dateToDateOnly,
-  fileToRef,
-  pretendDateToInstant,
-  resizeImageFile,
-} from "@/lib/format";
+import { usePpClassOptions, useStoreInfo } from "@/hooks/useQueries";
+import { fileToRef, resizeImageFile } from "@/lib/format";
+import { formatPpClass } from "@/lib/ppClass";
 import { cn } from "@/lib/utils";
 import { useActor } from "@caffeineai/core-infrastructure";
 import { useMutation } from "@tanstack/react-query";
@@ -49,7 +48,7 @@ import {
   Send,
   UserRound,
 } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 type Phase = "welcome" | "form" | "success";
 
@@ -63,40 +62,12 @@ const STEP_KEYS = [
 ] as const;
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-/** A basic phone format: optional +, spaces, dashes, parens, at least 7 digits. */
-const PHONE_RE = /^\+?[\d\s().-]{7,}$/;
-/** Count the actual digits in a phone string. */
-function phoneDigitCount(value: string): number {
-  return (value.match(/\d/g) ?? []).length;
-}
-/** A phone is valid when it matches the format and carries at least 7 digits. */
-function isValidPhone(value: string): boolean {
-  const trimmed = value.trim();
-  return PHONE_RE.test(trimmed) && phoneDigitCount(trimmed) >= 7;
-}
-const MIN_AGE = 14;
-const MAX_AGE = 100;
 const MAX_SHIFTS = 7;
 
 /** The success screen clears itself after this long. */
 const SUCCESS_RESET_MS = 10_000;
 /** Any step with no input for this long resets the whole kiosk. */
 const IDLE_RESET_MS = 90_000;
-
-/** Whole years between a date of birth and a reference instant, in UTC. */
-function ageInYears(dateOfBirth: string, now: Date): number | null {
-  const dob = new Date(`${dateOfBirth}T00:00:00Z`);
-  if (Number.isNaN(dob.getTime())) return null;
-  let age = now.getUTCFullYear() - dob.getUTCFullYear();
-  const monthDiff = now.getUTCMonth() - dob.getUTCMonth();
-  if (
-    monthDiff < 0 ||
-    (monthDiff === 0 && now.getUTCDate() < dob.getUTCDate())
-  ) {
-    age -= 1;
-  }
-  return age;
-}
 
 /** Build the backend `RoadieProfile` from the collected details. */
 function toProfile(details: KioskDetails): RoadieProfile {
@@ -129,6 +100,7 @@ function toProfile(details: KioskDetails): RoadieProfile {
 function toContactSet(
   contact: KioskContact,
   availability: Set<string>,
+  availabilityHours: AvailabilityHours[],
 ): ContactSet {
   const slots: AvailabilitySlot[] = [];
   for (const key of availability) {
@@ -137,11 +109,10 @@ function toContactSet(
   }
   return {
     email: contact.email.trim(),
-    phone: contact.phone.trim(),
-    dateOfBirth: dateToDateOnly(new Date(`${contact.dateOfBirth}T00:00:00Z`)),
-    emergencyContactName: contact.emergencyContactName.trim(),
-    emergencyContactPhone: contact.emergencyContactPhone.trim(),
+    is18OrOlder: contact.is18OrOlder === "yes",
+    is21OrOlder: contact.is21OrOlder === "yes",
     availability: slots,
+    availabilityHours,
     availabilityResignPending: false,
   };
 }
@@ -243,42 +214,30 @@ export default function KioskPage() {
   const t = useKioskCopy();
   const { setLocale } = useI18n();
   const { actor } = useActor(createActor);
-  const demo = useDemo();
   const { data: storeInfo } = useStoreInfo();
-
-  // While demo mode is on with a pretend date, the kiosk's date-dependent
-  // checks (age math and the date-of-birth-in-the-past rule) use that instant
-  // instead of the real clock. The store's zone and shift starts make the
-  // pretend instant match the backend's `effectiveNow`.
-  const effectiveNow = useMemo(() => {
-    if (demo.enabled && demo.pretendDate && storeInfo) {
-      const instant = pretendDateToInstant(
-        demo.pretendDate,
-        storeInfo.timeZone,
-        storeInfo.amShiftStart,
-        storeInfo.pmShiftStart,
-      );
-      if (instant) return instant;
-    }
-    return new Date();
-  }, [demo.enabled, demo.pretendDate, storeInfo]);
+  const { data: ppClasses } = usePpClassOptions();
 
   const [phase, setPhase] = useState<Phase>("welcome");
   const [step, setStep] = useState(0);
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<KioskPhoto | null>(null);
   const [details, setDetails] = useState<KioskDetails>(EMPTY_DETAILS);
   const [contact, setContact] = useState<KioskContact>(EMPTY_CONTACT);
   const [availability, setAvailability] = useState<Set<string>>(new Set());
+  const [availabilityHours, setAvailabilityHours] = useState<
+    AvailabilityHours[]
+  >([]);
   const [signature, setSignature] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
 
   const submit = useMutation({
     mutationFn: async () => {
       if (!actor) throw new Error("Backend is not ready");
-      // Resize the photo and signature concurrently: they are independent, and
-      // a slow decode on one must not delay the other.
-      const [photoRef, signatureRef] = await Promise.all([
-        photo ? resizeImageFile(photo).then(fileToRef) : Promise.resolve(null),
+      // The cropped square is the stored photo and the shrunk uncropped
+      // original rides alongside it. The signature is resized concurrently so
+      // a slow decode on one never delays the other.
+      const [photoRef, photoOriginalRef, signatureRef] = await Promise.all([
+        photo ? fileToRef(photo.cropped) : Promise.resolve(null),
+        photo ? fileToRef(photo.original) : Promise.resolve(null),
         signature
           ? resizeImageFile(signature).then(fileToRef)
           : Promise.resolve(null),
@@ -286,8 +245,13 @@ export default function KioskPage() {
       return actor.submitSignup(
         toProfile(details),
         photoRef,
+        photoOriginalRef,
         signatureRef,
-        toContactSet(contact, availability),
+        toContactSet(contact, availability, availabilityHours),
+        details.ppClassEventId ? BigInt(details.ppClassEventId) : null,
+        // Kiosk applicants are hourly roadies; a manager can change this at
+        // approval, and only hourly hires are issued a roadie number.
+        true,
       );
     },
     onSuccess: () => {
@@ -308,6 +272,7 @@ export default function KioskPage() {
     setDetails(EMPTY_DETAILS);
     setContact(EMPTY_CONTACT);
     setAvailability(new Set());
+    setAvailabilityHours([]);
     setSignature(null);
     setErrors({});
     resetSubmit();
@@ -368,12 +333,17 @@ export default function KioskPage() {
 
   const validateStep = (index: number): boolean => {
     const next: Record<string, string> = {};
+    if (index === 0 && !photo) {
+      next.photo = t("error.photoRequired");
+    }
     if (index === 1) {
       if (!details.firstName.trim())
         next.firstName = t("error.firstNameRequired");
       if (!details.lastName.trim()) next.lastName = t("error.lastNameRequired");
       if (!details.positionAppliedFor.trim())
         next.positionAppliedFor = t("error.positionRequired");
+      if ((ppClasses?.length ?? 0) > 0 && !details.ppClassEventId)
+        next.ppClassEventId = t("error.ppClassRequired");
       if (details.shiftsWantedPerWeek.trim() !== "") {
         const shifts = Number.parseInt(details.shiftsWantedPerWeek, 10);
         if (Number.isNaN(shifts) || shifts < 0 || shifts > MAX_SHIFTS) {
@@ -384,28 +354,11 @@ export default function KioskPage() {
     if (index === 2) {
       if (!EMAIL_RE.test(contact.email.trim()))
         next.email = t("error.emailInvalid");
-      if (!contact.phone.trim()) next.phone = t("error.phoneRequired");
-      else if (!isValidPhone(contact.phone))
-        next.phone = t("error.phoneInvalid");
-      if (!contact.dateOfBirth) {
-        next.dateOfBirth = t("error.dobRequired");
-      } else {
-        const dob = new Date(`${contact.dateOfBirth}T00:00:00Z`);
-        const age = ageInYears(contact.dateOfBirth, effectiveNow);
-        if (Number.isNaN(dob.getTime()) || age === null) {
-          next.dateOfBirth = t("error.dobInvalid");
-        } else if (dob.getTime() >= effectiveNow.getTime()) {
-          next.dateOfBirth = t("error.dobPast");
-        } else if (age < MIN_AGE || age > MAX_AGE) {
-          next.dateOfBirth = t("error.dobAge");
-        }
+      if (contact.is18OrOlder === "") {
+        next.is18OrOlder = t("error.age18Required");
+      } else if (contact.is18OrOlder === "yes" && contact.is21OrOlder === "") {
+        next.is21OrOlder = t("error.age21Required");
       }
-      if (!contact.emergencyContactName.trim())
-        next.emergencyContactName = t("error.emergencyRequired");
-      if (!contact.emergencyContactPhone.trim())
-        next.emergencyContactPhone = t("error.emergencyPhoneRequired");
-      else if (!isValidPhone(contact.emergencyContactPhone))
-        next.emergencyContactPhone = t("error.emergencyPhoneInvalid");
     }
     if (index === 3 && availability.size === 0) {
       next.availability = t("error.availabilityRequired");
@@ -447,6 +400,15 @@ export default function KioskPage() {
 
   const isLast = step === STEP_KEYS.length - 1;
 
+  const chosenPpClass = details.ppClassEventId
+    ? (ppClasses ?? []).find(
+        (option) => String(option.id) === details.ppClassEventId,
+      )
+    : undefined;
+  const chosenPpClassLabel = chosenPpClass
+    ? formatPpClass(chosenPpClass, storeInfo?.timeZone)
+    : undefined;
+
   return (
     <div className="mx-auto w-full max-w-3xl space-y-6" data-ocid="kiosk.page">
       <KioskProgress
@@ -461,6 +423,7 @@ export default function KioskPage() {
             photo={photo}
             onCapture={setPhoto}
             onClear={() => setPhoto(null)}
+            requiredError={errors.photo}
           />
         )}
         {step === 1 && (
@@ -468,6 +431,8 @@ export default function KioskPage() {
             value={details}
             onChange={setDetails}
             errors={errors}
+            ppClasses={ppClasses ?? []}
+            timeZone={storeInfo?.timeZone}
           />
         )}
         {step === 2 && (
@@ -481,6 +446,8 @@ export default function KioskPage() {
           <KioskAvailabilityStep
             selected={availability}
             onToggle={toggleSlot}
+            hours={availabilityHours}
+            onHoursChange={setAvailabilityHours}
             error={errors.availability}
           />
         )}
@@ -498,8 +465,10 @@ export default function KioskPage() {
             details={details}
             contact={contact}
             availability={availability}
-            hasPhoto={!!photo}
+            availabilityHours={availabilityHours}
+            photo={photo?.cropped ?? null}
             hasSignature={!!signature}
+            ppClassLabel={chosenPpClassLabel}
           />
         )}
       </div>

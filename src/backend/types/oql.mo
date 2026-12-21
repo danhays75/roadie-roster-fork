@@ -2,17 +2,19 @@ import Common "common";
 
 /// Row shapes for the read-only OQL entities the AI assistant queries through
 /// the Internet Computer MCP connector. Each type is a flat projection of a
-/// stored record: only the columns the assistant may read, never phone, email,
-/// address, photos, signatures or birth date. The `owner` column carries the
-/// subject principal the entity's `canSee` rule is evaluated against; it is
-/// derived from the caller's real role, never stored on the record.
+/// stored record: only the columns the assistant may read, never email,
+/// address, photos, signatures, date of birth, phone or emergency contact. The
+/// `owner` column carries the subject principal the entity's `canSee` rule is
+/// evaluated against; it is derived from the caller's real role, never stored
+/// on the record.
 ///
 /// Columns that may be absent on a stored record are projected to a plain
 /// `Text`/`Nat` with an empty default (0 or ""), so the schema reports a real
 /// type instead of `Null` and a value can always be shown.
 module {
   /// One roadie row: identity, position, status, crew, orientation session,
-  /// paperwork flags, uniform sizes, final sign-off outcome and archived state.
+  /// paperwork flags, uniform sizes, the two age answers, the Needs contact
+  /// flag, final sign-off outcome and archived state.
   public type RoadieRow = {
     id : Common.RoadieId;
     owner : Text;
@@ -22,13 +24,31 @@ module {
     status : Text;
     crewId : Common.CrewId;
     orientationEventId : Common.EventId;
+    /// The roadie's picked P&P class event id (0 when none) and its start time
+    /// in nanoseconds (0 when none).
+    ppClassEventId : Common.EventId;
+    ppClassStart : Int;
     paperworkDone : Bool;
     paperworkStep : Text;
     shirtSize : Text;
     hatSize : Text;
+    /// The roadie's per-day earliest start and latest finish times as one
+    /// compact text, or "" when none were given.
+    availabilityHours : Text;
+    /// "Are you 18 or older?" — false when the contact set is absent.
+    is18OrOlder : Bool;
+    /// "Are you 21 or older?" — false when the contact set is absent.
+    is21OrOlder : Bool;
+    /// True when the roadie carries the "Needs contact" mark.
+    needsContact : Bool;
     finalOutcome : Text;
     archived : Bool;
     isDemo : Bool;
+    /// The permanent roadie number (0 when the roadie has none).
+    roadieNumber : Nat;
+    /// Whether the roadie is an hourly employee. Only hourly roadies carry a
+    /// roadie number; a non-hourly person shows no number.
+    isHourly : Bool;
   };
 
   /// One position row: name, build-to opening, build-to after opening, the
@@ -45,15 +65,38 @@ module {
     shiftsToCover : Text;
   };
 
-  /// One pending sign-up row: id, name, position applied for and submitted
-  /// time. No contact info or photos.
+  /// One pending sign-up row: id, name, position applied for, submitted time
+  /// and the two age answers. No contact info or photos.
   public type PendingSignupRow = {
     id : Common.SignupId;
     owner : Text;
     name : Text;
     positionAppliedFor : Text;
     submittedAt : Common.Timestamp;
+    /// The picked P&P class event id (0 when none) and its start time in
+    /// nanoseconds (0 when none).
+    ppClassEventId : Common.EventId;
+    ppClassStart : Int;
+    /// The applicant's per-day earliest start and latest finish times as one
+    /// compact text, or "" when none were given.
+    availabilityHours : Text;
+    /// "Are you 18 or older?"
+    is18OrOlder : Bool;
+    /// "Are you 21 or older?"
+    is21OrOlder : Bool;
     isDemo : Bool;
+  };
+
+  /// One P&P class row: the class event and its seat counts. Read-only; the
+  /// same roles that can read orientation sessions can read it.
+  public type PpClassRow = {
+    id : Common.EventId;
+    owner : Text;
+    name : Text;
+    start : Common.DateTime;
+    end : Common.DateTime;
+    seatsTaken : Nat;
+    seatsLeft : Nat;
   };
 
   /// One orientation session row: the session and its date.

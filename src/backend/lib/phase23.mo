@@ -1893,6 +1893,7 @@ module {
               paperworkStep = paperworkStepFor(checklists.value, positions, r, stored, stage);
               atRiskEvents = CrewEventsLib.atRiskEventCount(crewEvents, eventInvites, demo, r.id);
               checkIns = weeklyCheckIns.get(r.id) ?? [];
+              needsContact = r.needsContact.active;
             };
           })
           .toArray();
@@ -2757,7 +2758,6 @@ module {
   ) : [Phase23.AbsentAlertView] {
     Auth.requireGroupEditorReader(accessGrants, demoState, caller);
     let demo = Auth.demoActive(demoState);
-    let canSeePhone = Auth.canSeeContactSet(accessGrants, demoState, caller);
     let views = absentAlerts.values()
       .filter(func(a) = a.isDemo == demo and not a.archived)
       .map(func(a) {
@@ -2765,14 +2765,6 @@ module {
         let name = switch (roadie) { case (?r) { displayName(r) }; case null { "Roadie " # a.roadieId.toText() } };
         let photo = switch (roadie) { case (?r) { r.photo }; case null { null } };
         let demoPhotoUrl = switch (roadie) { case (?r) { r.demoPhotoUrl }; case null { null } };
-        let phone = if (canSeePhone) {
-          switch (roadie) {
-            case (?r) {
-              switch (r.contactSet) { case (?cs) { ?cs.phone }; case null { null } };
-            };
-            case null { null };
-          };
-        } else { null };
         {
           id = a.id;
           eventId = a.eventId;
@@ -2784,7 +2776,6 @@ module {
           demoPhotoUrl;
           excused = a.excused;
           archived = a.archived;
-          phone;
           createdAt = a.createdAt;
         };
       })

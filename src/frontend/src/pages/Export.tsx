@@ -12,6 +12,7 @@ import {
   usePositions,
   useRoadies,
   useShareableExport,
+  useStoreInfo,
 } from "@/hooks/useQueries";
 import { type ExportVariant, downloadExport } from "@/lib/export";
 import {
@@ -45,6 +46,7 @@ function ExportCard({
   ocid,
   locked,
   lockedHint,
+  timeZone,
 }: {
   title: string;
   hint: string;
@@ -58,6 +60,7 @@ function ExportCard({
   ocid: string;
   locked?: boolean;
   lockedHint?: string;
+  timeZone?: string;
 }) {
   const { t } = useI18n();
   const [isDownloading, setIsDownloading] = useState(false);
@@ -69,7 +72,7 @@ function ExportCard({
     try {
       const payload = onDownload ? await onDownload() : data;
       if (!payload) return;
-      await downloadExport(payload, variant, filename);
+      await downloadExport(payload, variant, filename, timeZone);
     } catch {
       setDownloadError(true);
     } finally {
@@ -198,6 +201,7 @@ function PeopleMatrixCard({ locked }: { locked: boolean }) {
   const roadies = useRoadies();
   const positions = usePositions();
   const checklists = useChecklists();
+  const storeInfo = useStoreInfo();
   const [isDownloading, setIsDownloading] = useState(false);
   const [downloadError, setDownloadError] = useState(false);
 
@@ -239,6 +243,7 @@ function PeopleMatrixCard({ locked }: { locked: boolean }) {
         coverage.data ?? null,
         extras,
         "roadie-people-matrix.xlsx",
+        storeInfo.data?.timeZone,
       );
     } catch {
       setDownloadError(true);
@@ -310,6 +315,8 @@ export default function ExportPage() {
   const canFull = useCanDownloadFull();
   const shareable = useShareableExport();
   const full = useFullExport();
+  const storeInfo = useStoreInfo();
+  const timeZone = storeInfo.data?.timeZone;
 
   const hasAnyData = !!shareable.data || (canFull && !!full.data);
   const settled = !shareable.isLoading && !full.isPending;
@@ -333,6 +340,7 @@ export default function ExportPage() {
           variant="shareable"
           filename="roadie-shareable-export.xlsx"
           ocid="export.shareable.section"
+          timeZone={timeZone}
         />
         <ExportCard
           title={t("export.full")}
@@ -347,6 +355,7 @@ export default function ExportPage() {
           ocid="export.full.section"
           locked={!canFull}
           lockedHint={t("export.full.locked")}
+          timeZone={timeZone}
         />
         <PeopleMatrixCard locked={!canFull} />
       </div>

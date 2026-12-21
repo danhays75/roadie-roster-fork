@@ -9,6 +9,7 @@ import {
   type CheckInBoardView,
   type CheckInState,
   type Checklists,
+  type ContactSet,
   type CoverageView,
   type CrewEventId,
   type CrewEventSummary,
@@ -52,6 +53,8 @@ import {
   type Position,
   type PositionId,
   type PositionOption,
+  type PpClassListItem,
+  type PpClassOption,
   type PretendDate,
   type ProgressSummary,
   type QuestionDiscussion,
@@ -63,6 +66,7 @@ import {
   type RetentionSettings,
   type ReviewChoice,
   type RoadieId,
+  type RoadieProfile,
   type Role,
   type ScheduleEvent,
   type SessionFilter,
@@ -813,6 +817,166 @@ export function useSchedule() {
       return actor.listSchedule();
     },
     enabled: !!actor && !isFetching,
+  });
+}
+
+/**
+ * The upcoming P&P class options for the kiosk picker and the manager class
+ * dropdown: each class's id, name, start, end and seat counts, soonest first.
+ * Readable by Kiosk, Store Manager, Managing Partner and Admin, so it works for
+ * every role that can open the kiosk sign-up or change a roadie's class.
+ */
+export function usePpClassOptions() {
+  const { actor, isFetching } = useActor(createActor);
+  return useQuery({
+    queryKey: ["ppClassOptions"],
+    queryFn: async (): Promise<PpClassOption[]> => {
+      if (!actor) return [];
+      return actor.listPpClassOptions();
+    },
+    enabled: !!actor && !isFetching,
+  });
+}
+
+/**
+ * Every P&P class, past and upcoming, sorted by start, with seat counts. Used
+ * where a roadie's class must stay visible after its date passes (the Roster
+ * line and filter, the roadie card's P&P control and the approval card).
+ * Readable by the manager roles, so callers pass `enabled` (typically
+ * `canLeaderTalks(role)`) to avoid a trapping read for Kiosk, Integration and
+ * other refused roles.
+ */
+export function useAllPpClasses(enabled = true) {
+  const { actor, isFetching } = useActor(createActor);
+  return useQuery({
+    queryKey: ["allPpClasses"],
+    queryFn: async (): Promise<PpClassListItem[]> => {
+      if (!actor) return [];
+      return actor.listAllPpClasses();
+    },
+    enabled: enabled && !!actor && !isFetching,
+  });
+}
+
+/**
+ * Set or clear a roadie's P&P class (Admin, Managing Partner, Store Manager,
+ * Training Manager, Kitchen Manager or Service Manager). Managers may overbook
+ * a full class. Invalidates the roster, the roadie, the pending sign-ups, the
+ * schedule and the P&P class options so every surface reflects the change.
+ */
+export function useSetRoadiePpClass() {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      roadieId: RoadieId;
+      eventId: EventId | null;
+    }) => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.setRoadiePpClass(args.roadieId, args.eventId);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["roadies"] });
+      void queryClient.invalidateQueries({ queryKey: ["roadie"] });
+      void queryClient.invalidateQueries({ queryKey: ["pendingSignups"] });
+      void queryClient.invalidateQueries({ queryKey: ["schedule"] });
+      void queryClient.invalidateQueries({ queryKey: ["ppClassOptions"] });
+      void queryClient.invalidateQueries({ queryKey: ["allPpClasses"] });
+      void queryClient.invalidateQueries({ queryKey: ["changeLog"] });
+    },
+  });
+}
+
+/* ---------------------------------------------------------------------------
+   Managing Partner answer edits and photo crop
+--------------------------------------------------------------------------- */
+
+/**
+ * The query keys an answer edit or photo save invalidates: the roadie list and
+ * detail, the pending sign-up queue, the contact set, the photo bytes and the
+ * change log, so every surface reflects the save.
+ */
+const ANSWER_EDIT_KEYS = [
+  "roadies",
+  "roadie",
+  "pendingSignups",
+  "contactSet",
+  "roadiePhoto",
+  "changeLog",
+  "dashboard",
+] as const;
+
+function invalidateAnswerEdits(queryClient: ReturnType<typeof useQueryClient>) {
+  for (const key of ANSWER_EDIT_KEYS) {
+    void queryClient.invalidateQueries({ queryKey: [key] });
+  }
+}
+
+/**
+ * Edit an approved roadie's kiosk sign-up answers (Managing Partner only). The
+ * backend merges only the changed fields and keeps the photo and signatures.
+ */
+export function useEditRoadieAnswers() {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      id: RoadieId;
+      profile: RoadieProfile;
+      contactSet: ContactSet;
+    }) => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.editRoadieAnswers(args.id, args.profile, args.contactSet);
+    },
+    onSuccess: () => {
+      invalidateAnswerEdits(queryClient);
+    },
+  });
+}
+
+/**
+ * Edit a pending sign-up's answers (Managing Partner only). Keeps the roadie's
+ * signature and accepts an optional replacement photo.
+ */
+export function useUpdatePendingSignup() {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      id: SignupId;
+      profile: RoadieProfile;
+      contactSet: ContactSet;
+      photo: PhotoRef | null;
+    }) => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.updatePendingSignup(
+        args.id,
+        args.profile,
+        args.contactSet,
+        args.photo,
+      );
+    },
+    onSuccess: () => {
+      invalidateAnswerEdits(queryClient);
+    },
+  });
+}
+
+/**
+ * Save a roadie's cropped square photo (Managing Partner only), keeping the
+ * uncropped original in `photoOriginal`.
+ */
+export function useSetRoadiePhoto() {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { id: RoadieId; photo: PhotoRef }) => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.setRoadiePhoto(args.id, args.photo);
+    },
+    onSuccess: () => {
+      invalidateAnswerEdits(queryClient);
+    },
   });
 }
 
@@ -1624,6 +1788,45 @@ export function useSetPaySetup() {
     mutationFn: async (args: { roadieId: RoadieId; paySetup: PaySetup }) => {
       if (!actor) throw new Error("Backend is not ready");
       return actor.setPaySetup(args.roadieId, args.paySetup);
+    },
+    onSuccess: () => invalidateRoadieWrites(queryClient),
+  });
+}
+
+/**
+ * Mark an existing roadie hourly or non-hourly. Only an hourly roadie carries a
+ * roadie number, so turning hourly off clears the number and turning it on
+ * issues the next number when the roadie has none.
+ */
+export function useSetRoadieHourly() {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { roadieId: RoadieId; isHourly: boolean }) => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.setRoadieHourly(args.roadieId, args.isHourly);
+    },
+    onSuccess: () => invalidateRoadieWrites(queryClient),
+  });
+}
+
+/**
+ * Turn a roadie's "Needs contact" mark on or off, with an optional reason of at
+ * most 200 characters (sign-up approvers only). The mark shows on the roster
+ * tiles, the roadie card and Today's My follow-ups, so every surface that shows
+ * a roadie is refreshed the same way the other roadie writes are.
+ */
+export function useSetNeedsContact() {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      roadieId: RoadieId;
+      active: boolean;
+      reason: string | null;
+    }) => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.setNeedsContact(args.roadieId, args.active, args.reason);
     },
     onSuccess: () => invalidateRoadieWrites(queryClient),
   });

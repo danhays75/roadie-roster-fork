@@ -611,6 +611,16 @@ export function canEditRoadie(role: Role | undefined): boolean {
   return !!role && EDIT_ROADIE_ROLES.includes(role);
 }
 
+/**
+ * Whether the given role may edit a roadie's or pending sign-up's kiosk
+ * sign-up answers and adjust their photo. Only the Managing Partner may, which
+ * the backend also enforces on `editRoadieAnswers`, `updatePendingSignup` and
+ * `setRoadiePhoto`.
+ */
+export function canEditAnswers(role: Role | undefined): boolean {
+  return role === Role.managingPartner;
+}
+
 /** Whether the given role may open the Gift Bags surface. */
 export function canGiftBags(role: Role | undefined): boolean {
   return !!role && GIFT_BAGS_ROLES.includes(role);
@@ -808,6 +818,14 @@ export function canApproveSignups(role: Role | undefined): boolean {
 }
 
 /**
+ * Whether the given role may turn a roadie's "Needs contact" mark on or off.
+ * The same roles that approve sign-ups own this mark.
+ */
+export function canSetNeedsContact(role: Role | undefined): boolean {
+  return canApproveSignups(role);
+}
+
+/**
  * Whether the given role may open the approvals queue read-only. The sign-up
  * approvers may, and Leadership may read the queue without approving or
  * rejecting. Approve and reject stay gated by `canApproveSignups`.
@@ -895,6 +913,7 @@ function demoViewToStoreInfo(view: StoreDemoView): StoreInfo {
     openingDate: view.openingDate,
     pmShiftEnd: 0n,
     trainingGroupSize: 4n,
+    ppClassSize: 25n,
     address: "",
     locationName: view.locationName,
     timeZone: view.timeZone,

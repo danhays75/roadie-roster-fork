@@ -9,7 +9,10 @@ import {
 import { EmptyState, LoadingState } from "@/components/States";
 import { StatusBadge } from "@/components/StatusBadge";
 import { hatSizeLabel } from "@/components/kiosk/copy";
+import { EditRoadieAnswersDialog } from "@/components/roadie/EditRoadieAnswersDialog";
 import { OrientationSessionControl } from "@/components/roadie/OrientationSessionControl";
+import { PhotoCropDialog } from "@/components/roadie/PhotoCropDialog";
+import { PpClassControl } from "@/components/roadie/PpClassControl";
 import {
   HAT_SIZES,
   SHIFTS,
@@ -39,16 +42,25 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { canEditRoadie, useAccessState } from "@/hooks/useAccess";
+import {
+  canEditAnswers,
+  canEditRoadie,
+  canSetNeedsContact,
+  useAccessState,
+} from "@/hooks/useAccess";
 import { useI18n } from "@/hooks/useI18n";
 import {
   useOrientationCheckoff,
   usePositions,
+  useSetNeedsContact,
   useSetPaperworkItemDate,
   useSetPaperworkItems,
   useSetPaperworkPaidDate,
   useSetPaySetup,
+  useSetRoadieHourly,
+  useSetRoadiePhoto,
 } from "@/hooks/useQueries";
+import { formatAvailabilityTime, hoursForDay } from "@/lib/availabilityHours";
 import {
   dateOnlyToInputValue,
   formatDateOnly,
@@ -57,8 +69,24 @@ import {
   refToDataUrl,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import { Check, Eraser, PenLine } from "lucide-react";
+import { Camera, Check, Eraser, PenLine, Pencil } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+
+/** The longest Needs contact reason the backend accepts. */
+const NEEDS_CONTACT_REASON_MAX = 200;
+
+/**
+ * Turn stored photo bytes into a `File` so the crop dialog can open on the
+ * roadie's original photo instead of the already-cropped one.
+ */
+function refToFile(ref: Uint8Array | undefined): File | null {
+  if (!ref || ref.length === 0) return null;
+  const buffer = ref.buffer.slice(
+    ref.byteOffset,
+    ref.byteOffset + ref.byteLength,
+  ) as ArrayBuffer;
+  return new File([buffer], "photo-original.jpg", { type: "image/jpeg" });
+}
 
 function Field({ label, value }: { label: string; value: string }) {
   return (
@@ -94,16 +122,12 @@ function Section({
 }
 
 /** The editable contact fields the editor owns. */
-type ContactField =
-  | "phone"
-  | "email"
-  | "emergencyContactName"
-  | "emergencyContactPhone";
+type ContactField = "email" | "is18OrOlder" | "is21OrOlder";
 
 /**
- * Contact-set editor: phone, email and emergency contact. On save it merges
- * only the fields the manager actually edited into the latest contact set, so
- * a signature drawn elsewhere (for example a re-sign) is never overwritten.
+ * Contact-set editor: email and the two age answers. On save it merges only the
+ * fields the manager actually edited into the latest contact set, so a
+ * signature drawn elsewhere (for example a re-sign) is never overwritten.
  */
 function ContactEditor({
   id,
@@ -114,16 +138,18 @@ function ContactEditor({
 }) {
   const { t } = useI18n();
   const update = useUpdateContactSet();
-  const [draft, setDraft] = useState<Record<ContactField, string>>({
-    phone: contactSet.phone,
+  const [draft, setDraft] = useState<{
+    email: string;
+    is18OrOlder: boolean;
+    is21OrOlder: boolean;
+  }>({
     email: contactSet.email,
-    emergencyContactName: contactSet.emergencyContactName,
-    emergencyContactPhone: contactSet.emergencyContactPhone,
+    is18OrOlder: contactSet.is18OrOlder,
+    is21OrOlder: contactSet.is21OrOlder,
   });
   const [edited, setEdited] = useState<Set<ContactField>>(new Set());
 
-  const set = (key: ContactField, value: string) => {
-    setDraft((current) => ({ ...current, [key]: value }));
+  const markEdited = (key: ContactField) => {
     setEdited((current) => {
       if (current.has(key)) return current;
       const next = new Set(current);
@@ -141,7 +167,9 @@ function ContactEditor({
         // re-sign (managerSignature) or any other field is preserved.
         const merged: ContactSet = { ...contactSet };
         for (const key of edited) {
-          merged[key] = draft[key];
+          if (key === "email") merged.email = draft.email;
+          if (key === "is18OrOlder") merged.is18OrOlder = draft.is18OrOlder;
+          if (key === "is21OrOlder") merged.is21OrOlder = draft.is21OrOlder;
         }
         update.mutate(
           { id, contactSet: merged },
@@ -155,53 +183,79 @@ function ContactEditor({
     >
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
         <div className="space-y-1.5">
-          <Label htmlFor="contact-phone">{t("roadie.field.phone")}</Label>
-          <Input
-            id="contact-phone"
-            value={draft.phone}
-            onChange={(event) => set("phone", event.target.value)}
-            data-ocid="roadie.contact.phone_input"
-            className="touch-target"
-          />
-        </div>
-        <div className="space-y-1.5">
           <Label htmlFor="contact-email">{t("roadie.field.email")}</Label>
           <Input
             id="contact-email"
             type="email"
             value={draft.email}
-            onChange={(event) => set("email", event.target.value)}
+            onChange={(event) => {
+              setDraft((current) => ({
+                ...current,
+                email: event.target.value,
+              }));
+              markEdited("email");
+            }}
             data-ocid="roadie.contact.email_input"
             className="touch-target"
           />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="contact-emergency">
-            {t("roadie.field.emergencyContact")}
+          <Label htmlFor="contact-age-18">
+            {t("roadie.answers.field.is18OrOlder")}
           </Label>
-          <Input
-            id="contact-emergency"
-            value={draft.emergencyContactName}
-            onChange={(event) =>
-              set("emergencyContactName", event.target.value)
-            }
-            data-ocid="roadie.contact.emergency_input"
-            className="touch-target"
-          />
+          <Select
+            value={draft.is18OrOlder ? "yes" : "no"}
+            onValueChange={(next) => {
+              setDraft((current) => ({
+                ...current,
+                is18OrOlder: next === "yes",
+              }));
+              markEdited("is18OrOlder");
+            }}
+          >
+            <SelectTrigger
+              id="contact-age-18"
+              data-ocid="roadie.contact.age18.select"
+              className="touch-target w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="yes">
+                {t("roadie.answers.field.yes")}
+              </SelectItem>
+              <SelectItem value="no">{t("roadie.answers.field.no")}</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="contact-emergency-phone">
-            {t("roadie.field.emergencyPhone")}
+          <Label htmlFor="contact-age-21">
+            {t("roadie.answers.field.is21OrOlder")}
           </Label>
-          <Input
-            id="contact-emergency-phone"
-            value={draft.emergencyContactPhone}
-            onChange={(event) =>
-              set("emergencyContactPhone", event.target.value)
-            }
-            data-ocid="roadie.contact.emergency_phone_input"
-            className="touch-target"
-          />
+          <Select
+            value={draft.is21OrOlder ? "yes" : "no"}
+            onValueChange={(next) => {
+              setDraft((current) => ({
+                ...current,
+                is21OrOlder: next === "yes",
+              }));
+              markEdited("is21OrOlder");
+            }}
+          >
+            <SelectTrigger
+              id="contact-age-21"
+              data-ocid="roadie.contact.age21.select"
+              className="touch-target w-full"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value="yes">
+                {t("roadie.answers.field.yes")}
+              </SelectItem>
+              <SelectItem value="no">{t("roadie.answers.field.no")}</SelectItem>
+            </SelectContent>
+          </Select>
         </div>
       </div>
 
@@ -447,36 +501,64 @@ function AvailabilityPanel({
                   {t(shift.labelKey)}
                 </th>
               ))}
+              <th
+                scope="col"
+                className="border-b border-border px-2 py-2 text-left font-display text-[11px] font-semibold uppercase tracking-widest text-muted-foreground"
+              >
+                {t("availability.editor.title")}
+              </th>
             </tr>
           </thead>
           <tbody>
-            {WEEKDAYS.map((day) => (
-              <tr key={day.value}>
-                <th
-                  scope="row"
-                  className="border-b border-border px-2 py-2 text-left font-medium text-foreground"
-                >
-                  {t(day.labelKey)}
-                </th>
-                {SHIFTS.map((shift) => {
-                  const key = `${day.value}:${shift.value}`;
-                  return (
-                    <td
-                      key={shift.value}
-                      className="border-b border-border px-2 py-2 text-center"
-                    >
-                      <span
-                        aria-label={`${t(day.labelKey)} ${t(shift.labelKey)}`}
-                        className={cn(
-                          "inline-block h-3 w-3 rounded-full",
-                          selected.has(key) ? "bg-accent" : "bg-muted",
-                        )}
-                      />
-                    </td>
-                  );
-                })}
-              </tr>
-            ))}
+            {WEEKDAYS.map((day) => {
+              const dayHours = hoursForDay(
+                contactSet.availabilityHours,
+                day.value,
+              );
+              // Show the day's times beside the dots, or "Times not given" when
+              // the day has no times recorded.
+              const timesText = dayHours
+                ? t("availability.summary.times", {
+                    earliest: formatAvailabilityTime(
+                      Number(dayHours.earliestStart),
+                    ),
+                    latest: formatAvailabilityTime(Number(dayHours.latestEnd)),
+                  })
+                : t("availability.summary.timesNotGiven");
+              return (
+                <tr key={day.value}>
+                  <th
+                    scope="row"
+                    className="border-b border-border px-2 py-2 text-left font-medium text-foreground"
+                  >
+                    {t(day.labelKey)}
+                  </th>
+                  {SHIFTS.map((shift) => {
+                    const key = `${day.value}:${shift.value}`;
+                    return (
+                      <td
+                        key={shift.value}
+                        className="border-b border-border px-2 py-2 text-center"
+                      >
+                        <span
+                          aria-label={`${t(day.labelKey)} ${t(shift.labelKey)}`}
+                          className={cn(
+                            "inline-block h-3 w-3 rounded-full",
+                            selected.has(key) ? "bg-accent" : "bg-muted",
+                          )}
+                        />
+                      </td>
+                    );
+                  })}
+                  <td
+                    data-ocid={`roadie.availability.times.${day.value}`}
+                    className="border-b border-border px-2 py-2 text-left text-xs text-muted-foreground"
+                  >
+                    {timesText}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>
@@ -1123,18 +1205,249 @@ function ChangeHistory({ id }: { id: RoadieId }) {
   );
 }
 
+/**
+ * Mark an existing roadie hourly or non-hourly. Only an hourly roadie carries a
+ * roadie number, so turning hourly off clears the number and turning it on
+ * issues the next number when the roadie has none. Admin and Store Manager may
+ * change it; every other role sees the current choice read-only.
+ */
+function HourlyControl({ roadie }: { roadie: Roadie }) {
+  const { t } = useI18n();
+  const access = useAccessState();
+  const role = access.kind === "granted" ? access.grant.role : undefined;
+  const mayEdit = canEditRoadie(role);
+  const save = useSetRoadieHourly();
+
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor="manager-hourly" className="text-xs text-muted-foreground">
+        {t("roadie.hourly.title")}
+      </Label>
+      <Select
+        value={roadie.isHourly ? "hourly" : "not-hourly"}
+        disabled={!mayEdit || save.isPending}
+        onValueChange={(next) =>
+          save.mutate({ roadieId: roadie.id, isHourly: next === "hourly" })
+        }
+      >
+        <SelectTrigger
+          id="manager-hourly"
+          data-ocid="roadie.manager.hourly.select"
+          className="touch-target w-full"
+        >
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value="hourly">{t("roadie.hourly.yes")}</SelectItem>
+          <SelectItem value="not-hourly">{t("roadie.hourly.no")}</SelectItem>
+        </SelectContent>
+      </Select>
+      <p className="text-xs text-muted-foreground">{t("roadie.hourly.hint")}</p>
+      {save.isError && (
+        <p
+          role="alert"
+          data-ocid="roadie.manager.hourly.error_state"
+          className="text-sm text-destructive"
+        >
+          {t("roadie.hourly.saveError")}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/**
+ * The Needs contact mark for one roadie. Shows the current state and its reason
+ * when it is on. A role that can approve sign-ups may turn it on or off with an
+ * optional reason of at most 200 characters; every other role sees it read-only.
+ */
+function NeedsContactPanel({ roadie }: { roadie: Roadie }) {
+  const { t } = useI18n();
+  const access = useAccessState();
+  const role = access.kind === "granted" ? access.grant.role : undefined;
+  const mayEdit = canSetNeedsContact(role);
+  const save = useSetNeedsContact();
+  const mark = roadie.needsContact;
+  const [reason, setReason] = useState(mark.reason ?? "");
+  const tooLong = reason.length > NEEDS_CONTACT_REASON_MAX;
+
+  const setActive = (active: boolean) => {
+    if (tooLong) return;
+    save.mutate({
+      roadieId: roadie.id,
+      active,
+      reason: reason.trim() === "" ? null : reason.trim(),
+    });
+  };
+
+  return (
+    <div className="space-y-3" data-ocid="roadie.needsContact.panel">
+      <div className="flex flex-wrap items-center gap-3">
+        {mark.active ? (
+          <StatusBadge tone="pending" ocid="roadie.needsContact.on_badge">
+            {t("roadie.needsContact.on")}
+          </StatusBadge>
+        ) : (
+          <StatusBadge tone="hired" ocid="roadie.needsContact.off_badge">
+            {t("roadie.needsContact.off")}
+          </StatusBadge>
+        )}
+        {mark.active && mark.reason && (
+          <span
+            data-ocid="roadie.needsContact.reason_text"
+            className="break-words text-sm text-foreground"
+          >
+            {mark.reason}
+          </span>
+        )}
+      </div>
+
+      {mayEdit ? (
+        <div className="space-y-2">
+          <p className="text-xs text-muted-foreground">
+            {t("roadie.needsContact.hint")}
+          </p>
+          <div className="space-y-1.5">
+            <Label htmlFor="needs-contact-reason">
+              {t("roadie.needsContact.reason")}
+            </Label>
+            <Input
+              id="needs-contact-reason"
+              value={reason}
+              maxLength={NEEDS_CONTACT_REASON_MAX + 40}
+              placeholder={t("roadie.needsContact.reasonPlaceholder")}
+              aria-invalid={tooLong}
+              aria-describedby={
+                tooLong ? "needs-contact-reason-error" : undefined
+              }
+              onChange={(event) => setReason(event.target.value)}
+              data-ocid="roadie.needsContact.reason_input"
+              className="touch-target"
+            />
+            {tooLong && (
+              <p
+                id="needs-contact-reason-error"
+                role="alert"
+                data-ocid="roadie.needsContact.reason_error"
+                className="text-sm text-destructive"
+              >
+                {t("roadie.needsContact.reasonTooLong", {
+                  max: NEEDS_CONTACT_REASON_MAX,
+                })}
+              </p>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              type="button"
+              className="touch-target rounded-full font-display uppercase tracking-wider"
+              disabled={save.isPending || tooLong || mark.active}
+              data-ocid="roadie.needsContact.on_button"
+              onClick={() => setActive(true)}
+            >
+              {t("roadie.needsContact.on")}
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="touch-target rounded-full"
+              disabled={save.isPending || tooLong || !mark.active}
+              data-ocid="roadie.needsContact.off_button"
+              onClick={() => setActive(false)}
+            >
+              {t("roadie.needsContact.off")}
+            </Button>
+            {save.isPending && (
+              <span className="text-sm text-muted-foreground">
+                {t("roadie.needsContact.saving")}
+              </span>
+            )}
+            {save.isSuccess && !save.isPending && (
+              <output
+                data-ocid="roadie.needsContact.success_state"
+                className="text-sm text-accent"
+              >
+                {t("roadie.needsContact.saved")}
+              </output>
+            )}
+            {save.isError && (
+              <span
+                role="alert"
+                data-ocid="roadie.needsContact.error_state"
+                className="text-sm text-destructive"
+              >
+                {t("roadie.needsContact.error")}
+              </span>
+            )}
+          </div>
+        </div>
+      ) : (
+        <p className="text-xs text-muted-foreground">
+          {t("roadie.needsContact.readOnly")}
+        </p>
+      )}
+    </div>
+  );
+}
+
 /** The manager-only tab: contact set, availability, paperwork, history. */
 export function ManagerTab({ roadie }: { roadie: Roadie }) {
   const { t } = useI18n();
   const id = roadie.id;
   const { data: contactSet, isLoading } = useContactSet(id, true);
+  const access = useAccessState();
+  const role = access.kind === "granted" ? access.grant.role : undefined;
+  const mayEditAnswers = canEditAnswers(role);
+  const setPhoto = useSetRoadiePhoto();
+  const [answersOpen, setAnswersOpen] = useState(false);
+  const [photoOpen, setPhotoOpen] = useState(false);
 
   return (
     <div className="space-y-5" data-ocid="roadie.manager.panel">
       <p className="text-sm text-muted-foreground">{t("roadie.managerOnly")}</p>
 
+      {mayEditAnswers && contactSet && (
+        <div
+          data-ocid="roadie.manager.answers_actions"
+          className="flex flex-wrap items-center gap-3 rounded-lg border border-border bg-card p-4 shadow-subtle"
+        >
+          <Button
+            type="button"
+            className="touch-target rounded-full font-display uppercase tracking-wider"
+            data-ocid="roadie.manager.edit_answers_button"
+            onClick={() => setAnswersOpen(true)}
+          >
+            <Pencil className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t("roadie.answers.edit")}
+          </Button>
+          <Button
+            type="button"
+            variant="outline"
+            className="touch-target rounded-full"
+            data-ocid="roadie.manager.adjust_photo_button"
+            onClick={() => setPhotoOpen(true)}
+          >
+            <Camera className="mr-2 h-4 w-4" aria-hidden="true" />
+            {t("roadie.answers.photo")}
+          </Button>
+          {setPhoto.isError && (
+            <span
+              role="alert"
+              data-ocid="roadie.manager.photo_error_state"
+              className="text-sm text-destructive"
+            >
+              {t("photo.crop.error")}
+            </span>
+          )}
+        </div>
+      )}
+
       <Section title={t("manager.sizes.title")} ocid="roadie.manager.sizes">
         <SizesEditor roadie={roadie} />
+      </Section>
+
+      <Section title={t("roadie.hourly.title")} ocid="roadie.manager.hourly">
+        <HourlyControl roadie={roadie} />
       </Section>
 
       <Section
@@ -1151,10 +1464,21 @@ export function ManagerTab({ roadie }: { roadie: Roadie }) {
       </Section>
 
       <Section
+        title={t("roadie.needsContact")}
+        ocid="roadie.manager.needs_contact"
+      >
+        <NeedsContactPanel roadie={roadie} />
+      </Section>
+
+      <Section
         title={t("roadie.field.orientation")}
         ocid="roadie.manager.orientation"
       >
         <OrientationSessionControl roadie={roadie} />
+      </Section>
+
+      <Section title={t("roadie.ppClass.title")} ocid="roadie.manager.pp_class">
+        <PpClassControl roadie={roadie} />
       </Section>
 
       <Section
@@ -1192,11 +1516,30 @@ export function ManagerTab({ roadie }: { roadie: Roadie }) {
         <ChangeHistory id={id} />
       </Section>
 
-      {roadie.contactSet?.dateOfBirth !== undefined && (
-        <p className="text-xs text-muted-foreground">
-          {t("roadie.field.birthday")}:{" "}
-          {formatDateOnly(roadie.contactSet.dateOfBirth)}
-        </p>
+      {mayEditAnswers && contactSet && (
+        <>
+          <EditRoadieAnswersDialog
+            roadie={roadie}
+            contactSet={contactSet}
+            open={answersOpen}
+            onOpenChange={setAnswersOpen}
+          />
+          <PhotoCropDialog
+            open={photoOpen}
+            onOpenChange={setPhotoOpen}
+            initialFile={refToFile(roadie.photoOriginal)}
+            saving={setPhoto.isPending}
+            error={setPhoto.isError}
+            onSaved={(photo) => {
+              setPhoto.mutate(
+                { id, photo },
+                {
+                  onSuccess: () => setPhotoOpen(false),
+                },
+              );
+            }}
+          />
+        </>
       )}
     </div>
   );

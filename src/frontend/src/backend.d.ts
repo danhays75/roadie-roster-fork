@@ -17,7 +17,6 @@ export interface AbsentAlertView {
     shift: Shift;
     shiftLabel: string;
     excused?: string;
-    phone?: Phone;
     photo?: PhotoRef;
     archived: boolean;
 }
@@ -52,6 +51,8 @@ export interface Approval {
 export interface ApprovalDecision {
     orientationEventId?: EventId;
     mainPositionId: PositionId;
+    isHourly?: boolean;
+    ppClassEventId?: EventId;
     crewId?: CrewId;
     secondPositionId?: PositionId;
     startDate?: DateOnly;
@@ -101,6 +102,11 @@ export interface AttendanceRecord {
     recordedBy: Principal;
     shift?: Shift;
     state: AttendanceState;
+}
+export interface AvailabilityHours {
+    day: Weekday;
+    earliestStart: bigint;
+    latestEnd: bigint;
 }
 export interface AvailabilitySlot {
     day: Weekday;
@@ -169,14 +175,13 @@ export interface ContactSet {
     managerSignedAt?: Timestamp;
     managerSignedBy?: Principal;
     availabilitySignedAt?: Timestamp;
-    dateOfBirth: DateOnly;
+    is18OrOlder: boolean;
     email: Email;
     availabilitySignature?: SignatureRef;
     availability: Array<AvailabilitySlot>;
     availabilityResignPending: boolean;
-    emergencyContactPhone: Phone;
-    emergencyContactName: string;
-    phone: Phone;
+    is21OrOlder: boolean;
+    availabilityHours: Array<AvailabilityHours>;
     managerSignature?: SignatureRef;
 }
 export interface CoverageCell {
@@ -371,21 +376,23 @@ export interface ExportData {
 }
 export interface ExportRow {
     dateHired?: DateOnly;
+    needsContactReason?: string;
     favoriteSnack?: string;
-    dateOfBirth?: DateOnly;
     availabilityByDay: Array<[Weekday, Array<Shift>]>;
     name: string;
     onboardingComplete: boolean;
+    is18OrOlder?: boolean;
     favoriteTeam?: string;
     email?: Email;
     availability: Array<Shift>;
     foodHandlers: boolean;
     favoriteDrink?: string;
+    is21OrOlder?: boolean;
     shirtSize?: string;
-    emergencyContactPhone?: Phone;
-    emergencyContactName?: string;
+    availabilityHours?: string;
     policiesComplete: boolean;
-    phone?: Phone;
+    ppClassStart?: DateTime;
+    needsContact: boolean;
     alcoholCert: boolean;
     favoriteColor?: string;
     weekdayLunch?: boolean;
@@ -567,6 +574,7 @@ export interface MyCrewRoadieRow {
     absentToday: boolean;
     checkIns: Array<WeeklyCheckIn>;
     photo?: PhotoRef;
+    needsContact: boolean;
 }
 export interface MyCrewView {
     roadies: Array<MyCrewRoadieRow>;
@@ -579,6 +587,12 @@ export interface MyGroupView {
     shift: Shift;
     shiftLabel: string;
     capacity: bigint;
+}
+export interface NeedsContact {
+    active: boolean;
+    setAt?: Timestamp;
+    setBy?: Principal;
+    reason?: string;
 }
 export interface NextEventView {
     eventId: EventId;
@@ -729,6 +743,22 @@ export interface PositionOption {
     id: PositionId;
     name: string;
 }
+export interface PpClassListItem {
+    id: EventId;
+    end?: DateTime;
+    name: string;
+    start: DateTime;
+    seatsTaken: bigint;
+    seatsLeft: bigint;
+}
+export interface PpClassOption {
+    id: EventId;
+    end?: DateTime;
+    name: string;
+    start: DateTime;
+    seatsTaken: bigint;
+    seatsLeft: bigint;
+}
 export interface PretendDate {
     day: DateOnly;
     shift: DemoShift;
@@ -803,10 +833,14 @@ export interface Roadie {
     mainPositionId: PositionId;
     demoPhotoUrl?: string;
     crossTrainedPositionId?: PositionId;
+    roadieNumber?: bigint;
+    isHourly: boolean;
     hireDate?: Timestamp;
     corporateEmployeeId?: string;
     contactSet?: ContactSet;
     isDemo: boolean;
+    ppClassEventId?: EventId;
+    photoOriginal?: PhotoRef;
     crewId?: CrewId;
     stage?: RoadieStage;
     rosterState: RosterState;
@@ -820,6 +854,7 @@ export interface Roadie {
     hiredAt: Timestamp;
     secondPositionId?: PositionId;
     profile: RoadieProfile;
+    needsContact: NeedsContact;
     startDate?: DateOnly;
     archivedAt?: Timestamp;
 }
@@ -963,9 +998,12 @@ export interface SignupSubmission {
     status: SignupStatus;
     signature?: SignatureRef;
     demoPhotoUrl?: string;
+    isHourly: boolean;
     contactSet: ContactSet;
     submittedAt: Timestamp;
     isDemo: boolean;
+    ppClassEventId?: EventId;
+    photoOriginal?: PhotoRef;
     photo?: PhotoRef;
     profile: RoadieProfile;
 }
@@ -1011,6 +1049,7 @@ export interface StoreDemoView {
     timeZone: TimeZone;
 }
 export interface StoreInfo {
+    ppClassSize: bigint;
     amShiftEnd: TimeOfDay;
     pmShiftStart: TimeOfDay;
     storeNumber: string;
@@ -1277,6 +1316,7 @@ export enum EventKind {
     deadline = "deadline",
     friendsAndFamily = "friendsAndFamily",
     openingDay = "openingDay",
+    ppClass = "ppClass",
     trainingDay = "trainingDay",
     orientation = "orientation"
 }
@@ -1576,6 +1616,11 @@ export interface backendInterface {
      */
     downloadStoreTemplate(): Promise<StoreTemplateFile>;
     /**
+     * / Edit a roadie's kiosk sign-up answers (Managing Partner only). Merges only
+     * / the fields the caller changed, keeping the photo and both signatures.
+     */
+    editRoadieAnswers(id: RoadieId, profile: RoadieProfile, contactSet: ContactSet): Promise<void>;
+    /**
      * / End a page visit, storing its duration.
      */
     endActivityPageView(sessionId: SessionId, pageVisitId: PageVisitId): Promise<void>;
@@ -1845,6 +1890,12 @@ export interface backendInterface {
      */
     listAlerts(): Promise<Array<Alert>>;
     /**
+     * / List every P&P class, past and upcoming, sorted by start, with seat
+     * / counts. Readable by the manager roles; refused for Kiosk, Integration,
+     * / unregistered and anonymous callers. No people data.
+     */
+    listAllPpClasses(): Promise<Array<PpClassListItem>>;
+    /**
      * / List the at-risk roadies (2+ can't-go answers or attended-no marks across
      * / non-cancelled events) for the Dashboard Needs attention row.
      */
@@ -1917,6 +1968,12 @@ export interface backendInterface {
      * / List all positions.
      */
     listPositions(): Promise<Array<Position>>;
+    /**
+     * / List the upcoming P&P class options (id, name, start, end, seats taken and
+     * / seats left) for the kiosk picker and the manager class dropdown. Readable
+     * / by Kiosk, Store Manager, Managing Partner and Admin. No people data.
+     */
+    listPpClassOptions(): Promise<Array<PpClassOption>>;
     /**
      * / List roadie cards visible to the caller.
      */
@@ -2151,6 +2208,12 @@ export interface backendInterface {
      */
     setLeaderTalkAttendance(id: LeaderTalkId, name: string, attendees: Array<RoadieId>): Promise<void>;
     /**
+     * / Set the "Needs contact" mark on a roadie (any role that can approve
+     * / sign-ups). `reason` is an optional short note of at most 200 characters.
+     * / Logged.
+     */
+    setNeedsContact(id: RoadieId, active: boolean, reason: string | null): Promise<void>;
+    /**
      * / Set or clear the Finish-by date (Managing Partner and Admins only).
      */
     setOpeningQuestionFinishBy(finishBy: DateOnly | null): Promise<void>;
@@ -2182,6 +2245,23 @@ export interface backendInterface {
      */
     setPretendDate(pretendDate: PretendDate | null): Promise<DemoActionResult>;
     /**
+     * / Set whether a roadie is an hourly employee (Admin/Store Manager only).
+     * / Only hourly roadies are issued a roadie number; a non-hourly person never
+     * / receives one and never consumes a number in the sequence. Logged.
+     */
+    setRoadieHourly(id: RoadieId, isHourly: boolean): Promise<void>;
+    /**
+     * / Set a roadie's cropped photo (Managing Partner only), keeping the
+     * / uncropped original in `photoOriginal`.
+     */
+    setRoadiePhoto(id: RoadieId, photo: PhotoRef): Promise<void>;
+    /**
+     * / Set or clear a roadie's P&P class (Admin, Managing Partner, Store Manager,
+     * / Training Manager, Kitchen Manager or Service Manager). Managers may
+     * / overbook a full class. Logged.
+     */
+    setRoadiePpClass(id: RoadieId, eventId: EventId | null): Promise<void>;
+    /**
      * / Start a page visit within a session and return its id.
      */
     startActivityPageView(sessionId: SessionId, pageName: string, recordLabel: string | null): Promise<PageVisitId>;
@@ -2192,7 +2272,7 @@ export interface backendInterface {
     /**
      * / Submit a new sign-up from the kiosk (Kiosk, Store Manager or Admin only).
      */
-    submitSignup(profile: RoadieProfile, photo: PhotoRef | null, signature: SignatureRef | null, contactSet: ContactSet): Promise<SignupId>;
+    submitSignup(profile: RoadieProfile, photo: PhotoRef | null, photoOriginal: PhotoRef | null, signature: SignatureRef | null, contactSet: ContactSet, ppClassEventId: EventId | null, isHourly: boolean): Promise<SignupId>;
     /**
      * / Store the signed-in caller's staff profile on their pending request. The
      * / caller must already have a pending request (created by `requestAccess`).
@@ -2232,6 +2312,12 @@ export interface backendInterface {
      * / Update the daily-email setting (Admin only).
      */
     updateOpeningQuestionEmailSettings(settings: EmailSettings): Promise<void>;
+    /**
+     * / Edit a pending sign-up's answers (Managing Partner only). Works only while
+     * / the sign-up is still pending; keeps the photo and the roadie's signature,
+     * / and accepts an optional replacement photo.
+     */
+    updatePendingSignup(id: SignupId, profile: RoadieProfile, contactSet: ContactSet, photo: PhotoRef | null): Promise<void>;
     /**
      * / Update a position (Admin only).
      */

@@ -31,6 +31,9 @@ const RECRUITING_SHEET = "Recruiting Locations";
 const OVERVIEW_SHEET = "Staff Pars and Overview";
 const COVERAGE_SHEET = "Shift Coverage";
 
+/** The default store zone, matching the backend's `defaultTimeZone`. */
+const DEFAULT_STORE_TIME_ZONE = "America/Chicago";
+
 /** The recruiting-locations headers, written with no rows beneath them. */
 const RECRUITING_HEADERS = ["Location", "Address", "Contact", "Phone", "Notes"];
 
@@ -235,6 +238,15 @@ function yesMark(value: boolean): string {
   return value ? "Y" : "";
 }
 
+/**
+ * The two age answers as a cell value: "Yes"/"No" when answered, blank when the
+ * roadie has no saved answer.
+ */
+function ageAnswer(value: boolean | undefined): string {
+  if (value === undefined) return "";
+  return value ? "Yes" : "No";
+}
+
 /** The UTC calendar day of a date, as a day number since the epoch. */
 function utcDayNumber(date: Date): number {
   return Math.floor(
@@ -321,6 +333,35 @@ function tickedDate(
   return entry ? excelDate(entry.date) : null;
 }
 
+/**
+ * The P&P date: the date the Policies & Procedures item was ticked when it is
+ * ticked, otherwise the store-local calendar date of the roadie's picked P&P
+ * class. Returns null when neither is available.
+ */
+function ppDate(
+  checkoff: OrientationCheckoff | undefined,
+  itemId: string,
+  ppClassStart: bigint | undefined,
+  timeZone: string,
+): Date | null {
+  const ticked = tickedDate(checkoff, itemId);
+  if (ticked) return ticked;
+  if (ppClassStart === undefined) return null;
+  const start = excelTimestamp(ppClassStart);
+  if (!start) return null;
+  // Reduce the class start to its store-local calendar day as a UTC midnight,
+  // so the cell reads the same day the class is held on.
+  const parts = new Intl.DateTimeFormat("en-US", {
+    timeZone,
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+  }).formatToParts(start);
+  const get = (type: string) =>
+    Number(parts.find((part) => part.type === type)?.value ?? "0");
+  return new Date(Date.UTC(get("year"), get("month") - 1, get("day")));
+}
+
 /** The pay setup choice for a roadie, from the orientation check-off. */
 function paySetupOf(checkoff: OrientationCheckoff | undefined): PaySetupEnum {
   return checkoff?.paySetup ?? PaySetupEnum.notSet;
@@ -339,7 +380,8 @@ function blockHeaders(
     "Date hired",
     "Wkdy Lunch (Y)",
     "Shirt size",
-    "Phone",
+    "18 or older",
+    "21 or older",
     "Onboarding date complete",
     "Onboarding pay",
     "Direct deposit (Y)",
@@ -376,6 +418,7 @@ function blockRow(
   isAlcohol: boolean,
   weekStarts: Date[],
   paidItemIds: PeopleMatrixExtras["paidItemIds"],
+  timeZone: string,
 ): Array<string | number | Date | null> {
   const cells: Array<string | number | Date | null> = [index + 1];
   if (isServer) {
@@ -389,12 +432,13 @@ function blockRow(
     excelDate(row.dateHired),
     yesMark(row.weekdayLunch ?? false),
     row.shirtSize ?? "",
-    row.phone ?? "",
+    ageAnswer(row.is18OrOlder),
+    ageAnswer(row.is21OrOlder),
     tickedDate(checkoff, paidItemIds.onboarding),
     paidDate(checkoff, paidItemIds.onboarding),
     yesMark(paySetup === PaySetupEnum.directDeposit),
     yesMark(paySetup === PaySetupEnum.payCard),
-    tickedDate(checkoff, paidItemIds.policies),
+    ppDate(checkoff, paidItemIds.policies, row.ppClassStart, timeZone),
     paidDate(checkoff, paidItemIds.policies),
   );
   if (isAlcohol) {
@@ -427,6 +471,7 @@ function addBlock(
   isServer: boolean,
   isAlcohol: boolean,
   weekStarts: Date[],
+  timeZone: string,
 ): void {
   const titleRow = sheet.addRow([title]);
   titleRow.font = { bold: true, size: 12 };
@@ -448,6 +493,7 @@ function addBlock(
         isAlcohol,
         weekStarts,
         extras.paidItemIds,
+        timeZone,
       ),
     );
   });
@@ -615,13 +661,23 @@ function addPositionSheet(
   data: ExportData,
   extras: PeopleMatrixExtras,
   weekStarts: Date[],
+  timeZone: string,
 ): void {
   const sheet = workbook.addWorksheet(entry.sheet);
   const isServer = entry.sheet === "Servers";
   const isAlcohol = entry.sheet === "Servers" || entry.sheet === "Bartenders";
   for (const block of entry.blocks) {
     const rows = rowsForPosition(data, block.position);
-    addBlock(sheet, block.title, rows, extras, isServer, isAlcohol, weekStarts);
+    addBlock(
+      sheet,
+      block.title,
+      rows,
+      extras,
+      isServer,
+      isAlcohol,
+      weekStarts,
+      timeZone,
+    );
   }
 }
 
@@ -734,6 +790,7 @@ export function buildPeopleMatrixWorkbook(
   data: ExportData,
   coverage: CoverageView | null | undefined,
   extras: PeopleMatrixExtras,
+  timeZone: string = DEFAULT_STORE_TIME_ZONE,
 ): ExcelJS.Workbook {
   const workbook = new ExcelJS.Workbook();
   workbook.creator = "Roadie";
@@ -743,7 +800,7 @@ export function buildPeopleMatrixWorkbook(
   addRecruitingSheet(workbook);
   addOverviewSheet(workbook, data, extras, unmapped);
   for (const entry of POSITION_SHEETS) {
-    addPositionSheet(workbook, entry, data, extras, weekStarts);
+    addPositionSheet(workbook, entry, data, extras, weekStarts, timeZone);
   }
   const used = new Set(
     workbook.worksheets.map((sheet) => sheet.name.toLowerCase()),
@@ -758,6 +815,7 @@ export function buildPeopleMatrixWorkbook(
       false,
       false,
       weekStarts,
+      timeZone,
     );
   }
   addCoverageSheet(workbook, coverage);
@@ -769,8 +827,9 @@ export async function peopleMatrixToBlob(
   data: ExportData,
   coverage: CoverageView | null | undefined,
   extras: PeopleMatrixExtras,
+  timeZone: string = DEFAULT_STORE_TIME_ZONE,
 ): Promise<Blob> {
-  const workbook = buildPeopleMatrixWorkbook(data, coverage, extras);
+  const workbook = buildPeopleMatrixWorkbook(data, coverage, extras, timeZone);
   const buffer = await workbook.xlsx.writeBuffer();
   return new Blob([buffer], {
     type: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -795,8 +854,9 @@ export async function downloadPeopleMatrix(
   coverage: CoverageView | null | undefined,
   extras: PeopleMatrixExtras,
   filename: string,
+  timeZone: string = DEFAULT_STORE_TIME_ZONE,
 ): Promise<void> {
-  const blob = await peopleMatrixToBlob(data, coverage, extras);
+  const blob = await peopleMatrixToBlob(data, coverage, extras, timeZone);
 
   if (isIosDevice()) {
     const file = new File([blob], filename, { type: blob.type });

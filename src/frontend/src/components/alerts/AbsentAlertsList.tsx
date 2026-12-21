@@ -5,42 +5,26 @@ import { ExcuseAlertDialog } from "@/components/alerts/ExcuseAlertDialog";
 import { MoveAlertDialog } from "@/components/alerts/MoveAlertDialog";
 import { RoadiePhoto } from "@/components/roadie/RoadiePhoto";
 import { Button } from "@/components/ui/button";
-import { canSeeAbsentAlerts, canSeeContactInfo } from "@/hooks/useAccess";
+import { canSeeAbsentAlerts } from "@/hooks/useAccess";
 import { useI18n } from "@/hooks/useI18n";
 import { useAbsentAlerts } from "@/hooks/useQueries";
 import { formatTimestamp } from "@/lib/format";
 import { cn } from "@/lib/utils";
-import {
-  Archive,
-  CalendarClock,
-  MessageSquare,
-  Phone,
-  UserCheck,
-} from "lucide-react";
+import { Archive, CalendarClock, UserCheck } from "lucide-react";
 import { useState } from "react";
 
-/** Whether the given role may see the Call and Text contact actions. */
-function canContact(role: Role | undefined): boolean {
-  return canSeeContactInfo(role);
-}
-
-/** One absent roadie: photo, name, shift, contact links and alert actions. */
+/** One absent roadie: photo, name, shift and alert actions. */
 function AbsentAlertCard({
   alert,
   index,
-  role,
 }: {
   alert: AbsentAlertView;
   index: number;
-  role: Role | undefined;
 }) {
   const { t } = useI18n();
   const [excuseOpen, setExcuseOpen] = useState(false);
   const [archiveOpen, setArchiveOpen] = useState(false);
   const [moveOpen, setMoveOpen] = useState(false);
-
-  const showContact = canContact(role) && !!alert.phone;
-  const phone = alert.phone ?? "";
 
   return (
     <li
@@ -108,39 +92,6 @@ function AbsentAlertCard({
           </p>
         )}
 
-        {showContact && (
-          <div
-            data-ocid={`alerts.item.${index}.contact`}
-            className="flex flex-wrap items-center gap-2"
-          >
-            <span className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
-              {t("today.alerts.contact")}
-            </span>
-            <Button
-              asChild
-              variant="outline"
-              className="touch-target"
-              data-ocid={`alerts.item.${index}.call_button`}
-            >
-              <a href={`tel:${phone}`}>
-                <Phone className="mr-2 h-4 w-4" aria-hidden="true" />
-                {t("today.alerts.call")}
-              </a>
-            </Button>
-            <Button
-              asChild
-              variant="outline"
-              className="touch-target"
-              data-ocid={`alerts.item.${index}.text_button`}
-            >
-              <a href={`sms:${phone}`}>
-                <MessageSquare className="mr-2 h-4 w-4" aria-hidden="true" />
-                {t("today.alerts.text")}
-              </a>
-            </Button>
-          </div>
-        )}
-
         <div
           data-ocid={`alerts.item.${index}.actions`}
           className="flex flex-wrap items-center gap-2"
@@ -202,10 +153,8 @@ function AbsentAlertCard({
 
 /**
  * The absent alerts list for Admin, Store Manager and Training Manager: each
- * absent roadie with their photo, name and shift, plus the alert actions. Call
- * and Text render only for Admin and Store Manager, using the roadie's contact
- * phone as tel: and sms: links. The caller passes `role` so the contact actions
- * are gated; the backend enforces the same boundary.
+ * absent roadie with their photo, name and shift, plus the alert actions. No
+ * contact information is shown here.
  */
 export function AbsentAlertsList({
   role,
@@ -268,7 +217,6 @@ export function AbsentAlertsList({
               key={alert.id.toString()}
               alert={alert}
               index={index}
-              role={role}
             />
           ))}
         </ul>

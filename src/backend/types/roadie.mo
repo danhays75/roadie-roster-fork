@@ -55,13 +55,21 @@ module {
   /// The contact set — visible only to Admin and Store Manager. Every signature
   /// lives here so non-managers never receive one: the roadie's drawn
   /// availability signature and the manager's separate approval signature.
+  /// Date of birth, phone and emergency contact are no longer collected; the
+  /// two age answers replace the date-of-birth age check.
   public type ContactSet = {
-    phone : Common.Phone;
     email : Common.Email;
-    emergencyContactName : Text;
-    emergencyContactPhone : Common.Phone;
-    dateOfBirth : Common.DateOnly;
+    /// "Are you 18 or older?" — true means yes.
+    is18OrOlder : Bool;
+    /// "Are you 21 or older?" — true means yes; false when the 18 answer is No.
+    is21OrOlder : Bool;
     availability : [AvailabilitySlot];
+    /// Optional per-day earliest start and latest finish times, stored as
+    /// minutes after midnight of that day. Times after midnight are stored as
+    /// 1440 or more (1:00 AM = 1500). Empty when no times were given. The
+    /// existing AM/PM `availability` list is unchanged and still drives
+    /// coverage, the People Matrix and every export.
+    availabilityHours : [AvailabilityHours];
     availabilitySignature : ?Common.SignatureRef;
     availabilitySignedAt : ?Common.Timestamp;
     availabilityResignPending : Bool;
@@ -74,6 +82,15 @@ module {
   public type AvailabilitySlot = {
     day : Common.Weekday;
     shift : Common.Shift;
+  };
+
+  /// One day's earliest start and latest finish, in minutes after midnight of
+  /// that day. `latestEnd` is later than `earliestStart`; times after midnight
+  /// count as later and are stored as 1440 or more (1:00 AM = 1500).
+  public type AvailabilityHours = {
+    day : Common.Weekday;
+    earliestStart : Nat;
+    latestEnd : Nat;
   };
 
   /// The non-contact profile fields shown on the card back.
@@ -96,15 +113,30 @@ module {
     weekdayLunch : ?Bool;
   };
 
+  /// The "Needs contact" mark on a roadie: an on/off flag, an optional short
+  /// reason (at most 200 characters), who set it and when. Set by any manager
+  /// role that can approve sign-ups.
+  public type NeedsContact = {
+    active : Bool;
+    reason : ?Text;
+    setBy : ?Principal;
+    setAt : ?Common.Timestamp;
+  };
+
   /// A roadie card. `isMinor`, `birthdayMonthDay` and `stage` are non-sensitive
   /// derived values so the card back can show the birthday, a Minor badge and
-  /// the hiring stage without exposing the date of birth (which stays in the
-  /// contact set). `stage` is recomputed on every read and never set by hand;
-  /// it is null for an archived roadie, which is shown as Former.
+  /// the hiring stage without exposing the date of birth. `isMinor` now means
+  /// the "18 or older" answer is No. `stage` is recomputed on every read and
+  /// never set by hand; it is null for an archived roadie, which is shown as
+  /// Former.
   public type Roadie = {
     id : Common.RoadieId;
     profile : RoadieProfile;
     photo : ?Common.PhotoRef;
+    /// The uncropped original photo, kept so the current photo can be
+    /// re-cropped later without losing detail. Null for records that never had
+    /// a crop; their original is simply the current photo.
+    photoOriginal : ?Common.PhotoRef;
     /// Demo-only photo URL. Set only by Load demo data; null for every real
     /// record. Used as the image when `photo` is absent.
     demoPhotoUrl : ?Text;
@@ -113,12 +145,16 @@ module {
     crossTrainedPositionId : ?Common.PositionId;
     crewId : ?Common.CrewId;
     orientationEventId : ?Common.EventId;
+    /// The roadie's picked P&P class event, or null when none is picked.
+    ppClassEventId : ?Common.EventId;
     startDate : ?Common.DateOnly;
     status : RoadieStatus;
     corporateEmployeeId : ?Text;
     contactSet : ?ContactSet;
     isMinor : Bool;
     birthdayMonthDay : ?Text;
+    /// The "Needs contact" mark. Always present; `active` is false when unset.
+    needsContact : NeedsContact;
     archivedReason : ?ArchiveReason;
     archivedAt : ?Common.Timestamp;
     hiredAt : Common.Timestamp;
@@ -145,6 +181,17 @@ module {
     /// The roadie's weekly check-in list, newest week first. One entry per
     /// week; a later check-in in the same week replaces that week's entry.
     checkIns : [WeeklyCheckIn];
+    /// The permanent roadie number, assigned in hire order when the roadie is
+    /// hired and never reused or changed. Null for demo roadies, for any roadie
+    /// that has not been hired, and for every non-hourly person (managers,
+    /// trainers, admins and any other non-hourly role), who never receive a
+    /// number and never consume one in the sequence.
+    roadieNumber : ?Nat;
+    /// Whether this roadie is an hourly employee. Only hourly roadies are
+    /// issued a roadie number; a non-hourly person is never issued one and never
+    /// advances the sequence. Defaults to true for existing records so the
+    /// already-numbered hourly roadies keep their numbers.
+    isHourly : Bool;
   };
 
   /// A crew. `leaderPrincipal` is the approved manager who owns the crew, or

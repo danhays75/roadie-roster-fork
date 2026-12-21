@@ -104,6 +104,9 @@ module {
 
   func finalSignOffs() : Map.Map<Common.RoadieId, Phase23.FinalSignOff> = Map.empty<Common.RoadieId, Phase23.FinalSignOff>();
 
+  // An empty schedule: no P&P class is picked, so ppClassStart is 0.
+  func emptySchedule() : Map.Map<Common.EventId, Store.ScheduleEvent> = Map.empty<Common.EventId, Store.ScheduleEvent>();
+
   // --- Roadies ---
 
   public func testRoadieManagerSeesAll() : Bool {
@@ -115,7 +118,7 @@ module {
 
   // The owner column is the roadie id as plain text, never a principal.
   public func testRoadieRowBuiltWithoutCaller() : Bool {
-    let row = OqlLib.roadieRow(finalSignOffs(), roadie1());
+    let row = OqlLib.roadieRow(finalSignOffs(), emptySchedule(), roadie1());
     row.id == 1 and row.owner == "1" and row.name == "Roadie 1" and not row.isDemo;
   };
 
@@ -327,8 +330,8 @@ module {
     let demoAttendance = Fixtures.attendance(9, 9, #present, true);
     let demoInvite = Fixtures.invite(9, 9, true);
     let demoRoadieMap = Fixtures.roadies([demoRoadie]);
-    OqlLib.roadieRow(finalSignOffs(), demoRoadie).isDemo
-      and OqlLib.pendingSignupRow(demoSignup).isDemo
+    OqlLib.roadieRow(finalSignOffs(), emptySchedule(), demoRoadie).isDemo
+      and OqlLib.pendingSignupRow(emptySchedule(), demoSignup).isDemo
       and OqlLib.crewEventRow(demoEvent).isDemo
       and (switch (OqlLib.trainerNoteRow(accessGrants(), demoRoadieMap, demoNote)) { case (?n) n.isDemo; case null false })
       and OqlLib.attendanceRow(9, demoAttendance).isDemo
@@ -382,6 +385,58 @@ module {
       and not OqlLib.canSeeRoadie(accessGrants(), demo, anonymous(), roadie1());
   };
 
+  // --- P&P class entity ---
+
+  // A P&P class event starting at `start`.
+  func ppEvent(id : Common.EventId, start : Common.DateTime) : Store.ScheduleEvent = {
+    id;
+    kind = #ppClass;
+    name = "P&P Class";
+    start;
+    end = ?(start + 7_200_000_000_000);
+  };
+
+  // ppClassRow counts pending sign-ups that picked the class plus non-archived
+  // roadies assigned to it; seatsLeft is the class size minus seatsTaken.
+  public func testPpClassRowSeatCounts() : Bool {
+    let event = ppEvent(7, 5_000);
+    let roadies = Fixtures.roadies([
+      { Fixtures.roadie(1, 1, #active, false) with ppClassEventId = ?7 },
+      { Fixtures.roadie(2, 1, #archived, false) with ppClassEventId = ?7 },
+    ]);
+    let signups = Map.empty<Common.SignupId, Signup.SignupSubmission>();
+    signups.add(10, { Fixtures.signup(10, false) with ppClassEventId = ?7 });
+    let row = OqlLib.ppClassRow(roadies, signups, false, 3, event);
+    // Roadie 1 (active) + signup 10 (pending) = 2; archived roadie 2 excluded.
+    row.id == 7 and row.seatsTaken == 2 and row.seatsLeft == 1 and row.start == 5_000;
+  };
+
+  // A full class reports seatsLeft 0.
+  public func testPpClassRowFull() : Bool {
+    let event = ppEvent(7, 5_000);
+    let roadies = Fixtures.roadies([
+      { Fixtures.roadie(1, 1, #active, false) with ppClassEventId = ?7 },
+      { Fixtures.roadie(2, 1, #active, false) with ppClassEventId = ?7 },
+    ]);
+    let row = OqlLib.ppClassRow(roadies, Map.empty<Common.SignupId, Signup.SignupSubmission>(), false, 2, event);
+    row.seatsTaken == 2 and row.seatsLeft == 0;
+  };
+
+  // The roadie and pending sign-up rows resolve the picked class start from the
+  // schedule, and report 0 when no class is picked.
+  public func testPpClassStartResolvedOnRows() : Bool {
+    let sched = Map.empty<Common.EventId, Store.ScheduleEvent>();
+    sched.add(7, ppEvent(7, 5_000));
+    let picked = { Fixtures.roadie(1, 1, #active, false) with ppClassEventId = ?7 };
+    let none = Fixtures.roadie(2, 1, #active, false);
+    let pickedSignup = { Fixtures.signup(10, false) with ppClassEventId = ?7 };
+    let noneSignup = Fixtures.signup(11, false);
+    OqlLib.roadieRow(finalSignOffs(), sched, picked).ppClassStart == 5_000
+      and OqlLib.roadieRow(finalSignOffs(), sched, none).ppClassStart == 0
+      and OqlLib.pendingSignupRow(sched, pickedSignup).ppClassStart == 5_000
+      and OqlLib.pendingSignupRow(sched, noneSignup).ppClassStart == 0;
+  };
+
   // --- myAccess ---
 
   // A caller with a grant gets exactly one row for their own principal, with
@@ -425,5 +480,47 @@ module {
     let mine = OqlLib.myAccessRow(accessGrants(), admin());
     let theirs = OqlLib.myAccessRow(accessGrants(), storeManager());
     mine.owner == admin().toText() and theirs.owner == storeManager().toText() and mine.owner != theirs.owner;
+  };
+
+  // --- Age answers and the Needs contact mark ---
+
+  // The roadie row carries the two age answers from the contact set and the
+  // Needs contact flag from the roadie's mark.
+  public func testRoadieRowCarriesAgeAnswersAndNeedsContact() : Bool {
+    let base = Fixtures.roadie(1, 1, #active, false);
+    let contact : Roadie.ContactSet = {
+      email = "a@example.com";
+      is18OrOlder = true;
+      is21OrOlder = false;
+      availability = [];
+      availabilityHours = [];
+      availabilitySignature = null;
+      availabilitySignedAt = null;
+      availabilityResignPending = false;
+      managerSignature = null;
+      managerSignedAt = null;
+      managerSignedBy = null;
+    };
+    let marked = {
+      base with
+      contactSet = ?contact;
+      needsContact = { active = true; reason = ?"Call back"; setBy = null; setAt = null };
+    };
+    let row = OqlLib.roadieRow(finalSignOffs(), emptySchedule(), marked);
+    row.is18OrOlder and not row.is21OrOlder and row.needsContact;
+  };
+
+  // A roadie with no contact set reports both age answers as false and no mark.
+  public func testRoadieRowDefaultsAgeAnswersAndNeedsContact() : Bool {
+    let row = OqlLib.roadieRow(finalSignOffs(), emptySchedule(), Fixtures.roadie(2, 1, #active, false));
+    not row.is18OrOlder and not row.is21OrOlder and not row.needsContact;
+  };
+
+  // The pending sign-up row carries the two age answers from its contact set.
+  public func testPendingSignupRowCarriesAgeAnswers() : Bool {
+    let base = Fixtures.signup(10, false);
+    let contact = { base.contactSet with is18OrOlder = false; is21OrOlder = false };
+    let row = OqlLib.pendingSignupRow(emptySchedule(), { base with contactSet = contact });
+    not row.is18OrOlder and not row.is21OrOlder;
   };
 };

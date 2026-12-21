@@ -46,7 +46,7 @@ export const MAX_UPLOAD_BYTES = 300 * 1024;
 const IMAGE_LOAD_TIMEOUT_MS = 500;
 
 /** Load a `File` into an `HTMLImageElement` for canvas re-encoding. */
-function loadImage(file: File): Promise<HTMLImageElement> {
+export function loadImage(file: File): Promise<HTMLImageElement> {
   return new Promise((resolve, reject) => {
     const url = URL.createObjectURL(file);
     const image = new Image();
@@ -113,6 +113,101 @@ export async function resizeImageFile(file: File): Promise<File> {
   if (!blob) return file;
   const name = file.name.replace(/\.[^.]+$/, "") || "upload";
   return new File([blob], `${name}.jpg`, { type: "image/jpeg" });
+}
+
+/** The longest edge, in pixels, an uncropped original photo is kept at. */
+export const ORIGINAL_UPLOAD_EDGE = 1440;
+/** The largest photo, in bytes, the kiosk accepts before refusing it. */
+export const MAX_PHOTO_BYTES = 20 * 1024 * 1024;
+
+/**
+ * The image types the kiosk accepts. HEIC/HEIF are listed so an iPhone offers
+ * them; the browser decodes them only where it can, and an undecodable file
+ * surfaces the friendly read-failure message.
+ */
+export const PHOTO_ACCEPT =
+  "image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif";
+
+/**
+ * Whether a picked file is a photo the kiosk accepts: an image type, or a
+ * HEIC/HEIF file whose browser-reported type is empty or generic.
+ */
+export function isAcceptedPhoto(file: File): boolean {
+  if (file.type.startsWith("image/")) return true;
+  return /\.(heic|heif)$/i.test(file.name);
+}
+
+/**
+ * Downscale a photo so its longest edge is at most `ORIGINAL_UPLOAD_EDGE`
+ * (1440), re-encoding it as JPEG. A photo already within the limit is returned
+ * unchanged. Falls back to the original file when the browser cannot decode or
+ * re-encode it, so a large phone photo is never uploaded at full size.
+ */
+export async function shrinkOriginalPhoto(file: File): Promise<File> {
+  let image: HTMLImageElement;
+  try {
+    image = await loadImage(file);
+  } catch {
+    return file;
+  }
+  const longest = Math.max(image.naturalWidth, image.naturalHeight);
+  if (longest <= ORIGINAL_UPLOAD_EDGE) return file;
+  const scale = ORIGINAL_UPLOAD_EDGE / longest;
+  const width = Math.max(1, Math.round(image.naturalWidth * scale));
+  const height = Math.max(1, Math.round(image.naturalHeight * scale));
+  const blob = await encodeCanvas(image, width, height, UPLOAD_JPEG_QUALITY);
+  if (!blob) return file;
+  const name = file.name.replace(/\.[^.]+$/, "") || "photo";
+  return new File([blob], `${name}-original.jpg`, { type: "image/jpeg" });
+}
+
+/** The square edge, in pixels, a cropped roadie photo is saved at. */
+export const CROP_OUTPUT_EDGE = 1080;
+
+/** The source rectangle (in image pixels) and zoom used to crop a photo. */
+export interface CropRect {
+  /** Left edge of the square crop, in source pixels. */
+  x: number;
+  /** Top edge of the square crop, in source pixels. */
+  y: number;
+  /** The square edge length, in source pixels. */
+  size: number;
+}
+
+/**
+ * Render a square crop of a loaded image to a 1080×1080 JPEG `File`. The crop
+ * rectangle is in the image's natural pixel space, so the caller maps its
+ * on-screen drag/zoom into that space. Falls back to the original file when the
+ * browser cannot decode or re-encode it.
+ */
+export async function cropImageToSquare(
+  file: File,
+  rect: CropRect,
+  edge = CROP_OUTPUT_EDGE,
+): Promise<File> {
+  let image: HTMLImageElement;
+  try {
+    image = await loadImage(file);
+  } catch {
+    return file;
+  }
+  const canvas = document.createElement("canvas");
+  canvas.width = edge;
+  canvas.height = edge;
+  const ctx = canvas.getContext("2d");
+  if (!ctx) return file;
+  ctx.imageSmoothingQuality = "high";
+  ctx.drawImage(image, rect.x, rect.y, rect.size, rect.size, 0, 0, edge, edge);
+  const blob = await new Promise<Blob | null>((resolve) => {
+    canvas.toBlob(
+      (result) => resolve(result),
+      "image/jpeg",
+      UPLOAD_JPEG_QUALITY,
+    );
+  });
+  if (!blob) return file;
+  const name = file.name.replace(/\.[^.]+$/, "") || "photo";
+  return new File([blob], `${name}-square.jpg`, { type: "image/jpeg" });
 }
 
 /** Motoko `Time.now()` nanoseconds -> JS Date. Returns null when invalid. */
@@ -446,6 +541,86 @@ export function roleLabel(role: string): string {
 export function shortPrincipal(principal: { toText(): string }): string {
   const text = principal.toText();
   return text.length > 12 ? `${text.slice(0, 5)}…${text.slice(-4)}` : text;
+}
+
+/**
+ * Build a roadie's display name from their stored profile: the first or
+ * preferred name followed by the last name, so the last name always shows
+ * (e.g. "Mike Ditmore"). The last name is the last word of the stored full
+ * name (`profile.name`); when the preferred name already ends with that last
+ * name it is not repeated. With no preferred name the stored full name is shown
+ * as it is, and a one-word full name is shown once.
+ */
+export function roadieDisplayName(
+  profile:
+    | { preferredName?: string | null; name?: string | null }
+    | undefined
+    | null,
+): string {
+  const fullName = profile?.name?.trim() ?? "";
+  const preferred = profile?.preferredName?.trim() ?? "";
+  if (!preferred) return fullName;
+  const fullParts = fullName.split(/\s+/).filter(Boolean);
+  const lastName = fullParts.length > 1 ? fullParts[fullParts.length - 1] : "";
+  if (!lastName) return preferred;
+  const preferredParts = preferred.split(/\s+/).filter(Boolean);
+  const preferredLast = preferredParts[preferredParts.length - 1] ?? "";
+  if (preferredLast.toLowerCase() === lastName.toLowerCase()) return preferred;
+  return `${preferred} ${lastName}`;
+}
+
+/**
+ * A roadie's number as three digits (e.g. 1 -> "001", 42 -> "042"). Numbers
+ * wider than three digits are shown in full rather than truncated. Returns
+ * null when the roadie has no number, so callers render no tag at all.
+ */
+export function roadieNumberDigits(
+  roadieNumber: bigint | undefined | null,
+): string | null {
+  if (roadieNumber === undefined || roadieNumber === null) return null;
+  const value = roadieNumber < 0n ? -roadieNumber : roadieNumber;
+  return value.toString().padStart(3, "0");
+}
+
+/**
+ * The number a roadie is allowed to display: only an hourly roadie carries a
+ * number, so a non-hourly person (a manager, trainer or admin) returns null and
+ * every caller renders no tag at all.
+ */
+function displayableRoadieNumber(
+  roadieNumber: bigint | undefined | null,
+  isHourly: boolean | undefined | null,
+): bigint | null {
+  if (!isHourly) return null;
+  return roadieNumber ?? null;
+}
+
+/**
+ * The card-back tag text for a roadie number ("NO. 001"), or null when the
+ * roadie has no number or is not hourly.
+ */
+export function roadieNumberTag(
+  roadieNumber: bigint | undefined | null,
+  isHourly: boolean | undefined | null,
+): string | null {
+  const digits = roadieNumberDigits(
+    displayableRoadieNumber(roadieNumber, isHourly),
+  );
+  return digits ? `NO. ${digits}` : null;
+}
+
+/**
+ * The roster/detail text for a roadie number ("No. 001"), or null when the
+ * roadie has no number or is not hourly.
+ */
+export function roadieNumberLabel(
+  roadieNumber: bigint | undefined | null,
+  isHourly: boolean | undefined | null,
+): string | null {
+  const digits = roadieNumberDigits(
+    displayableRoadieNumber(roadieNumber, isHourly),
+  );
+  return digits ? `No. ${digits}` : null;
 }
 
 /**

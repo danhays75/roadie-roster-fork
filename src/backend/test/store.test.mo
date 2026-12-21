@@ -60,7 +60,7 @@ module {
   };
 
   // Create refuses a grid that is not exactly 14 entries.
-  func createRefusesShortGrid() : Bool {
+  func createRefusesShortGrid() : async Bool {
     let ps = positions();
     try {
       ignore StoreLib.createPosition(accessGrants(), demoOff(), ps, changeLog(), counters(), admin(), positionWith(0, [1, 2, 3]));
@@ -72,7 +72,7 @@ module {
 
   // Update refuses a grid that is not exactly 14 entries and leaves the stored
   // position unchanged.
-  func updateRefusesBadGrid() : Bool {
+  func updateRefusesBadGrid() : async Bool {
     let ps = positions();
     let id = StoreLib.createPosition(accessGrants(), demoOff(), ps, changeLog(), counters(), admin(), positionWith(2, fourteen()));
     let bad = { positionWith(9, [0, 0]) with id };
@@ -111,10 +111,13 @@ module {
     };
   };
 
-  createStoresCoverage();
-  createRefusesShortGrid();
-  updateRefusesBadGrid();
-  updateStoresCoverage();
-  listReturnsCoverage();
-  true;
+  public func testStoresCoverage() : async Bool {
+    createStoresCoverage() and updateStoresCoverage() and listReturnsCoverage();
+  };
+
+  public func testRefusesBadGrid() : async Bool {
+    let a = await createRefusesShortGrid();
+    let b = await updateRefusesBadGrid();
+    a and b;
+  };
 };

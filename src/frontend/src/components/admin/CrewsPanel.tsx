@@ -57,14 +57,18 @@ import { useMemo, useState } from "react";
 
 /**
  * Roles whose holders may own a crew. The backend accepts any principal, but
- * the picker only offers approved Admin, Store Manager and Training Manager
- * leaders, so a crew is never owned by an NSO Trainer, Visiting Manager,
- * Leadership, a roadie or an unapproved account.
+ * the picker only offers approved Admin, Managing Partner, Store Manager,
+ * Training Manager, Kitchen Manager and Service Manager leaders, so a crew is
+ * never owned by an NSO Trainer, Visiting Manager, Leadership, a roadie or an
+ * unapproved account.
  */
 const LEADER_ROLES: Role[] = [
   Role.admin,
+  Role.managingPartner,
   Role.storeManager,
   Role.trainingManager,
+  Role.kitchenManager,
+  Role.serviceManager,
 ];
 
 /**

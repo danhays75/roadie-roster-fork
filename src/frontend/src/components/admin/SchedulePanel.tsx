@@ -47,6 +47,7 @@ const EVENT_KINDS: EventKind[] = [
   EventKind.friendsAndFamily,
   EventKind.openingDay,
   EventKind.signOff,
+  EventKind.ppClass,
   EventKind.other,
 ];
 

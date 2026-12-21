@@ -51,6 +51,7 @@ module {
     leaderTalkName = "Leader Talk";
     trainingGroupSize = 4;
     leaderTalkSize = 8;
+    ppClassSize = 25;
     logo = null;
     secondaryLogo = null;
   };
@@ -59,6 +60,7 @@ module {
     var nextCrewId = 0;
     var nextChangeLogId = 0;
     var nextGroupChangeNoticeId = 0;
+    var nextRoadieNumber = 0;
   };
 
   // Roadie 1 is in crew 10 (led by `leader`); roadie 2 is in no crew.
@@ -100,43 +102,40 @@ module {
   };
 
   // A crew leader may not check in a roadie outside their crew.
-  public func testCrewLeaderRefusedOutsideCrew() : Bool {
+  public func testCrewLeaderRefusedOutsideCrew() : async Bool {
     let wc = weeklyCheckIns();
     let log = changeLog();
     let c = counters();
-    try {
+    let refused = try {
       RoadieLib.checkInRoadie(accessGrants(), demoOff(), roadies(), crews(), wc, storeInfo(), log, c, leader(), 2);
       false;
-    } catch (_) {
-      true;
-    };
+    } catch (_) { true };
+    refused;
   };
 
   // A trainer who leads no crew may not check anyone in.
-  public func testTrainerRefused() : Bool {
+  public func testTrainerRefused() : async Bool {
     let wc = weeklyCheckIns();
     let log = changeLog();
     let c = counters();
-    try {
+    let refused = try {
       RoadieLib.checkInRoadie(accessGrants(), demoOff(), roadies(), crews(), wc, storeInfo(), log, c, trainer(), 1);
       false;
-    } catch (_) {
-      true;
-    };
+    } catch (_) { true };
+    refused;
   };
 
   // An archived roadie is refused even for a manager.
-  public func testArchivedRefused() : Bool {
+  public func testArchivedRefused() : async Bool {
     let wc = weeklyCheckIns();
     let log = changeLog();
     let c = counters();
     let rd = Fixtures.roadies([Fixtures.roadie(3, 1, #archived, false)]);
-    try {
+    let refused = try {
       RoadieLib.checkInRoadie(accessGrants(), demoOff(), rd, crews(), wc, storeInfo(), log, c, admin(), 3);
       false;
-    } catch (_) {
-      true;
-    };
+    } catch (_) { true };
+    refused;
   };
 
   // A second check-in in the same week replaces that week's entry, so the list

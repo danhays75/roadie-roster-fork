@@ -17,14 +17,15 @@ mixin (
   changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
   counters : ExportLib.Counters,
   demoState : Common.DemoState,
+  schedule : Map.Map<Common.EventId, Store.ScheduleEvent>,
 ) {
   /// Build the Shareable export (no contact set).
   public query ({ caller }) func buildShareableExport() : async Export.ExportData {
-    ExportLib.buildShareableExport(accessGrants, demoState, roadies, positions, checklists.value, checkoffs, caller);
+    ExportLib.buildShareableExport(accessGrants, demoState, roadies, positions, checklists.value, checkoffs, schedule, caller);
   };
 
   /// Build the Full export including contact set (Admin/Store Manager only).
   public shared ({ caller }) func buildFullExport() : async Export.ExportData {
-    ExportLib.buildFullExport(accessGrants, demoState, roadies, positions, checklists.value, checkoffs, changeLog, counters, caller);
+    ExportLib.buildFullExport(accessGrants, demoState, roadies, positions, checklists.value, checkoffs, changeLog, counters, schedule, caller);
   };
 };

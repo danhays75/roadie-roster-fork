@@ -249,6 +249,8 @@ export function changeLogActionKey(action: string): string | null {
       return "roadie.changeHistory.action.crewChanged";
     case "updateContactSet":
       return "roadie.changeHistory.action.contactUpdated";
+    case "setRoadiePpClass":
+      return "roadie.changeHistory.action.ppClassChanged";
     default:
       return null;
   }

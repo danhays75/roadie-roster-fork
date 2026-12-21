@@ -28,10 +28,6 @@
 - Use effectiveNow (the pretend date) everywhere for schedule windows and check-in availability
 - Demo people use realistic names, ages, positions and About Me answers with photo URLs; no placeholder text
 - Demo photo URLs are demo-only and never touch real records
-- Crews are owned by a manager: new crews require an owner picked from approved Admin, Store Manager or Training Manager leaders, and a manager can own only one crew
-- The kiosk approval Crew dropdown shows each crew's pending + active roadie count and preselects the crew with the fewest roadies
-- Crew owners get a My crew section on Today and a My crew chip on the Roster
-- The demo banner shows a Manager picker for the Store Manager and Training Manager demo roles, used only for crew ownership matching
 - Do not update, add, remove or run-to-fix any tests
 - Do not change the card design (roadieCard.css), crews, check-in rules, shift boards (saveShiftBoard keeps dropArchivedFromBoard) or contact-info rules
 - Publish when it compiles
@@ -165,14 +161,53 @@
 - English and Spanish copy for the Opening Questions page chrome with the same keys in both
 - Keep everything else unchanged
 - Adding or updating tests for these fixes is fine
+- P&P classes are separate from orientation sessions; keep the orientation session feature exactly as it is
+- P&P class size is a whole-number store setting defaulting to 25
+- Kiosk P&P class options read as day, date and time range in store time with (Make-up) and seats left
+- A full P&P class shows Full and cannot be picked at the kiosk, but managers may overbook
+- Deleting a P&P class event that roadies or pending sign-ups point to is blocked, as for orientation sessions
+- People Matrix P&P date falls back to the picked P&P class date when Policies & Procedures is not ticked; P&P pay stays as it is
+- Demo picks never count against real seats
+- Only the Managing Partner may edit answers or adjust photos, enforced in the backend
+- Leave the existing updateRoadieDetails, updateContactSet and their roles as they are
+- Keep the existing AM/PM availability data and every existing export and People Matrix column unchanged
+- Keep the roadie's photo and signatures unchanged when editing answers
+- Every save writes a change-log entry naming who changed it
+- Change no stored data
+- P&P class times always render in the store time zone, America/Chicago, never the device zone or UTC
+- Roadie names on the Roster and roadie card show the first or preferred name followed by the last name
+- Roadie numbers always display as three digits (001, 002, ...)
+- The number tag on the card back is small and gold, matching the existing card design
+- Keep everything else from the previous numbering change the same
+- Keep everything else the same, including roadie numbers, availability times, P&P class pick and all existing data
+- Keep the camera option exactly as it works now
+- Preview only; do not go live
+- Keep everything else exactly as it works today; remove nothing
+- Keep all migrations and stable variables; no new store
+- Keep this round lean
+- Do not change unrelated screens, permissions or data
+- All new text in both English and Spanish with matching keys
+- Crew owners may be Admin, Managing Partner, Store Manager, Training Manager, Kitchen Manager or Service Manager, and a manager owns only one crew
+- Nothing in the app assigns a crew automatically; the kiosk approval Crew choice starts at No crew
+- Keep everything else exactly as it works today; remove nothing beyond what is listed
+- Keep all migrations and stable variables; any change to stored types needs a migration that keeps all other data
+- Email stays as it is
+- Keep the same error message wording where an age check refuses
+- Managers contact people outside the app
+- Change only the labels named in the request
+- Crew names show exactly as typed in Admin > Crews
+- Keep 'No crew' as the first choice in crew dropdowns and keep the Admin > Crews order
+- Run the type check, build and existing tests, update tests that check the old labels, and fix anything that fails
+- Roadie card front ribbon shows the roadie's singular uppercase main position, or ROADIE when there is none
+- Roadie card front pill is gold with navy text reading '<CREW NAME> CREW', or 'CREW: NOT ASSIGNED'
+- Roadie card back shows a gold crew line under the name and has no Crew row in the About Me table
+- Long roadie card back names shrink to fit one line each
+- Leader cards stay exactly as they are
 
 ## Accepted Requirements
 
-- Photos and signatures upload to real storage and are role-gated (Admin/Store Manager for signatures)
 - submitSignup requires Kiosk, Store Manager or Admin and caps text field lengths
-- The roadie's drawn signature is kept in the contact set; the manager's approval signature is stored separately and drawn on-device
 - Multi-stroke signatures survive resize and rotation
-- Real age in store time blocks under-minimum-age positions; isMinor and birthdayMonthDay are exposed without date of birth
 - Sign out in the header, waiting/error gates and a PIN-protected kiosk spot
 - Kiosk auto-reset after 10 seconds and on 90 seconds idle; kiosk renders without app header/nav; no listPendingUsers for non-admins
 - Store Manager sees approvals; only admins see pending users; suggested orientation is saved; reject asks for confirmation
@@ -182,7 +217,6 @@
 - updateRoadieStatus cannot archive; archive requires a reason and rehire requires a non-blank reason
 - Trainer with no stations sees no roadies; Integration sees only the Shareable export
 - Last admin cannot be demoted, overwritten or end-dated; approveUser only for pending principals
-- Full export runs only on Download tap and includes the whole contact set; totals rows show Total Par and Need
 - Route guards block pages a role cannot use and hide Edit/Change Position
 - Waiting screen polls getMyAccess; bootstrapAdmin only when no admin exists; ensureSeeded only for Admin
 - RoadieCard validates the id before BigInt and has an error boundary
@@ -199,7 +233,6 @@
 - Both logos refresh after Save without a page reload
 - Fix the blank Card tab so the roadie card renders between the tabs and the Flip card button
 - Restyle the roadie card as a collectible trading card with a holographic foil shell and a 3D flip
-- Card text at least 14px, no sideways scrolling, and no phone, email or date of birth on the card
 - Change nothing outside the card component
 - Self-host Archivo Black and Oswald so the card's display fonts load reliably
 - Replace the card-front badge with the inline SVG store seal showing the store number
@@ -208,7 +241,6 @@
 - Show the hire date as "Roadie since" on the front and "HIRED:" on the back
 - Remove the ROADIE STATS section and list every non-empty About Me field in the back table
 - Keep the MY GOAL quote under the back table
-- Never show phone, email or date of birth on the card
 - Opening and after-opening build-to are editable number inputs (inputMode numeric, min 0, max 999, integers only) that keep the minus and plus buttons and save on blur or Enter
 - On-hand stays read-only and the roster summary refreshes after a build-to save
 - Checklist toggles renamed to 'Only alcohol positions' and 'Only under 18' with the hint 'Leave both off if the item applies to everyone.' and Spanish copy
@@ -219,7 +251,6 @@
 - A 'Tell us who you are' form appears after a new Internet Identity sign-in and before the waiting screen, storing the profile on the pending request and carrying it onto the access grant
 - The pending approval card shows the profile, pre-selects the requested role and stations, and pre-fills the access end date from the departure date at 11:59 PM store time, still editable
 - Users are shown by preferred/full name and title everywhere, with an admin-only Show ID toggle revealing the principal
-- Work phone and email are visible only to Admin and Store Manager
 - Existing users with no profile see the form on next sign-in, keep their access, and show 'Unnamed user' plus Show ID until filled in
 - Users can edit their own profile from a 'My profile' menu item
 - Leader About Me fields (hometown, hobbies, favoriteTeam, favoriteSnack, favoriteDrink, favoriteColor, funFact, goalHere, shirt size, hat size) added to the staff profile form and My profile, optional, with kiosk labels, placeholders, Spanish copy and 200-character caps
@@ -228,14 +259,12 @@
 - A Leaders nav item and page grouping leader cards by tier (Legend, Platinum, Gold), hidden from kiosk and integration
 - Leaders never count toward on-hand or build-to and never appear in the position roster
 - Gift Bags Roadies/Leaders/All filter across the shopping list, labels and Excel download, with leader labels showing the title
-- No contact information on any card or label
 - Add a Crews tab in Admin (Admin and Store Manager) listing crews with name, leader (name and photo from staffProfile) and member count
 - Add crew by picking a leader from approved leaders (Admin, Store Manager, Training Manager, Visiting Manager), with the name auto-filling as "<preferred or first name>'s Crew" and staying editable
 - Rename, change leader and delete crews; delete is blocked while the crew has members, showing "Move its roadies first."
 - Backend Crew gains leaderPrincipal : ?Principal (migration, default null), plus updateCrew(id, name, leaderPrincipal) and deleteCrew(id)
 - All crew writes are Admin or Store Manager only; listCrews stays readable
 - Record every crew change in the change log
-- On the Approve sign-up screen, pre-select the crew led by the approving user, otherwise default to "No crew", still changeable
 - Replace "Card #0 matched on phone" with the matched roadie's name and main position, what matched (phone, email, or both) and whether they're archived, linked to their card, never showing a raw id, and checking archived roadies too
 - Fix the roadie photo in the position roster dialog so it loads the roadie's own photo
 - A shared RoadieTile used in the position roster dialog and on the Roster page
@@ -265,7 +294,6 @@
 - Default capacity comes from Admin trainingGroupSize (default 4); the Training Manager can change it per trainer per shift
 - Edit boards: Admin, Store Manager, Training Manager (new Auth.requireGroupEditor); demo boards editable in demo, real boards blocked by the real-settings guard
 - View all boards read-only: every read role except kiosk and integration
-- Trainers can see all roadie cards (names, photos, card fields); contact info stays Admin/Store Manager only
 - New nav item 'Groups' with a shift picker of day chips (Training Day 1-4, F&F nights) plus AM/PM defaulting to the current or next shift
 - Laptop/iPad drag-and-drop board with one column per trainer, an Unassigned tray and an Off this shift tray
 - Keyboard-accessible 'Move to…' alternative to dragging
@@ -432,7 +460,6 @@
 - The daily email link is the full https://tlcroadieroster.com/opening-questions address
 - The daily email timer re-arms for the next day before the send runs, so a trapping send cannot stop the daily email
 - The daily email and the test email use the real current time for the store day and Finish-by, not the demo pretend date
-- Kitchen Manager and Service Manager get Store Manager access in exactly four areas: see contact info, edit groups, check people in, approve sign-ups, in backend and frontend
 - No other permission changes; the shared manager and group-editor helpers are not widened
 - Report what changed for each item and which tests passed or failed
 - Delete unused starter-template UI components under components/ui and components/kiosk/KioskWelcome.tsx if nothing imports them
@@ -533,7 +560,6 @@
 - A Trainer sees only roadies in their stations
 - Crew events follow the listCrewEvents rule, so crew leaders see their own crew
 - Trainer notes follow the listTrainerNotes readers
-- Never expose phone, email, address, photos, signatures or birth date
 - Respect demo mode the same way the existing queries do
 - Add tests for the new entities
 - Keep every existing screen and method exactly as it is
@@ -543,7 +569,6 @@
 - Store Manager, Training Manager, Kitchen Manager and Service Manager see exactly what their app screens show today
 - Trainer sees only roadies in their stations and notes about them
 - Crew leaders see their own crew for crewEvent and eventAnswer
-- Contact info, photos, signatures and birth dates stay out
 - Demo data stays separate exactly as the existing queries do
 - Null-typed columns get real types
 - A read-only myAccess entity with the caller's principal, real role, registered/approved state and access end date
@@ -641,6 +666,94 @@
 - One manager's Worked in counts only as that manager's review and the suggestion stays open until every assigned manager has reviewed
 - Final stays blocked until all assigned managers have reviewed, including after an Admin or Managing Partner Accept or Decline
 - The suggestion shows who has reviewed and who is still pending
+- New schedule event kind "P&P class" (#ppClass) with migration of existing P&P-named #other events and a kind dropdown entry
+- Whole-number P&P class size store setting, default 25, in Admin > Store info
+- Kiosk-readable upcoming P&P class list with seats taken and seats left, readable by Kiosk, Store Manager, Managing Partner and Admin, with no people data
+- Required "Pick your P&P class" on the kiosk Details step after Position Hired For, with day/date/time range, (Make-up) and seats left, Full classes unpickable, hidden when no classes exist, shown on Review, English and Spanish copy
+- Sign-up submission carries the optional P&P class pick and the backend refuses a non-upcoming or full class
+- Approval copies the pick to the roadie and the approval card shows and allows changing it, including overbooking
+- Roadie card manager tab and Roster list show "P&P: Sat Jan 16, 11 AM"
+- Managers can change or clear the pick, logged in the change log
+- P&P class filter on the Roster page
+- Deleting a P&P class event still pointed to by roadies or pending sign-ups is blocked
+- People Matrix P&P date falls back to the picked class date when Policies & Procedures is not ticked, with P&P pay unchanged
+- Full and Shareable exports add a P&P class column with date and time
+- OQL ppClassEventId and ppClassStart on roadie and pending sign-up entities, plus a read-only ppClass entity, and getApiDoc updated
+- Demo roadies and demo sign-ups get a P&P class pick when demo classes exist, never counting against real seats
+- Tests for seat counts, full-class refusal, approval carry-over and the export column
+- Managing-Partner-only 'Edit sign-up answers' on the roadie Manager tab and pending sign-up cards
+- New backend methods for editing approved roadie answers and pending sign-ups, Managing Partner only
+- Merge only changed fields, keeping photo and signatures
+- Availability change sets the re-sign flag; under-age date of birth warns before saving
+- Optional per-day earliest-start and latest-finish times beside the unchanged AM/PM grid
+- Migration keeps existing data with the new times empty; 'Times not given' when absent
+- Times shown on kiosk review, pending card, Manager tab and one extra full-export column
+- Managing-Partner-only square zoom/crop photo tool with retake and upload
+- Cropped photo saved at 1080x1080 with the original kept; kiosk capture raised to 1440x1440
+- Preview only; do not go live or publish
+- P&P class times show correct AM/PM in America/Chicago everywhere a class is shown
+- Add a manager-readable listAllPpClasses() covering past and upcoming classes, marking past ones '(past)'
+- Kiosk and change dropdown keep offering upcoming classes only
+- Roadie names on the Roster and roadie card show first/preferred name plus last name
+- Roster search matches the last name
+- Tests for the listed America/Chicago class times and the short form
+- Preview only; do not go live
+- Assign the next roadie number in order on hire and store it permanently on the roadie record
+- A roadie number is never reused or changed, even after archiving or leaving
+- Demo roadies and never-hired pending sign-ups get no number
+- Backfill existing roadies in hire order: Camille Williams = 1, Beth Perry = 2, Sam Brown = 3, next hire = 4
+- Keep existing data intact through the upgrade
+- Show 'NO. 001' as a small gold tag under the round headshot on the card back
+- Show 'No. 001' on roster tiles and in the roadie detail view
+- Let managers sort the roster by roadie number
+- Keep everything else the same
+- Add tests for the new numbering
+- Only hourly roadies get a roadie number
+- Managers, trainers, admins and any other non-hourly people never get a number and never use up a number in the sequence
+- A non-hourly person shows no number tag on the card, roster tile or roadie page
+- Camille Williams = 1, Beth Perry = 2 and Sam Brown = 3 stay as they are, all hourly Servers
+- Everything else from the last numbering change stays the same
+- Kiosk photo step shows 'Take photo' and 'Upload from phone' side by side
+- Upload from phone uses a normal image file input with no capture attribute
+- Accept JPEG, PNG, WebP and HEIC/HEIF where the browser can read them
+- Refuse files over 20 MB with a clear message
+- Friendly read-failure message in English and Spanish with retry or camera fallback
+- Chosen photo opens the existing PhotoCropDialog square crop tool
+- Respect EXIF orientation so the photo isn't sideways
+- Save the cropped square at 1080x1080 and the original shrunk to at most 1440 on its longest side
+- Uploaded photo flows through review, Approvals, Adjust photo, roadie card and getPhoto like a camera photo
+- A photo from one of the two options is required to finish sign-up
+- Roadie can retake or re-upload before moving on
+- Keep the camera option exactly as it works now
+- Keep roadie numbers, availability times, P&P class pick and all existing data unchanged
+- Kitchen Manager and Service Manager can own a crew in the backend check and the Admin > Crews picker
+- A manager still owns only one crew and delete is blocked while a crew has members
+- The API doc Crews line lists the six eligible owner roles
+- The kiosk approval card Crew choice starts at 'No crew' with no automatic pre-select
+- New text in English and Spanish with matching keys; type check, build and tests run with new crew owner role tests
+- Remove date of birth, phone number and emergency contact fields from every kiosk step and the review step
+- Add required yes/no questions 'Are you 18 or older?' and 'Are you 21 or older?' in English and Spanish, hiding the second when the first is No
+- Replace every date-of-birth age check with the two age answers, keeping the same error wording
+- The minor flag now means '18 or older' = No
+- Migrate existing roadies and pending sign-ups from their saved date of birth in store time, then erase date of birth, phone and emergency contact
+- Remove call and text buttons and features everywhere
+- Add a 'Needs contact' mark with an optional 200-character reason, set by sign-up approvers from the roadie card, shown on tiles, Roster and Today's My follow-ups, logged in the change log
+- Remove date of birth, phone and emergency contact from the Full export, People Matrix download and Managing Partner edit screens, adding the two age answers
+- Update the API doc to match
+- Run the type check, build and tests, update tests that relied on date of birth or phone, add tests for the age answers and the Needs contact mark
+- Roadie card front and back show 'Crew: <crew name>', or 'Crew: Not assigned' with no crew
+- Full roadie card page and card pop-up show 'Crew: <crew name>', or 'Crew: Not assigned'
+- Roster tiles and the Change position dialog show 'Crew: <crew name>', or 'Crew: Not assigned'
+- Approval screen, Change position and Roster crew filter dropdowns list '<crew name> · <roadie count>' with 'No crew' first in Admin > Crews order
+- Today's crew section title reads '<crew name> · N roadies'
+- Spanish Crew label becomes 'Equipo' and 'Not assigned' stays 'Sin asignar'
+- Change only these labels; no change to who can lead a crew, how crews are assigned, permissions or data
+- Run the type check, build and existing tests, update tests that check the old labels, and fix anything that fails
+- Roadie card front ribbon shows the roadie's singular uppercase main position, or ROADIE when none
+- Front main-position pill becomes a gold '<CREW NAME> CREW' pill, or 'CREW: NOT ASSIGNED'
+- Back gains a gold uppercase crew line under the name and drops the Crew row from the About Me table
+- Long back first or last names shrink to fit one line each beside the headshot
+- Leader cards, all other screens, data, roles and position names stay unchanged
 
 ## Verified Commands
 
@@ -650,28 +763,28 @@
 
 ## Learnings
 
-- DRINK_OPTIONS in KioskDetailsStep.tsx is alphabetical and ends with Water; the Other option is a separate SelectItem rendered after the mapped list, and drinkChoice holds the dropdown value while favoriteDrink stores the chosen or typed text.
-- Kiosk sign-up dropdowns use the shared Radix Select in src/frontend/src/components/ui/select.tsx through src/frontend/src/components/kiosk/KioskSelect.tsx, which caps the list at max-h-[50vh] with its own scroll bar and a type-to-filter search box on the candy and drink lists.
-- SelectContent's autoHeightViewport flag gates the trigger-height Viewport pin; only KioskSelect opts in, so every other Select keeps its original look.
-- Radix Select closes on any outside pointerdown; a search Input inside SelectContent needs onPointerDownOutside preventDefault when the target is inside the search wrapper.
-- KioskSelect keeps 'Other' outside the filtered option map so it stays last, and clears the search query on close via onOpenChange.
-- Leadership read access is widened only at read call sites: lib/auth.mo exposes isReadOnlyViewer plus *Reader variants of the dual-use manager guards, while every write guard (requireRealAdmin, requireRealManagingPartner, requireRealWrite, requireGroupEditorFourArea) still refuses Leadership.
-- hooks/useAccess.ts separates read-only Leadership access from write predicates: canViewAdmin/ADMIN_VIEW_ROLES and canViewApprovals/APPROVALS_VIEW_ROLES gate the Admin and Approvals pages, while canAdmin and canApproveSignups stay the write gates.
-- Orientation's Mark present control must be gated on canManageCheckIns, not the read predicate canOrientation, or a read-only role can check people in.
-- The Approvals sign-up decision form and signature pad must be gated on canApproveSignups, not the page-level canAdmin used for the pending-users section.
-- Admin sub-panels (Positions, Schedule, Checklists, Store Info) gate edits only on demo.enabled, so a read-only role needs an added read-only flag there.
-- Activity Log lives in src/backend/lib/activity.mo, src/backend/mixins/activity-api.mo and src/backend/types/activity.mo, with migration 00000036 adding activitySessions, activityPageVisits and activityCounters; only the Managing Partner can read it, enforced in the queries.
-- The Activity Log person filter resolves a typed name to a principal from an unfiltered listActivitySessions call, then passes principal in SessionFilter; the CSV export joins each session's page views client-side via listActivitySessionPageVisits.
-- api-doc.mo line 6 is one long escaped string truncated by the reader, so unescape it before concluding a documentation section is missing.
-- Module-level let in Motoko needs a static RHS: write 180_000_000_000 rather than 3 * minuteNs, or M0014 fires. Arrays have no .slice; paginate with .values().drop(offset).take(limit).map(...).toArray().
-- The app gates every route behind Internet Identity, so a mock-backend visual pass can only capture the sign-in screen; authenticated pages need a real session.
-- Opening Questions suggestion reviews live in src/backend/types/openingquestions.mo (SuggestionReview, ReviewChoice, SuggestionClosure, SuggestionReviewStatus, SuggestionReviewSummary, UnreviewedSuggestion) with migration 00000037_000000.mo; reviewOpeningQuestionSuggestion and markOpeningQuestionSuggestionWorkedIn are the new endpoints, and QuestionView carries suggestionReviews and blocksFinal.
-- ReviewChoice is a string enum in the generated bindings, so React state must be set with ReviewChoice.support rather than a bare 'support' literal.
-- QuestionDiscussion derives reviewStatusFor from view.suggestionReviews, so the suggestion block shows reviewers without a second read.
-- Adding a variant tag to a stored type (QuestionChangeKind) needs the migration OldActor to keep the old tag set and a per-entry conversion to the new type.
-- A lib function that sends email needs storeInfo passed in; the mixin supplies it and the endpoint becomes async.
-- src/frontend/src/mocks/backend.ts must be updated whenever a backend query's return type gains a field, or the frontend build fails on the mock's type.
-- The kiosk Position Hired For dropdown uses usePositionOptions (listPositionOptions) instead of usePositions, which traps for Kiosk; listPositionOptions returns only {id, name} and is readable by Kiosk, Store Manager, Managing Partner and Admin through Auth.requirePositionOptionReader.
-- SuggestionReviewStatus.workedIn is per reviewer, so ReviewStatus must read reviewer.workedIn, not the suggestion-level workedInAt, to show a Worked-in reviewer as reviewed.
-- Opening Questions write controls are gated with canWriteOpeningQuestions(role) && the existing predicate so Leadership is read-only while every other role keeps today's controls; the backend mirrors it with Auth.requireNotReadOnlyViewer on every write.
-- markSuggestionWorkedIn records only the caller's review and closes the suggestion as incorporated only when reviewSummary.pendingCount is zero, so one Worked in never closes a multi-manager suggestion and blocksFinal keeps Final blocked.
+- KioskPhotoStep already destructures the camera hook's error, so a required-photo prop must use another name (requiredError) to avoid TS2300.
+- KioskReviewStep takes photo: File|null and previews it via FileReader, so uploaded and camera photos both show as Captured.
+- Crew owner eligibility lives in requireCrewOwnerEligible in src/backend/lib/roadie.mo and now allows admin, managingPartner, storeManager, trainingManager, kitchenManager and serviceManager; the Admin > Crews picker mirrors it in LEADER_ROLES in src/frontend/src/components/admin/CrewsPanel.tsx.
+- Crew and CrewSummary carry leaderPrincipal but no leader name, so Follow-up manager labels resolve the name through useLeaders plus a principal-to-staffDisplayName map; FlipCard takes crewLeaderName?: string instead of a crew object.
+- The kiosk approval card no longer pre-selects a crew; its Crew choice starts at No crew and changes only when the approver picks one.
+- The Today crew-leader section is titled My follow-ups and shows for every crew leader role, including Kitchen Manager and Service Manager.
+- Biome useExhaustiveDependencies flags a helper function called inside useMemo; inline the lookup in the memo and depend only on its captured values.
+- In moc 2.3.0 a try expression only compiles inside an async function; a plain Bool test func fails M0039 misplaced try.
+- mops test auto-discovers src/backend/test/*.test.mo; no registration file is needed.
+- Age gates read ContactSet.is18OrOlder/is21OrOlder through Age.meetsMinimumAgeAnswers in src/backend/lib/age.mo; the date-of-birth helpers stay only for migration 00000043_000000.mo, which derives both answers from the saved date of birth in store time and then erases date of birth, phone and emergency contact.
+- setNeedsContact in src/backend/lib/roadie.mo trims the reason then traps when it is longer than 200 characters; ManagerTab mirrors it with a tooLong check and the roadie.needsContact.reasonTooLong copy key.
+- The Needs contact tag renders as a red .tag.contact on the card front and a .b-contact line on the card back, and as an amber warning tag on RoadieTile and the Today My follow-ups rows.
+- lib/copy.ts en and es blocks must stay key-identical; the age-answer labels live at roadie.answers.field.is18OrOlder/is21OrOlder with roadie.answers.field.yes/no, and the edit-screen warnings at roadie.answers.ageWarning and roadie.answers.underage.
+- KioskContact now holds email plus is18OrOlder/is21OrOlder AgeAnswer; answering No to 18-or-older sets 21-or-older to No and hides it, and step-2 validation requires 18 and, when Yes, 21.
+- In moc 2.3.0 a try expression only compiles inside an async function, so a test helper using try must be async; SignupLib.submitSignup takes (profile, photo, photoOriginal, signature, contactSet, ppClassEventId, isHourly).
+- The People Matrix block headers grew to 14 pre-availability columns, so the peopleMatrix test's Wed AM/Tue PM offsets use 3 + 14 + 7.
+- FlipCard takes crewName?: string; the roadie card page, card pop-up, Roster tile and Change position dialog pass the crew's own name from CrewSummary.name, falling back to the Not assigned copy key.
+- Today myCrew.title/title.one take a {crew} param so the crew section reads '<crew name> · N roadies'.
+- Roster crew filter order is All, then No crew, then crews from useCrewSummaries in Admin > Crews order; keep the 'none' SelectItem above the crewOptions.map.
+- Generated src/backend.js is not in biome.json ignore; add **/backend.js so pnpm fix stops linting the bindgen artifact.
+- Card display helpers live in src/frontend/src/lib/cardDisplay.ts (singularPositionLabel, crewPillText, crewPillFontSize, backNameFontSize) so the ribbon singular rule and pill/name sizing stay unit-testable
+- singularPositionLabel drops a trailing s only when the last word is longer than 3 characters and does not end in 'ss', so Hostess and Buss keep their s
+- FlipCard takes crewName?: string; the roadie page, card pop-up and roster pass the crew's own name, and crewPillText falls back to CREW: NOT ASSIGNED
+- Frontend test files import via the @/ alias to pass tsc; plain node --experimental-strip-types cannot resolve @/, so run them with a path-resolving loader
+- This app gates every screen behind Internet Identity sign-in, so visual QA can only reach the sign-in screen and card-level rendering must be verified by source review

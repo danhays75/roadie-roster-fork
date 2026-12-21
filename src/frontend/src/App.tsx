@@ -437,8 +437,11 @@ const dashboardRoute = createRoute({
 const rosterRoute = createRoute({
   getParentRoute: () => rootRoute,
   path: "/roster",
-  validateSearch: (search: Record<string, unknown>): { tab?: string } => ({
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { tab?: string; sort?: string } => ({
     tab: typeof search.tab === "string" ? search.tab : undefined,
+    sort: typeof search.sort === "string" ? search.sort : undefined,
   }),
   component: RosterPage,
 });

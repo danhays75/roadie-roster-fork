@@ -279,6 +279,7 @@ type StoreInfo =
    openingDate: DateOnly;
    pmShiftEnd: TimeOfDay;
    pmShiftStart: TimeOfDay;
+   ppClassSize: nat;
    secondaryLogo: opt PhotoRef;
    storeNumber: text;
    storePhone: Phone;
@@ -336,7 +337,10 @@ type SignupSubmission =
    demoPhotoUrl: opt text;
    id: SignupId;
    isDemo: bool;
+   isHourly: bool;
    photo: opt PhotoRef;
+   photoOriginal: opt PhotoRef;
+   ppClassEventId: opt EventId;
    profile: RoadieProfile;
    signature: opt SignatureRef;
    status: SignupStatus;
@@ -543,12 +547,17 @@ type Roadie =
    hiredAt: Timestamp;
    id: RoadieId;
    isDemo: bool;
+   isHourly: bool;
    isMinor: bool;
    mainPositionId: PositionId;
+   needsContact: NeedsContact;
    orientationEventId: opt EventId;
    paperworkStep: opt text;
    photo: opt PhotoRef;
+   photoOriginal: opt PhotoRef;
+   ppClassEventId: opt EventId;
    profile: RoadieProfile;
+   roadieNumber: opt nat;
    rosterState: RosterState;
    secondPositionId: opt PositionId;
    signedBy: opt principal;
@@ -661,6 +670,24 @@ type PretendDate =
  record {
    day: DateOnly;
    shift: DemoShift;
+ };
+type PpClassOption = 
+ record {
+   end: opt DateTime;
+   id: EventId;
+   name: text;
+   seatsLeft: nat;
+   seatsTaken: nat;
+   start: DateTime;
+ };
+type PpClassListItem = 
+ record {
+   end: opt DateTime;
+   id: EventId;
+   name: text;
+   seatsLeft: nat;
+   seatsTaken: nat;
+   start: DateTime;
  };
 type PositionOption = 
  record {
@@ -845,6 +872,13 @@ type NextEventView =
    start: Timestamp;
    startsInMs: int;
  };
+type NeedsContact = 
+ record {
+   active: bool;
+   reason: opt text;
+   setAt: opt Timestamp;
+   setBy: opt principal;
+ };
 type MyGroupView = 
  record {
    capacity: nat;
@@ -866,6 +900,7 @@ type MyCrewRoadieRow =
    checkIns: vec WeeklyCheckIn;
    demoPhotoUrl: opt text;
    name: text;
+   needsContact: bool;
    paperworkDone: nat;
    paperworkOverdue: bool;
    paperworkStep: opt text;
@@ -1067,20 +1102,22 @@ type ExportRow =
                             Weekday;
                             vec Shift;
                           };
+   availabilityHours: opt text;
    dateHired: opt DateOnly;
-   dateOfBirth: opt DateOnly;
    email: opt Email;
-   emergencyContactName: opt text;
-   emergencyContactPhone: opt Phone;
    favoriteColor: opt text;
    favoriteDrink: opt text;
    favoriteSnack: opt text;
    favoriteTeam: opt text;
    foodHandlers: bool;
+   is18OrOlder: opt bool;
+   is21OrOlder: opt bool;
    name: text;
+   needsContact: bool;
+   needsContactReason: opt text;
    onboardingComplete: bool;
-   phone: opt Phone;
    policiesComplete: bool;
+   ppClassStart: opt DateTime;
    shirtSize: opt text;
    weekdayLunch: opt bool;
  };
@@ -1108,6 +1145,7 @@ type EventKind =
    openingDay;
    orientation;
    other;
+   ppClass;
    signOff;
    trainingDay;
  };
@@ -1306,17 +1344,16 @@ type CoverageCell =
 type ContactSet = 
  record {
    availability: vec AvailabilitySlot;
+   availabilityHours: vec AvailabilityHours;
    availabilityResignPending: bool;
    availabilitySignature: opt SignatureRef;
    availabilitySignedAt: opt Timestamp;
-   dateOfBirth: DateOnly;
    email: Email;
-   emergencyContactName: text;
-   emergencyContactPhone: Phone;
+   is18OrOlder: bool;
+   is21OrOlder: bool;
    managerSignature: opt SignatureRef;
    managerSignedAt: opt Timestamp;
    managerSignedBy: opt principal;
-   phone: Phone;
  };
 type CommentId = nat;
 type Comment = 
@@ -1396,6 +1433,12 @@ type AvailabilitySlot =
    day: Weekday;
    shift: Shift;
  };
+type AvailabilityHours = 
+ record {
+   day: Weekday;
+   earliestStart: nat;
+   latestEnd: nat;
+ };
 type AttendanceState = 
  variant {
    absent;
@@ -1442,8 +1485,10 @@ type ApprovalRequest =
 type ApprovalDecision = 
  record {
    crewId: opt CrewId;
+   isHourly: opt bool;
    mainPositionId: PositionId;
    orientationEventId: opt EventId;
+   ppClassEventId: opt EventId;
    secondPositionId: opt PositionId;
    startDate: opt DateOnly;
  };
@@ -1488,7 +1533,6 @@ type AbsentAlertView =
    excused: opt text;
    id: AlertId;
    name: text;
-   phone: opt Phone;
    photo: opt PhotoRef;
    roadieId: RoadieId;
    shift: Shift;
@@ -1615,6 +1659,10 @@ service : {
   dismissGroupChangeNotice: (id: nat) -> ();
   /// Build the downloadable store template file (Admin only).
   downloadStoreTemplate: () -> (StoreTemplateFile) query;
+  /// Edit a roadie's kiosk sign-up answers (Managing Partner only). Merges only
+  /// the fields the caller changed, keeping the photo and both signatures.
+  editRoadieAnswers: (id: RoadieId, profile: RoadieProfile, contactSet:
+   ContactSet) -> ();
   /// End a page visit, storing its duration.
   endActivityPageView: (sessionId: SessionId, pageVisitId: PageVisitId) -> ();
   /// Sign the caller out: end the open page visit and close the session.
@@ -1781,6 +1829,10 @@ service : {
    (SessionPage) query;
   /// List alerts (Admin/Store Manager only).
   listAlerts: () -> (vec Alert) query;
+  /// List every P&P class, past and upcoming, sorted by start, with seat
+  /// counts. Readable by the manager roles; refused for Kiosk, Integration,
+  /// unregistered and anonymous callers. No people data.
+  listAllPpClasses: () -> (vec PpClassListItem) query;
   /// List the at-risk roadies (2+ can't-go answers or attended-no marks across
   /// non-cancelled events) for the Dashboard Needs attention row.
   listAtRiskRoadies: () -> (vec AtRiskRoadie) query;
@@ -1825,6 +1877,10 @@ service : {
   listPositionOptions: () -> (vec PositionOption) query;
   /// List all positions.
   listPositions: () -> (vec Position) query;
+  /// List the upcoming P&P class options (id, name, start, end, seats taken and
+  /// seats left) for the kiosk picker and the manager class dropdown. Readable
+  /// by Kiosk, Store Manager, Managing Partner and Admin. No people data.
+  listPpClassOptions: () -> (vec PpClassOption) query;
   /// List roadie cards visible to the caller.
   listRoadies: () -> (vec Roadie) query;
   /// List the roster for one position.
@@ -1985,6 +2041,10 @@ service : {
   /// name.
   setLeaderTalkAttendance: (id: LeaderTalkId, name: text, attendees:
    vec RoadieId) -> ();
+  /// Set the "Needs contact" mark on a roadie (any role that can approve
+  /// sign-ups). `reason` is an optional short note of at most 200 characters.
+  /// Logged.
+  setNeedsContact: (id: RoadieId, active: bool, reason: opt text) -> ();
   /// Set or clear the Finish-by date (Managing Partner and Admins only).
   setOpeningQuestionFinishBy: (finishBy: opt DateOnly) -> ();
   /// Set or clear the ticked date of one paperwork item (Admin or Store
@@ -2006,14 +2066,26 @@ service : {
   /// Set or clear the pretend "now" used while demo mode is on. Null restores
   /// the real clock.
   setPretendDate: (pretendDate: opt PretendDate) -> (DemoActionResult);
+  /// Set whether a roadie is an hourly employee (Admin/Store Manager only).
+  /// Only hourly roadies are issued a roadie number; a non-hourly person never
+  /// receives one and never consumes a number in the sequence. Logged.
+  setRoadieHourly: (id: RoadieId, isHourly: bool) -> ();
+  /// Set a roadie's cropped photo (Managing Partner only), keeping the
+  /// uncropped original in `photoOriginal`.
+  setRoadiePhoto: (id: RoadieId, photo: PhotoRef) -> ();
+  /// Set or clear a roadie's P&P class (Admin, Managing Partner, Store Manager,
+  /// Training Manager, Kitchen Manager or Service Manager). Managers may
+  /// overbook a full class. Logged.
+  setRoadiePpClass: (id: RoadieId, eventId: opt EventId) -> ();
   /// Start a page visit within a session and return its id.
   startActivityPageView: (sessionId: SessionId, pageName: text, recordLabel:
    opt text) -> (PageVisitId);
   /// Start a session for the signed-in caller and return its id.
   startActivitySession: () -> (SessionId);
   /// Submit a new sign-up from the kiosk (Kiosk, Store Manager or Admin only).
-  submitSignup: (profile: RoadieProfile, photo: opt PhotoRef, signature:
-   opt SignatureRef, contactSet: ContactSet) -> (SignupId);
+  submitSignup: (profile: RoadieProfile, photo: opt PhotoRef, photoOriginal:
+   opt PhotoRef, signature: opt SignatureRef, contactSet: ContactSet,
+   ppClassEventId: opt EventId, isHourly: bool) -> (SignupId);
   /// Store the signed-in caller's staff profile on their pending request. The
   /// caller must already have a pending request (created by `requestAccess`).
   submitStaffProfile: (profile: StaffProfile) -> ();
@@ -2037,6 +2109,11 @@ service : {
   updateMyStaffProfile: (profile: StaffProfile) -> ();
   /// Update the daily-email setting (Admin only).
   updateOpeningQuestionEmailSettings: (settings: EmailSettings) -> ();
+  /// Edit a pending sign-up's answers (Managing Partner only). Works only while
+  /// the sign-up is still pending; keeps the photo and the roadie's signature,
+  /// and accepts an optional replacement photo.
+  updatePendingSignup: (id: SignupId, profile: RoadieProfile, contactSet:
+   ContactSet, photo: opt PhotoRef) -> ();
   /// Update a position (Admin only).
   updatePosition: (position: Position) -> ();
   /// Update retention settings (Admin only).

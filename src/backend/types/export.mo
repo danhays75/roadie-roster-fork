@@ -2,8 +2,9 @@ import Common "common";
 
 module {
   /// One row of a position-group export tab. The Full export fills the whole
-  /// contact set (phone, email, emergency contact, date of birth, availability
-  /// by day and shift); the Shareable export leaves those fields null/empty.
+  /// contact set (email, the two age answers, availability by day and shift);
+  /// the Shareable export leaves those fields null/empty. Date of birth, phone
+  /// and emergency contact are no longer exported.
   public type ExportRow = {
     dateHired : ?Common.DateOnly;
     shirtSize : ?Text;
@@ -13,16 +14,28 @@ module {
     favoriteSnack : ?Text;
     favoriteDrink : ?Text;
     favoriteColor : ?Text;
-    phone : ?Common.Phone;
     email : ?Common.Email;
-    emergencyContactName : ?Text;
-    emergencyContactPhone : ?Common.Phone;
-    dateOfBirth : ?Common.DateOnly;
+    /// "Are you 18 or older?" — null when the contact set is not included.
+    is18OrOlder : ?Bool;
+    /// "Are you 21 or older?" — null when the contact set is not included.
+    is21OrOlder : ?Bool;
+    /// The "Needs contact" mark, always present (false when unset).
+    needsContact : Bool;
+    /// The optional "Needs contact" reason, or null when none.
+    needsContactReason : ?Text;
     availabilityByDay : [(Common.Weekday, [Common.Shift])];
     onboardingComplete : Bool;
     policiesComplete : Bool;
     alcoholCert : Bool;
     foodHandlers : Bool;
+    /// The roadie's picked P&P class start (date and time), or null when none
+    /// is picked. Shown as the "P&P class" column in both exports.
+    ppClassStart : ?Common.DateTime;
+    /// The roadie's per-day earliest start and latest finish times, rendered as
+    /// one compact text (for example "Wed: 10:00 AM to 1:00 AM; ..."), or null
+    /// when no times were given. Shown as one extra column at the end of the
+    /// Full export; every existing column is unchanged.
+    availabilityHours : ?Text;
     availability : [Common.Shift];
   };
 
@@ -57,7 +70,9 @@ module {
   /// per-column values. `firstName`/`lastName` are split at the last space for
   /// the Servers sheet; every other sheet uses `name`. Dates are real Excel
   /// dates; `Y` flags are true/false and render as "Y" or blank. `foodHandlers`
-  /// is always false (not used at #975) so the column stays blank.
+  /// is always false (not used at #975) so the column stays blank. Date of
+  /// birth and phone are no longer exported; the two age answers replace the
+  /// date-of-birth column.
   public type PeopleMatrixRow = {
     number : Nat;
     dateHired : ?Common.DateOnly;
@@ -66,7 +81,10 @@ module {
     name : Text;
     firstName : Text;
     lastName : Text;
-    phone : ?Common.Phone;
+    /// "Are you 18 or older?" — null when the contact set is not included.
+    is18OrOlder : ?Bool;
+    /// "Are you 21 or older?" — null when the contact set is not included.
+    is21OrOlder : ?Bool;
     onboardingDateComplete : ?Common.DateOnly;
     onboardingPay : ?Common.DateOnly;
     directDeposit : Bool;

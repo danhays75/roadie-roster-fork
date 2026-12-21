@@ -130,6 +130,7 @@ interface StoreDraft {
   leaderTalkName: string;
   trainingGroupSize: string;
   leaderTalkSize: string;
+  ppClassSize: string;
   logo: PhotoRef | undefined;
   secondaryLogo: PhotoRef | undefined;
 }
@@ -151,6 +152,7 @@ function toDraft(info: StoreInfo): StoreDraft {
     leaderTalkName: info.leaderTalkName,
     trainingGroupSize: info.trainingGroupSize.toString(),
     leaderTalkSize: info.leaderTalkSize.toString(),
+    ppClassSize: info.ppClassSize.toString(),
     logo: info.logo,
     secondaryLogo: info.secondaryLogo,
   };
@@ -178,6 +180,7 @@ function toStoreInfo(draft: StoreDraft, base: StoreInfo): StoreInfo {
       Math.max(1, Number(draft.trainingGroupSize) || 1),
     ),
     leaderTalkSize: BigInt(Math.max(1, Number(draft.leaderTalkSize) || 1)),
+    ppClassSize: BigInt(Math.max(1, Number(draft.ppClassSize) || 1)),
     logo: draft.logo,
     secondaryLogo: draft.secondaryLogo,
   };
@@ -487,7 +490,7 @@ export function StoreInfoPanel() {
             </p>
           </fieldset>
 
-          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
             <FormField label={c.storeLeaderTalkName} htmlFor="leader-talk-name">
               <Input
                 id="leader-talk-name"
@@ -522,6 +525,23 @@ export function StoreInfoPanel() {
                 className="touch-target"
                 value={draft.leaderTalkSize}
                 onChange={(event) => set("leaderTalkSize", event.target.value)}
+              />
+            </FormField>
+            <FormField
+              label={c.storePpClassSize}
+              htmlFor="pp-class-size"
+              hint={c.storePpClassSizeHint}
+            >
+              <Input
+                id="pp-class-size"
+                type="number"
+                min={1}
+                step={1}
+                inputMode="numeric"
+                data-ocid="admin.store.pp_class_size.input"
+                className="touch-target"
+                value={draft.ppClassSize}
+                onChange={(event) => set("ppClassSize", event.target.value)}
               />
             </FormField>
           </div>
