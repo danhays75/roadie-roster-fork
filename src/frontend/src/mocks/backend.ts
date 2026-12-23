@@ -172,6 +172,7 @@ export const mockBackend = {
       submittedAt: 0n,
       isDemo: false,
       isHourly: true,
+      photoMissing: false,
       profile: { name: "Jordan Rivera" },
     },
   ],

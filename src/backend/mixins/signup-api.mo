@@ -32,6 +32,31 @@ mixin (
     SignupLib.submitSignup(accessGrants, demoState, signups, roadies, schedule, counters, storeInfo.value, caller, profile, photo, photoOriginal, thumbnail, signature, contactSet, ppClassEventId, isHourly);
   };
 
+  /// Attach the cropped photo to an already-submitted sign-up (Kiosk, Store
+  /// Manager or Admin only). Accepts only the photo bytes. Logged.
+  public shared ({ caller }) func attachSignupPhoto(id : Common.SignupId, photo : Common.PhotoRef) : async () {
+    SignupLib.attachSignupPhoto(accessGrants, demoState, signups, changeLog, counters, caller, id, photo);
+  };
+
+  /// Attach the full-size original photo to an already-submitted sign-up
+  /// (Kiosk, Store Manager or Admin only). Accepts only the original bytes.
+  /// Logged.
+  public shared ({ caller }) func attachSignupOriginal(id : Common.SignupId, photoOriginal : Common.PhotoRef) : async () {
+    SignupLib.attachSignupOriginal(accessGrants, demoState, signups, changeLog, counters, caller, id, photoOriginal);
+  };
+
+  /// Attach the thumbnail to an already-submitted sign-up (Kiosk, Store Manager
+  /// or Admin only). Accepts only the thumbnail bytes. Logged.
+  public shared ({ caller }) func attachSignupThumbnail(id : Common.SignupId, thumbnail : Common.PhotoRef) : async () {
+    SignupLib.attachSignupThumbnail(accessGrants, demoState, signups, changeLog, counters, caller, id, thumbnail);
+  };
+
+  /// Mark a pending sign-up "photo missing" after the kiosk's photo attach
+  /// failed after retrying (Kiosk, Store Manager or Admin only). Logged.
+  public shared ({ caller }) func markSignupPhotoMissing(id : Common.SignupId) : async () {
+    SignupLib.markSignupPhotoMissing(accessGrants, demoState, signups, changeLog, counters, caller, id);
+  };
+
   /// List pending sign-up submissions (Admin/Store Manager only).
   public query ({ caller }) func listPendingSignups() : async [Signup.SignupSubmission] {
     SignupLib.listPendingSignups(accessGrants, demoState, signups, caller);

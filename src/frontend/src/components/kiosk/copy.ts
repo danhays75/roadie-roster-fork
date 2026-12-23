@@ -246,6 +246,9 @@ const kioskCopy: Record<Locale, Record<string, string>> = {
     "error.availabilityRequired": "Select at least one shift.",
     "error.signatureRequired": "Draw your signature to continue.",
     "error.submit": "We couldn't submit your application. Please try again.",
+    "error.photoShrink":
+      "We couldn't prepare your photo. Please take a new one with the camera — your other answers are saved.",
+    "error.details": "Details",
   },
   es: {
     "lang.label": "Elige tu idioma",
@@ -469,6 +472,9 @@ const kioskCopy: Record<Locale, Record<string, string>> = {
     "error.availabilityRequired": "Selecciona al menos un turno.",
     "error.signatureRequired": "Dibuja tu firma para continuar.",
     "error.submit": "No pudimos enviar tu solicitud. Inténtalo de nuevo.",
+    "error.photoShrink":
+      "No pudimos preparar tu foto. Toma una nueva con la cámara; tus otras respuestas están guardadas.",
+    "error.details": "Detalles",
   },
 };
 

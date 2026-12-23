@@ -534,6 +534,10 @@ export const en: CopyDictionary = {
   "approvals.signup.section": "New roadies from the kiosk",
   "approvals.signup.submittedAt": "Submitted",
   "approvals.signup.pending": "Pending",
+  "approvals.signup.photoMissing": "Photo missing",
+  "approvals.signup.photoMissing.hint":
+    "No photo was saved for this sign-up. Add one before approving.",
+  "approvals.signup.addPhoto": "Add photo",
   "approvals.signup.loading": "Loading pending sign-ups…",
   "approvals.signup.error": "We couldn't load pending sign-ups.",
   "approvals.signup.empty": "No sign-ups are waiting for review.",
@@ -1953,6 +1957,10 @@ export const es: CopyDictionary = {
   "approvals.signup.section": "Nuevos roadies del quiosco",
   "approvals.signup.submittedAt": "Enviado",
   "approvals.signup.pending": "Pendiente",
+  "approvals.signup.photoMissing": "Falta la foto",
+  "approvals.signup.photoMissing.hint":
+    "No se guardó ninguna foto para este registro. Agrega una antes de aprobar.",
+  "approvals.signup.addPhoto": "Agregar foto",
   "approvals.signup.loading": "Cargando registros pendientes…",
   "approvals.signup.error": "No pudimos cargar los registros pendientes.",
   "approvals.signup.empty": "No hay registros esperando revisión.",

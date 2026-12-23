@@ -1007,6 +1007,7 @@ export interface SignupSubmission {
     ppClassEventId?: EventId;
     photoOriginal?: PhotoRef;
     photo?: PhotoRef;
+    photoMissing: boolean;
     profile: RoadieProfile;
 }
 export interface SizeCurve {
@@ -1501,6 +1502,22 @@ export interface backendInterface {
      */
     archiveRoadie(id: RoadieId, reason: ArchiveReason): Promise<void>;
     assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
+    /**
+     * / Attach the full-size original photo to an already-submitted sign-up
+     * / (Kiosk, Store Manager or Admin only). Accepts only the original bytes.
+     * / Logged.
+     */
+    attachSignupOriginal(id: SignupId, photoOriginal: PhotoRef): Promise<void>;
+    /**
+     * / Attach the cropped photo to an already-submitted sign-up (Kiosk, Store
+     * / Manager or Admin only). Accepts only the photo bytes. Logged.
+     */
+    attachSignupPhoto(id: SignupId, photo: PhotoRef): Promise<void>;
+    /**
+     * / Attach the thumbnail to an already-submitted sign-up (Kiosk, Store Manager
+     * / or Admin only). Accepts only the thumbnail bytes. Logged.
+     */
+    attachSignupThumbnail(id: SignupId, thumbnail: PhotoRef): Promise<void>;
     /**
      * / Fill empty capacity from the Unassigned tray (Admin, Store Manager or
      * / Training Manager).
@@ -2070,6 +2087,11 @@ export interface backendInterface {
      * / non-empty string and the caller is Admin or Store Manager.
      */
     markPresent(roadieId: RoadieId, eventId: EventId, overrideReason: string | null): Promise<void>;
+    /**
+     * / Mark a pending sign-up "photo missing" after the kiosk's photo attach
+     * / failed after retrying (Kiosk, Store Manager or Admin only). Logged.
+     */
+    markSignupPhotoMissing(id: SignupId): Promise<void>;
     /**
      * / Move an absent roadie to the same day's other shift, into that shift's
      * / Unassigned tray (Admin, Store Manager or Training Manager).

@@ -208,6 +208,13 @@
 - Keep full photos only where a large image is genuinely needed
 - Do not change the card design (roadieCard.css)
 - Do not change stored data shapes beyond what is needed for the thumbnail path
+- Show the real reason when the backend refuses a kiosk sign-up, rather than a generic message
+- Do not change any saved roadies, sign-ups, photos or signatures
+- Keep version 54's save-first-then-attach-photos design
+- Keep the existing red error message wording and styling
+- Keep the red alert styling and the existing red error message wording
+- Do not change any saved roadies, sign-ups, photos or signatures; no data migration
+- Keep everything version 55 added (photo shrinking, photo-missing mark, kiosk Details line)
 
 ## Accepted Requirements
 
@@ -769,26 +776,26 @@
 - Add a thumbnail path for leader photos
 - Keep full photos only where a large image is genuinely needed
 - Provide a way to fill in missing thumbnails for existing records
+- A normal phone photo around 290 KB submits reliably from the kiosk
+- The real backend reason is shown when the application is refused
+- Every other kiosk step, field, validation, copy, crop flow, signature, demo mode and stored data stays as it works today
+- Fix the kiosk Submit Application 'Cannot read properties of undefined (reading 'map')' crash so a sign-up saves again
+- Check whether other app saves fail the same way and, if the cause is the sign-in/agent layer, update @icp-sdk/core and @icp-sdk/auth and fix it there
+- Default availability, availabilityHours and every list passed to submitSignup to an empty list
+- Log the full error and stack to the console and show the stack in a small Details line under the red kiosk message
+- Keep the save-then-attach-photos design but mark a sign-up 'photo missing' when a photo attach fails after retrying, visible in Approvals with the ability to add the photo there
+- Lighten every kiosk photo before sending to the stated limits, refusing to send an untouched file and asking for a camera retake while keeping every other answer
+- Tests for a full kiosk sign-up with a 12 MB upload and for a failed submit keeping every answer
+- Do not change any saved roadies, sign-ups, photos or signatures; no data migration
 
 ## Verified Commands
 
 - **typecheck**: `pnpm typecheck`
 - **fix**: `pnpm fix`
-- **build**: `mops build`
+- **build**: `pnpm build`
 
 ## Learnings
 
-- Generated src/backend.js is not in biome.json ignore; add **/backend.js so pnpm fix stops linting the bindgen artifact.
-- Card display helpers live in src/frontend/src/lib/cardDisplay.ts (singularPositionLabel, crewPillText, crewPillFontSize, backNameFontSize) so the ribbon singular rule and pill/name sizing stay unit-testable
-- singularPositionLabel drops a trailing s only when the last word is longer than 3 characters and does not end in 'ss', so Hostess and Buss keep their s
-- FlipCard takes crewName?: string; the roadie page, card pop-up and roster pass the crew's own name, and crewPillText falls back to CREW: NOT ASSIGNED
-- Frontend test files import via the @/ alias to pass tsc; plain node --experimental-strip-types cannot resolve @/, so run them with a path-resolving loader
-- This app gates every screen behind Internet Identity sign-in, so visual QA can only reach the sign-in screen and card-level rendering must be verified by source review
-- listRoadies, listRosterForPosition and listPendingSignups strip photo, photoOriginal, thumbnail and both contact-set signatures; getRoadie and getSignup keep the full record for the re-crop dialog, Manager tab signature and Approvals card.
-- Thumbnails are 320x320 JPEGs stored as an optional PhotoRef on Roadie and SignupSubmission; getThumbnails reads up to 30 ids per call and getThumbnail/getSignupThumbnail follow the getPhoto/getSignupPhoto access rules.
-- useRoadieTilePhoto(id, demoPhotoUrl) returns { src, observeRef }; attach observeRef to the tile photo frame so the shared module batcher loads visible thumbnails through getThumbnails in batches of 30.
-- A tile reads its thumbnail cache-only with useRoadieThumbnail(id, false) and falls back to useRoadiePhoto only once isFetched proves there is no thumbnail, so a tile never loads both.
-- useSetRoadiePhoto and useUpdatePendingSignup derive a fresh 320x320 thumbnail from the new cropped photo when no thumbnail argument is passed, so re-crop call sites need only {id, photo}.
 - makeThumbnail, THUMBNAIL_EDGE (320) and THUMBNAIL_JPEG_QUALITY (0.75) live in src/frontend/src/lib/format.ts; shrinkOriginalPhoto now always re-encodes the original as JPEG at quality 0.8 within 1440 px.
 - Adding a field to Roadie or SignupSubmission requires updating every record literal: demo.mo seed roadie and seedSignup, and signup.mo approveSignup.
 - Auth.isRealAdmin covers Admin or Managing Partner, so it is the exact MP-or-Admin write guard for setRoadieThumbnail and setSignupThumbnail.
@@ -803,3 +810,14 @@
 - Adding a field to StaffProfile requires updating the seedLeader literal in src/backend/lib/demo.mo
 - The roadie card, card pop-up, Leaders page, leader cards and orientation rows load thumbnails; the full photo is used only by the photo crop tool
 - ThumbnailBackfillPanel runs roadie, sign-up and leader passes in one run and reports the combined created count
+- Kiosk submit saves the sign-up with null image bytes, then attaches photo/original/thumbnail in separate retried calls so no single message carries all images
+- backendReason strips the 'Error:'/'Reject:' wrapper from a Motoko trap so the kiosk can show the backend's own refusal text
+- requireVisibleSignup enforces the demo/real partition and unknown-id refusal for every sign-up attach method
+- Kiosk submit helpers live in src/frontend/src/lib/kioskSubmit.ts (toProfile, toContactSet, backendReason, errorDetail, attachWithRetry, runKioskSubmit); toContactSet defaults availability and availabilityHours to [] so no undefined .map can throw.
+- runKioskSubmit saves the sign-up with null image bytes, then attaches photo/original/thumbnail separately, and calls markSignupPhotoMissing only when the photo attach fails after one retry.
+- prepareKioskPhoto and prepareKioskSignature in src/frontend/src/lib/format.ts throw PhotoShrinkError instead of returning the original, so an untouched file is never sent; Kiosk.tsx returns to the photo step keeping every other answer.
+- SignupSubmission.photoMissing drives the Approvals Photo missing badge and Add photo action; every attach method and updatePendingSignup clear the flag.
+- Frontend node tests need a register() loader that maps @/ to src and appends .ts; run with node --experimental-strip-types --import register.mjs.
+- @caffeineai/core-infrastructure 2.1.0 is the latest release and pins @icp-sdk/core ^5.3.0 and @icp-sdk/auth ^9.0.0; the app's package.json ranges must match those so the workspace resolves one copy, otherwise every useActor(createActor) call fails with TS2345 because Agent and CreateActorOptions come from two different @icp-sdk/core copies.
+- The host build resolves @caffeineai/core-infrastructure from the shared template store at /opt/pnpm-templates/build_template, so a pnpm override in pnpm-workspace.yaml cannot force a different @icp-sdk/core major version for it; keep the app on the versions core-infrastructure declares.
+- The root package.json is a protected template that only accepts scripts and dependencies, so dependency overrides cannot be added there.

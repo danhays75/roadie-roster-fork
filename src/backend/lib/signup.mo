@@ -87,8 +87,89 @@ module {
       ppClassEventId = pickedPpClass;
       isDemo = demo;
       isHourly;
+      photoMissing = false;
     });
     id;
+  };
+
+  /// Mark a pending sign-up "photo missing" after the kiosk's photo attach
+  /// failed after retrying (Kiosk, Store Manager or Admin only). Refuses an
+  /// unknown or other-partition sign-up id. Logged.
+  public func markSignupPhotoMissing(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    caller : Principal,
+    id : Common.SignupId,
+  ) : () {
+    Auth.requirePositionOptionReader(accessGrants, demoState, caller);
+    let submission = requireVisibleSignup(signups, demoState, id);
+    switch (submission.status) {
+      case (#pending) {};
+      case (_) { Runtime.trap("This sign-up is no longer pending") };
+    };
+    signups.add(id, { submission with photoMissing = true });
+    logWrite(changeLog, counters, demoState, caller, "markSignupPhotoMissing", null, false, "Marked sign-up " # id.toText() # " photo missing");
+  };
+
+  /// Attach the cropped photo to an already-submitted sign-up (Kiosk, Store
+  /// Manager or Admin only). Accepts only the photo bytes, so no single message
+  /// carries every image. Refuses an unknown or other-partition sign-up id.
+  /// Logged.
+  public func attachSignupPhoto(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    caller : Principal,
+    id : Common.SignupId,
+    photo : Common.PhotoRef,
+  ) : () {
+    Auth.requirePositionOptionReader(accessGrants, demoState, caller);
+    let submission = requireVisibleSignup(signups, demoState, id);
+    signups.add(id, { submission with photo = ?photo; photoMissing = false });
+    logWrite(changeLog, counters, demoState, caller, "attachSignupPhoto", null, false, "Attached photo to sign-up " # id.toText());
+  };
+
+  /// Attach the full-size original photo to an already-submitted sign-up
+  /// (Kiosk, Store Manager or Admin only). Accepts only the original bytes.
+  /// Refuses an unknown or other-partition sign-up id. Logged.
+  public func attachSignupOriginal(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    caller : Principal,
+    id : Common.SignupId,
+    photoOriginal : Common.PhotoRef,
+  ) : () {
+    Auth.requirePositionOptionReader(accessGrants, demoState, caller);
+    let submission = requireVisibleSignup(signups, demoState, id);
+    signups.add(id, { submission with photoOriginal = ?photoOriginal; photoMissing = false });
+    logWrite(changeLog, counters, demoState, caller, "attachSignupOriginal", null, false, "Attached original photo to sign-up " # id.toText());
+  };
+
+  /// Attach the thumbnail to an already-submitted sign-up (Kiosk, Store Manager
+  /// or Admin only). Accepts only the thumbnail bytes. Refuses an unknown or
+  /// other-partition sign-up id. Logged.
+  public func attachSignupThumbnail(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    caller : Principal,
+    id : Common.SignupId,
+    thumbnail : Common.PhotoRef,
+  ) : () {
+    Auth.requirePositionOptionReader(accessGrants, demoState, caller);
+    let submission = requireVisibleSignup(signups, demoState, id);
+    signups.add(id, { submission with thumbnail = ?thumbnail; photoMissing = false });
+    logWrite(changeLog, counters, demoState, caller, "attachSignupThumbnail", null, false, "Attached thumbnail to sign-up " # id.toText());
   };
 
   /// Edit a pending sign-up's answers (Managing Partner only). Works only while
@@ -110,38 +191,39 @@ module {
     photo : ?Common.PhotoRef,
     thumbnail : ?Common.PhotoRef,
   ) : () {
-    Auth.requireRealManagingPartner(accessGrants, caller);
+    if (not Auth.isRealAdmin(accessGrants, caller)) {
+      Runtime.trap("Access denied: Managing Partner or Admin role required");
+    };
     let submission = requireVisibleSignup(signups, demoState, id);
     switch (submission.status) {
       case (#pending) {};
       case (_) { Runtime.trap("This sign-up is no longer pending") };
     };
-    let mergedProfile = mergeProfile(submission.profile, profile);
-    requireProfileRequired(mergedProfile);
-    let mergedContact = mergeContactSet(submission.contactSet, contactSet);
-    // A replacement photo becomes the photo; the previous photo is kept as the
-    // original when none was stored yet. A replacement photo also carries a
-    // freshly made thumbnail; a replacement without a photo keeps the stored
-    // thumbnail.
-    let (newPhoto, newOriginal, newThumbnail) = switch (photo) {
+    requireProfileRequired(profile);
+    let mergedProfile = mergeProfile(submission.profile, capProfile(profile));
+    let mergedContactSet = mergeContactSet(submission.contactSet, capContactSet(contactSet));
+    // A replacement photo keeps the previous photo as the original when none
+    // was stored yet, and clears the photo-missing mark.
+    let (newPhoto, newOriginal, newThumbnail, photoMissing) = switch (photo) {
       case (?p) {
         let original = switch (submission.photoOriginal) {
           case (?o) { ?o };
           case null { submission.photo };
         };
-        (?p, original, thumbnail);
+        (?p, original, thumbnail, false);
       };
-      case null { (submission.photo, submission.photoOriginal, submission.thumbnail) };
+      case null { (submission.photo, submission.photoOriginal, thumbnail, submission.photoMissing) };
     };
     signups.add(id, {
       submission with
-      profile = capProfile(mergedProfile);
-      contactSet = capContactSet(mergedContact);
+      profile = mergedProfile;
+      contactSet = mergedContactSet;
       photo = newPhoto;
       photoOriginal = newOriginal;
       thumbnail = newThumbnail;
+      photoMissing;
     });
-    logWrite(changeLog, counters, demoState, caller, "updatePendingSignup", null, true, "Edited pending sign-up answers");
+    logWrite(changeLog, counters, demoState, caller, "updatePendingSignup", null, true, "Edited sign-up " # id.toText());
   };
 
   /// Internal: merge only the fields the caller changed into the latest saved
@@ -306,8 +388,8 @@ module {
       Runtime.trap("Access denied: Managing Partner or Admin role required");
     };
     let submission = requireVisibleSignup(signups, demoState, id);
-    signups.add(id, { submission with thumbnail = ?thumbnail });
-    logWrite(changeLog, counters, demoState, caller, "setSignupThumbnail", null, false, "Set sign-up thumbnail " # id.toText());
+    signups.add(id, { submission with thumbnail = ?thumbnail; photoMissing = false });
+    logWrite(changeLog, counters, demoState, caller, "setSignupThumbnail", null, false, "Set thumbnail on sign-up " # id.toText());
   };
 
   /// Find duplicate cards matching a submission's phone or email (Admin/Store

@@ -882,6 +882,7 @@ export const SignupSubmission = IDL.Record({
   'ppClassEventId' : IDL.Opt(EventId),
   'photoOriginal' : IDL.Opt(PhotoRef),
   'photo' : IDL.Opt(PhotoRef),
+  'photoMissing' : IDL.Bool,
   'profile' : RoadieProfile,
 });
 export const TimeZone = IDL.Text;
@@ -1406,6 +1407,9 @@ export const idlService = IDL.Service({
   'archiveNoShows' : IDL.Func([EventId], [IDL.Vec(RoadieId)], []),
   'archiveRoadie' : IDL.Func([RoadieId, ArchiveReason], [], []),
   'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
+  'attachSignupOriginal' : IDL.Func([SignupId, PhotoRef], [], []),
+  'attachSignupPhoto' : IDL.Func([SignupId, PhotoRef], [], []),
+  'attachSignupThumbnail' : IDL.Func([SignupId, PhotoRef], [], []),
   'autoFillShiftBoard' : IDL.Func([EventId, Shift], [], []),
   'bootstrapAdmin' : IDL.Func([], [IDL.Bool], []),
   'buildFullExport' : IDL.Func([], [ExportData], []),
@@ -1649,6 +1653,7 @@ export const idlService = IDL.Service({
       [],
     ),
   'markPresent' : IDL.Func([RoadieId, EventId, IDL.Opt(IDL.Text)], [], []),
+  'markSignupPhotoMissing' : IDL.Func([SignupId], [], []),
   'moveAbsentRoadieToOtherShift' : IDL.Func([AlertId], [], []),
   'moveAllRoadiesToSession' : IDL.Func([EventId, EventId], [IDL.Nat], []),
   'moveRoadieToSession' : IDL.Func([RoadieId, EventId], [], []),
@@ -2677,6 +2682,7 @@ export const idlFactory = ({ IDL }) => {
     'ppClassEventId' : IDL.Opt(EventId),
     'photoOriginal' : IDL.Opt(PhotoRef),
     'photo' : IDL.Opt(PhotoRef),
+    'photoMissing' : IDL.Bool,
     'profile' : RoadieProfile,
   });
   const TimeZone = IDL.Text;
@@ -3195,6 +3201,9 @@ export const idlFactory = ({ IDL }) => {
     'archiveNoShows' : IDL.Func([EventId], [IDL.Vec(RoadieId)], []),
     'archiveRoadie' : IDL.Func([RoadieId, ArchiveReason], [], []),
     'assignCallerUserRole' : IDL.Func([IDL.Principal, UserRole], [], []),
+    'attachSignupOriginal' : IDL.Func([SignupId, PhotoRef], [], []),
+    'attachSignupPhoto' : IDL.Func([SignupId, PhotoRef], [], []),
+    'attachSignupThumbnail' : IDL.Func([SignupId, PhotoRef], [], []),
     'autoFillShiftBoard' : IDL.Func([EventId, Shift], [], []),
     'bootstrapAdmin' : IDL.Func([], [IDL.Bool], []),
     'buildFullExport' : IDL.Func([], [ExportData], []),
@@ -3466,6 +3475,7 @@ export const idlFactory = ({ IDL }) => {
         [],
       ),
     'markPresent' : IDL.Func([RoadieId, EventId, IDL.Opt(IDL.Text)], [], []),
+    'markSignupPhotoMissing' : IDL.Func([SignupId], [], []),
     'moveAbsentRoadieToOtherShift' : IDL.Func([AlertId], [], []),
     'moveAllRoadiesToSession' : IDL.Func([EventId, EventId], [IDL.Nat], []),
     'moveRoadieToSession' : IDL.Func([RoadieId, EventId], [], []),

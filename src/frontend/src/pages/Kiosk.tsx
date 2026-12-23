@@ -1,8 +1,5 @@
 import {
   type AvailabilityHours,
-  type AvailabilitySlot,
-  type ContactSet,
-  type RoadieProfile,
   type Shift,
   type Weekday,
   createActor,
@@ -34,7 +31,19 @@ import { useKioskCopy } from "@/components/kiosk/copy";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/hooks/useI18n";
 import { usePpClassOptions, useStoreInfo } from "@/hooks/useQueries";
-import { fileToRef, makeThumbnail, resizeImageFile } from "@/lib/format";
+import {
+  PhotoShrinkError,
+  fileToRef,
+  prepareKioskPhoto,
+  prepareKioskSignature,
+} from "@/lib/format";
+import {
+  backendReason,
+  errorDetail,
+  runKioskSubmit,
+  toContactSet,
+  toProfile,
+} from "@/lib/kioskSubmit";
 import { formatPpClass } from "@/lib/ppClass";
 import { cn } from "@/lib/utils";
 import { useActor } from "@caffeineai/core-infrastructure";
@@ -68,54 +77,6 @@ const MAX_SHIFTS = 7;
 const SUCCESS_RESET_MS = 10_000;
 /** Any step with no input for this long resets the whole kiosk. */
 const IDLE_RESET_MS = 90_000;
-
-/** Build the backend `RoadieProfile` from the collected details. */
-function toProfile(details: KioskDetails): RoadieProfile {
-  const shifts = Number.parseInt(details.shiftsWantedPerWeek, 10);
-  const fullName = [details.firstName.trim(), details.lastName.trim()]
-    .filter(Boolean)
-    .join(" ");
-  return {
-    name: fullName,
-    preferredName: details.preferredName.trim() || undefined,
-    hometown: details.hometown.trim() || undefined,
-    hobbies: details.hobbies.trim() || undefined,
-    favoriteMovie: details.favoriteMovie.trim() || undefined,
-    favoriteSnack: details.favoriteSnack.trim() || undefined,
-    favoriteTeam: details.favoriteTeam.trim() || undefined,
-    favoriteDrink: details.favoriteDrink.trim() || undefined,
-    favoriteColor: details.favoriteColor.trim() || undefined,
-    funFact: details.funFact.trim() || undefined,
-    goalHere: details.goalHere.trim() || undefined,
-    positionAppliedFor: details.positionAppliedFor.trim() || undefined,
-    shirtSize: details.shirtSize || undefined,
-    hatSize: details.hatSize || undefined,
-    shiftsWantedPerWeek: Number.isNaN(shifts) ? undefined : BigInt(shifts),
-    weekdayLunch:
-      details.weekdayLunch === "" ? undefined : details.weekdayLunch === "yes",
-  };
-}
-
-/** Build the backend `ContactSet` from the collected contact + availability. */
-function toContactSet(
-  contact: KioskContact,
-  availability: Set<string>,
-  availabilityHours: AvailabilityHours[],
-): ContactSet {
-  const slots: AvailabilitySlot[] = [];
-  for (const key of availability) {
-    const [day, shift] = key.split("-") as [Weekday, Shift];
-    slots.push({ day, shift });
-  }
-  return {
-    email: contact.email.trim(),
-    is18OrOlder: contact.is18OrOlder === "yes",
-    is21OrOlder: contact.is21OrOlder === "yes",
-    availability: slots,
-    availabilityHours,
-    availabilityResignPending: false,
-  };
-}
 
 const WELCOME_HIGHLIGHTS = [
   { icon: UserRound, key: "welcome.point1" },
@@ -228,43 +189,71 @@ export default function KioskPage() {
   >([]);
   const [signature, setSignature] = useState<File | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
+  /** The backend's own refusal text, shown above the buttons on Review. */
+  const [submitError, setSubmitError] = useState<string | null>(null);
+  /** The full error text and stack, shown in a small Details line. */
+  const [submitDetail, setSubmitDetail] = useState<string | null>(null);
+  /** Set when the browser cannot shrink a photo, so the person retakes it. */
+  const [photoShrinkError, setPhotoShrinkError] = useState(false);
 
   const submit = useMutation({
     mutationFn: async () => {
       if (!actor) throw new Error("Backend is not ready");
-      // The cropped square is the stored photo and the shrunk uncropped
-      // original rides alongside it. A 320×320 thumbnail is made from the
-      // cropped square so list tiles load a small image. The signature is
-      // resized concurrently so a slow decode on one never delays the others.
+      // Lighten every image before sending: the cropped square under 350 KB,
+      // the original under 500 KB, a 320×320 thumbnail under 40 KB and the
+      // signature under 150 KB. A file the browser cannot shrink throws
+      // PhotoShrinkError, so an untouched file is never sent.
+      const photoFiles = photo
+        ? await prepareKioskPhoto(photo.cropped, photo.original)
+        : null;
+      const signatureFile = signature
+        ? await prepareKioskSignature(signature)
+        : null;
       const [photoRef, photoOriginalRef, thumbnailRef, signatureRef] =
         await Promise.all([
-          photo ? fileToRef(photo.cropped) : Promise.resolve(null),
-          photo ? fileToRef(photo.original) : Promise.resolve(null),
-          photo
-            ? makeThumbnail(photo.cropped).then(fileToRef)
-            : Promise.resolve(null),
-          signature
-            ? resizeImageFile(signature).then(fileToRef)
-            : Promise.resolve(null),
+          photoFiles ? fileToRef(photoFiles.cropped) : Promise.resolve(null),
+          photoFiles ? fileToRef(photoFiles.original) : Promise.resolve(null),
+          photoFiles ? fileToRef(photoFiles.thumbnail) : Promise.resolve(null),
+          signatureFile ? fileToRef(signatureFile) : Promise.resolve(null),
         ]);
-      return actor.submitSignup(
-        toProfile(details),
-        photoRef,
-        photoOriginalRef,
-        thumbnailRef,
-        signatureRef,
-        toContactSet(contact, availability, availabilityHours),
-        details.ppClassEventId ? BigInt(details.ppClassEventId) : null,
-        // Kiosk applicants are hourly roadies; a manager can change this at
-        // approval, and only hourly hires are issued a roadie number.
-        true,
-      );
+      // Save the application first with no image bytes, then attach each image
+      // in its own small call. When a photo attach still fails after retrying,
+      // the sign-up is marked photo missing so a manager sees it in Approvals.
+      await runKioskSubmit(actor, {
+        details,
+        contact,
+        availability,
+        availabilityHours,
+        images: {
+          photo: photoRef,
+          photoOriginal: photoOriginalRef,
+          thumbnail: thumbnailRef,
+          signature: signatureRef,
+        },
+      });
     },
     onSuccess: () => {
       // Keep the roadie's chosen language for the success screen; the
       // 10-second reset below returns the kiosk to English for the next person.
       resetForm();
       setPhase("success");
+    },
+    onError: (error) => {
+      // Log the full error and its stack so a manager can inspect it.
+      console.error("Kiosk submit failed:", error);
+      // A photo the browser could not shrink sends the person back to the
+      // photo step to retake it with the camera, keeping every other answer.
+      if (error instanceof PhotoShrinkError) {
+        setPhotoShrinkError(true);
+        setSubmitError(t("error.photoShrink"));
+        setSubmitDetail(errorDetail(error));
+        setStep(0);
+        return;
+      }
+      // Show the backend's own refusal reason when it has one; otherwise the
+      // friendly submit message renders from `submit.isError`.
+      setSubmitError(backendReason(error));
+      setSubmitDetail(errorDetail(error));
     },
   });
 
@@ -281,6 +270,9 @@ export default function KioskPage() {
     setAvailabilityHours([]);
     setSignature(null);
     setErrors({});
+    setSubmitError(null);
+    setSubmitDetail(null);
+    setPhotoShrinkError(false);
     resetSubmit();
   }, [resetSubmit]);
 
@@ -388,6 +380,13 @@ export default function KioskPage() {
 
   const clearSignature = useCallback(() => setSignature(null), []);
 
+  /** Clear a shown submit error once the applicant changes an answer. */
+  const clearSubmitError = useCallback(() => {
+    setSubmitError(null);
+    setSubmitDetail(null);
+    if (submit.isError) submit.reset();
+  }, [submit]);
+
   if (phase === "welcome") {
     return (
       <div data-ocid="kiosk.page">
@@ -427,15 +426,27 @@ export default function KioskPage() {
         {step === 0 && (
           <KioskPhotoStep
             photo={photo}
-            onCapture={setPhoto}
-            onClear={() => setPhoto(null)}
+            onCapture={(next) => {
+              clearSubmitError();
+              setPhotoShrinkError(false);
+              setPhoto(next);
+            }}
+            onClear={() => {
+              clearSubmitError();
+              setPhotoShrinkError(false);
+              setPhoto(null);
+            }}
             requiredError={errors.photo}
+            shrinkError={photoShrinkError ? t("error.photoShrink") : undefined}
           />
         )}
         {step === 1 && (
           <KioskDetailsStep
             value={details}
-            onChange={setDetails}
+            onChange={(next) => {
+              clearSubmitError();
+              setDetails(next);
+            }}
             errors={errors}
             ppClasses={ppClasses ?? []}
             timeZone={storeInfo?.timeZone}
@@ -444,16 +455,25 @@ export default function KioskPage() {
         {step === 2 && (
           <KioskContactStep
             value={contact}
-            onChange={setContact}
+            onChange={(next) => {
+              clearSubmitError();
+              setContact(next);
+            }}
             errors={errors}
           />
         )}
         {step === 3 && (
           <KioskAvailabilityStep
             selected={availability}
-            onToggle={toggleSlot}
+            onToggle={(day, shift) => {
+              clearSubmitError();
+              toggleSlot(day, shift);
+            }}
             hours={availabilityHours}
-            onHoursChange={setAvailabilityHours}
+            onHoursChange={(next) => {
+              clearSubmitError();
+              setAvailabilityHours(next);
+            }}
             error={errors.availability}
           />
         )}
@@ -461,8 +481,14 @@ export default function KioskPage() {
           <KioskSignatureStep
             hasSignature={!!signature}
             signature={signature}
-            onSigned={setSignature}
-            onClear={clearSignature}
+            onSigned={(next) => {
+              clearSubmitError();
+              setSignature(next);
+            }}
+            onClear={() => {
+              clearSubmitError();
+              clearSignature();
+            }}
             error={errors.signature}
           />
         )}
@@ -480,13 +506,28 @@ export default function KioskPage() {
       </div>
 
       {submit.isError && (
-        <p
-          role="alert"
-          data-ocid="kiosk.submit.error_state"
-          className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
-        >
-          {t("error.submit")}
-        </p>
+        <div className="space-y-1">
+          <p
+            role="alert"
+            data-ocid="kiosk.submit.error_state"
+            className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+          >
+            {submitError ?? t("error.submit")}
+          </p>
+          {submitDetail && (
+            <details
+              data-ocid="kiosk.submit.error_details"
+              className="rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground"
+            >
+              <summary className="cursor-pointer font-medium text-foreground">
+                {t("error.details")}
+              </summary>
+              <pre className="mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-snug">
+                {submitDetail}
+              </pre>
+            </details>
+          )}
+        </div>
       )}
 
       <div className="flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -506,7 +547,11 @@ export default function KioskPage() {
           <Button
             type="button"
             data-ocid="kiosk.submit_button"
-            onClick={() => submit.mutate()}
+            onClick={() => {
+              setSubmitError(null);
+              setSubmitDetail(null);
+              submit.mutate();
+            }}
             disabled={submit.isPending}
             className="touch-target h-12 rounded-full px-8 font-display uppercase tracking-wider"
           >

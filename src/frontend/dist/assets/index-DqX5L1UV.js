@@ -4691,109 +4691,121 @@ var AnonymousIdentity = class {
 	}
 };
 //#endregion
-//#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@dfinity+cbor@0.2.3/node_modules/@dfinity/cbor/dist/cbor.mjs
-var w = class extends Error {
+//#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@dfinity+cbor@0.2.4/node_modules/@dfinity/cbor/dist/cbor.mjs
+var B = class extends Error {
 	constructor(e) {
 		super(e), this.name = "DecodingError";
 	}
 };
-var L = 55799;
-var R = /* @__PURE__ */ Symbol("CBOR_STOP_CODE");
+var R = 55799;
+var $ = /* @__PURE__ */ Symbol("CBOR_STOP_CODE");
 var u = /* @__PURE__ */ ((t) => (t[t.False = 20] = "False", t[t.True = 21] = "True", t[t.Null = 22] = "Null", t[t.Undefined = 23] = "Undefined", t[t.Break = 31] = "Break", t))(u || {});
 var c = /* @__PURE__ */ ((t) => (t[t.UnsignedInteger = 0] = "UnsignedInteger", t[t.NegativeInteger = 1] = "NegativeInteger", t[t.ByteString = 2] = "ByteString", t[t.TextString = 3] = "TextString", t[t.Array = 4] = "Array", t[t.Map = 5] = "Map", t[t.Tag = 6] = "Tag", t[t.Simple = 7] = "Simple", t))(c || {});
 var Y = 23;
 var G = 255;
-var P = 65535;
-var H = 4294967295;
-var W = BigInt("0xffffffffffffffff");
+var H = 65535;
+var W = 4294967295;
+var K = BigInt("0xffffffffffffffff");
 var f = /* @__PURE__ */ ((t) => (t[t.Value = 23] = "Value", t[t.OneByte = 24] = "OneByte", t[t.TwoBytes = 25] = "TwoBytes", t[t.FourBytes = 26] = "FourBytes", t[t.EightBytes = 27] = "EightBytes", t[t.Indefinite = 31] = "Indefinite", t))(f || {});
 var l = !1;
-function K(t) {
+function Z(t) {
 	return t == null;
 }
-function Z(t, e) {
+function q(t, e) {
 	const n = new Uint8Array(e);
 	return n.set(t), n;
 }
-var q = new TextDecoder();
-function J(t) {
+var J = new TextDecoder();
+function Q(t) {
 	return (t & 224) >> 5;
 }
-function Q(t) {
+function p(t) {
 	return t & 31;
 }
 var S = /* @__PURE__ */ new Uint8Array();
 var U;
 var d = 0;
-function ut(t, e) {
+function dt(t, e) {
 	S = t, d = 0;
-	const n = B(e);
+	const n = w(e);
 	return e?.(n) ?? n;
 }
-function B(t) {
-	const [e, n] = N();
+function w(t) {
+	const [e, n] = A();
 	switch (e) {
-		case c.UnsignedInteger: return h(n);
-		case c.NegativeInteger: return M$1(n);
-		case c.ByteString: return $(n);
+		case c.UnsignedInteger: return E$1(n);
+		case c.NegativeInteger: return v$1(n);
+		case c.ByteString: return T(n);
 		case c.TextString: return F(n);
-		case c.Array: return p(n, t);
-		case c.Map: return j(n, t);
-		case c.Tag: return v$1(n, t);
-		case c.Simple: return b(n);
+		case c.Array: return b(n, t);
+		case c.Map: return M$1(n, t);
+		case c.Tag: return C(n, t);
+		case c.Simple: return j(n);
 	}
-	throw new w(`Unsupported major type: ${e}`);
+	throw new B(`Unsupported major type: ${e}`);
 }
-function N() {
+function A() {
 	const t = S.at(d);
-	if (K(t)) throw new w("Provided CBOR data is empty");
-	const e = J(t), n = Q(t);
+	if (Z(t)) throw new B("Provided CBOR data is empty");
+	const e = Q(t), n = p(t);
 	return d++, [e, n];
 }
-function p(t, e) {
-	const n = h(t);
+function b(t, e) {
+	const n = E$1(t);
 	if (n === 1 / 0) {
 		const o = [];
-		let i = B(e);
-		for (; i !== R;) o.push(e?.(i) ?? i), i = B(e);
+		let i = w(e);
+		for (; i !== $;) o.push(e?.(i) ?? i), i = w(e);
 		return o;
 	}
 	const s = new Array(n);
 	for (let o = 0; o < n; o++) {
-		const i = B(e);
+		const i = w(e);
 		s[o] = e?.(i) ?? i;
 	}
 	return s;
 }
-function b(t) {
+function j(t) {
 	switch (t) {
 		case u.False: return !1;
 		case u.True: return !0;
 		case u.Null: return null;
 		case u.Undefined: return;
-		case u.Break: return R;
+		case u.Break: return $;
 	}
-	throw new w(`Unrecognized simple type: ${t.toString(2)}`);
+	throw new B(`Unrecognized simple type: ${t.toString(2)}`);
 }
-function j(t, e) {
-	const n = h(t), s = {};
+function M$1(t, e) {
+	const n = E$1(t), s = {};
 	if (n === 1 / 0) {
-		let [o, i] = N();
+		let [o, i] = A();
 		for (; o !== c.Simple && i !== u.Break;) {
-			const A = F(i), I = B(e);
-			s[A] = e?.(I, A) ?? I, [o, i] = N();
+			const _ = F(i), I = w(e);
+			V(s, _, e?.(I, _) ?? I), [o, i] = A();
 		}
 		return s;
 	}
 	for (let o = 0; o < n; o++) {
-		const [i, A] = N();
-		if (i !== c.TextString) throw new w("Map keys must be text strings");
-		const I = F(A), D = B(e);
-		s[I] = e?.(D, I) ?? D;
+		const [i, _] = A();
+		if (i !== c.TextString) throw new B("Map keys must be text strings");
+		const I = F(_), D = w(e);
+		V(s, I, e?.(D, I) ?? D);
 	}
 	return s;
 }
-function h(t) {
+function V(t, e, n) {
+	if (e === "__proto__") {
+		Object.defineProperty(t, e, {
+			value: n,
+			writable: !0,
+			enumerable: !0,
+			configurable: !0
+		});
+		return;
+	}
+	t[e] = n;
+}
+function E$1(t) {
 	if (t <= f.Value) return t;
 	switch (U = new DataView(S.buffer, S.byteOffset + d), t) {
 		case f.OneByte: return d++, U.getUint8(0);
@@ -4801,95 +4813,95 @@ function h(t) {
 		case f.FourBytes: return d += 4, U.getUint32(0, l);
 		case f.EightBytes: return d += 8, U.getBigUint64(0, l);
 		case f.Indefinite: return 1 / 0;
-		default: throw new w(`Unsupported integer info: ${t.toString(2)}`);
+		default: throw new B(`Unsupported integer info: ${t.toString(2)}`);
 	}
 }
-function M$1(t) {
-	const e = h(t);
+function v$1(t) {
+	const e = E$1(t);
 	return typeof e == "number" ? -1 - e : -1n - e;
 }
-function $(t) {
-	const e = h(t);
-	if (e > Number.MAX_SAFE_INTEGER) throw new w("Byte length is too large");
+function T(t) {
+	const e = E$1(t);
+	if (e > Number.MAX_SAFE_INTEGER) throw new B("Byte length is too large");
 	const n = Number(e);
 	return d += n, S.slice(d - n, d);
 }
 function F(t) {
-	const e = $(t);
-	return q.decode(e);
+	const e = T(t);
+	return J.decode(e);
 }
-function v$1(t, e) {
-	const n = h(t);
-	if (n === L) return B(e);
-	throw new w(`Unsupported tag: ${n}.`);
+function C(t, e) {
+	const n = E$1(t);
+	if (n === R) return w(e);
+	throw new B(`Unsupported tag: ${n}.`);
 }
 var x = class extends Error {
 	constructor(e) {
 		super(e), this.name = "SerializationError";
 	}
 };
-var C = 2048;
-var V = 100;
-var tt$1 = new TextEncoder();
+var tt$1 = 2048;
+var m = 100;
+var et = new TextEncoder();
 function y(t) {
 	return t << 5;
 }
-var a = new Uint8Array(C);
+var a = new Uint8Array(tt$1);
 var g = new DataView(a.buffer);
 var r$1 = 0;
 var O = [];
-function gt(t, e) {
+function at(t, e) {
 	r$1 = 0;
-	return ft(L, e?.(t) ?? t, e), a.slice(0, r$1);
+	return ut(R, e?.(t) ?? t, e), a.slice(0, r$1);
 }
-function k(t) {
+function X$1(t) {
 	let e = a.length * 2;
 	for (; e < t;) e *= 2;
-	a = Z(a, e), g = new DataView(a.buffer);
+	a = q(a, e), g = new DataView(a.buffer);
 }
-function _(t, e) {
+function N(t, e) {
 	if (t === !1 || t === !0 || t === null || t === void 0) {
-		rt(t);
+		ct(t);
 		return;
 	}
 	if (typeof t == "number" || typeof t == "bigint") {
-		ot(t);
+		ft(t);
 		return;
 	}
 	if (typeof t == "string") {
-		z(t);
+		P(t);
 		return;
 	}
 	if (t instanceof Uint8Array) {
-		m(t);
+		L(t);
 		return;
 	}
 	if (t instanceof ArrayBuffer) {
-		m(new Uint8Array(t));
+		L(new Uint8Array(t));
 		return;
 	}
 	if (Array.isArray(t)) {
-		et(t, e);
+		nt(t, e);
 		return;
 	}
 	if (typeof t == "object") {
-		nt(t, e);
+		rt(t, e);
 		return;
 	}
 	throw new x(`Unsupported type: ${typeof t}`);
 }
-function et(t, e) {
-	E$1(c.Array, t.length), t.forEach((n, s) => {
-		_(e?.(n, s.toString()) ?? n, e);
-	});
-}
 function nt(t, e) {
-	O = Object.entries(t), E$1(c.Map, O.length), O.forEach(([n, s]) => {
-		z(n), _(e?.(s, n) ?? s, e);
+	h(c.Array, t.length), t.forEach((n, s) => {
+		N(e?.(n, s.toString()) ?? n, e);
 	});
 }
-function E$1(t, e) {
-	if (r$1 > a.length - V && k(r$1 + V), e <= Y) {
+function rt(t, e) {
+	O = Object.entries(t), h(c.Map, O.length), O.forEach(([n, s]) => {
+		P(n), N(e?.(s, n) ?? s, e);
+	});
+}
+function h(t, e) {
+	if (r$1 > a.length - m && X$1(r$1 + m), e <= Y) {
 		g.setUint8(r$1++, y(t) | Number(e));
 		return;
 	}
@@ -4897,53 +4909,53 @@ function E$1(t, e) {
 		g.setUint8(r$1++, y(t) | f.OneByte), g.setUint8(r$1, Number(e)), r$1 += 1;
 		return;
 	}
-	if (e <= P) {
+	if (e <= H) {
 		g.setUint8(r$1++, y(t) | f.TwoBytes), g.setUint16(r$1, Number(e), l), r$1 += 2;
 		return;
 	}
-	if (e <= H) {
+	if (e <= W) {
 		g.setUint8(r$1++, y(t) | f.FourBytes), g.setUint32(r$1, Number(e), l), r$1 += 4;
 		return;
 	}
-	if (e <= W) {
+	if (e <= K) {
 		g.setUint8(r$1++, y(t) | f.EightBytes), g.setBigUint64(r$1, BigInt(e), l), r$1 += 8;
 		return;
 	}
 	throw new x(`Value too large to encode: ${e}`);
 }
-function rt(t) {
-	E$1(c.Simple, ct(t));
-}
 function ct(t) {
+	h(c.Simple, it(t));
+}
+function it(t) {
 	if (t === !1) return u.False;
 	if (t === !0) return u.True;
 	if (t === null) return u.Null;
 	if (t === void 0) return u.Undefined;
 	throw new x(`Unrecognized simple value: ${t.toString()}`);
 }
-function T(t, e) {
-	E$1(t, e.length), r$1 > a.length - e.length && k(r$1 + e.length), a.set(e, r$1), r$1 += e.length;
+function z(t, e) {
+	h(t, e.length), r$1 > a.length - e.length && X$1(r$1 + e.length), a.set(e, r$1), r$1 += e.length;
 }
-function X$1(t, e) {
-	E$1(t, e);
-}
-function it(t) {
-	X$1(c.UnsignedInteger, t);
+function k(t, e) {
+	h(t, e);
 }
 function st(t) {
-	X$1(c.NegativeInteger, typeof t == "bigint" ? -1n - t : -1 - t);
+	k(c.UnsignedInteger, t);
 }
 function ot(t) {
-	t >= 0 ? it(t) : st(t);
+	k(c.NegativeInteger, typeof t == "bigint" ? -1n - t : -1 - t);
 }
-function z(t) {
-	T(c.TextString, tt$1.encode(t));
+function ft(t) {
+	t >= 0 ? st(t) : ot(t);
 }
-function m(t) {
-	T(c.ByteString, t);
+function P(t) {
+	z(c.TextString, et.encode(t));
 }
-function ft(t, e, n) {
-	E$1(c.Tag, t), _(e, n);
+function L(t) {
+	z(c.ByteString, t);
+}
+function ut(t, e, n) {
+	h(c.Tag, t), N(e, n);
 }
 //#endregion
 //#region ../../../../../../opt/pnpm-templates/build_template/node_modules/.pnpm/@icp-sdk+core@5.4.0/node_modules/@icp-sdk/core/lib/esm/agent/agent/http/expiry.js
@@ -5029,7 +5041,7 @@ function hasCborValueMethod(value) {
 */
 function encode$1(value) {
 	try {
-		return gt(value, (value) => {
+		return at(value, (value) => {
 			if (Principal$1.isPrincipal(value)) return value.toUint8Array();
 			if (Expiry.isExpiry(value)) return value.toBigInt();
 			if (hasCborValueMethod(value)) return value.toCborValue();
@@ -5045,7 +5057,7 @@ function encode$1(value) {
 */
 function decode$1(input) {
 	try {
-		return ut(input);
+		return dt(input);
 	} catch (error) {
 		throw InputError.fromCode(new CborDecodeErrorCode(error, input));
 	}
@@ -34175,6 +34187,7 @@ var SignupSubmission = Record({
 	"ppClassEventId": Opt(EventId),
 	"photoOriginal": Opt(PhotoRef),
 	"photo": Opt(PhotoRef),
+	"photoMissing": Bool,
 	"profile": RoadieProfile
 });
 var TimeZone = Text;
@@ -34671,6 +34684,9 @@ Service({
 	"archiveNoShows": Func([EventId], [Vec(RoadieId)], []),
 	"archiveRoadie": Func([RoadieId, ArchiveReason], [], []),
 	"assignCallerUserRole": Func([Principal, UserRole$1], [], []),
+	"attachSignupOriginal": Func([SignupId, PhotoRef], [], []),
+	"attachSignupPhoto": Func([SignupId, PhotoRef], [], []),
+	"attachSignupThumbnail": Func([SignupId, PhotoRef], [], []),
 	"autoFillShiftBoard": Func([EventId, Shift$1], [], []),
 	"bootstrapAdmin": Func([], [Bool], []),
 	"buildFullExport": Func([], [ExportData], []),
@@ -34825,6 +34841,7 @@ Service({
 		EventId,
 		Opt(Text)
 	], [], []),
+	"markSignupPhotoMissing": Func([SignupId], [], []),
 	"moveAbsentRoadieToOtherShift": Func([AlertId], [], []),
 	"moveAllRoadiesToSession": Func([EventId, EventId], [Nat], []),
 	"moveRoadieToSession": Func([RoadieId, EventId], [], []),
@@ -35860,6 +35877,7 @@ var idlFactory = ({ IDL }) => {
 		"ppClassEventId": IDL.Opt(EventId),
 		"photoOriginal": IDL.Opt(PhotoRef),
 		"photo": IDL.Opt(PhotoRef),
+		"photoMissing": IDL.Bool,
 		"profile": RoadieProfile
 	});
 	const TimeZone = IDL.Text;
@@ -36367,6 +36385,9 @@ var idlFactory = ({ IDL }) => {
 		"archiveNoShows": IDL.Func([EventId], [IDL.Vec(RoadieId)], []),
 		"archiveRoadie": IDL.Func([RoadieId, ArchiveReason], [], []),
 		"assignCallerUserRole": IDL.Func([IDL.Principal, UserRole], [], []),
+		"attachSignupOriginal": IDL.Func([SignupId, PhotoRef], [], []),
+		"attachSignupPhoto": IDL.Func([SignupId, PhotoRef], [], []),
+		"attachSignupThumbnail": IDL.Func([SignupId, PhotoRef], [], []),
 		"autoFillShiftBoard": IDL.Func([EventId, Shift], [], []),
 		"bootstrapAdmin": IDL.Func([], [IDL.Bool], []),
 		"buildFullExport": IDL.Func([], [ExportData], []),
@@ -36521,6 +36542,7 @@ var idlFactory = ({ IDL }) => {
 			EventId,
 			IDL.Opt(IDL.Text)
 		], [], []),
+		"markSignupPhotoMissing": IDL.Func([SignupId], [], []),
 		"moveAbsentRoadieToOtherShift": IDL.Func([AlertId], [], []),
 		"moveAllRoadiesToSession": IDL.Func([EventId, EventId], [IDL.Nat], []),
 		"moveRoadieToSession": IDL.Func([RoadieId, EventId], [], []),
@@ -51214,6 +51236,98 @@ async function makeThumbnail(file) {
 	const name = file.name.replace(/\.[^.]+$/, "") || "photo";
 	return new File([blob], `${name}-thumb.jpg`, { type: "image/jpeg" });
 }
+/** The square edge, in pixels, a kiosk cropped photo is saved at. */
+var KIOSK_CROPPED_EDGE = 1080;
+/** The largest cropped photo, in bytes, the kiosk sends. */
+var KIOSK_CROPPED_MAX_BYTES = 358400;
+/** The longest edge, in pixels, a kiosk original photo is kept at. */
+var KIOSK_ORIGINAL_EDGE = 1440;
+/** The largest original photo, in bytes, the kiosk sends. */
+var KIOSK_ORIGINAL_MAX_BYTES = 512e3;
+/** The largest list thumbnail, in bytes, the kiosk sends. */
+var KIOSK_THUMBNAIL_MAX_BYTES = 40960;
+/** The largest signature, in bytes, the kiosk sends. */
+var KIOSK_SIGNATURE_MAX_BYTES = 153600;
+/**
+* Thrown when the browser cannot decode or re-encode a photo down to the
+* kiosk's size limits. The kiosk catches it and asks the person to take a new
+* photo with the camera, keeping every other answer.
+*/
+var PhotoShrinkError = class extends Error {
+	constructor(message = "The browser could not shrink this photo") {
+		super(message);
+		this.name = "PhotoShrinkError";
+	}
+};
+/**
+* Re-encode an image to a JPEG at `width`×`height`, stepping the quality down
+* from 0.85 until the result fits `maxBytes`. Returns null when the browser
+* cannot decode or re-encode the image at all, so the caller can refuse to send
+* an untouched file.
+*/
+async function encodeWithinBytes(image, width, height, maxBytes) {
+	let quality = .85;
+	let blob = await encodeCanvas(image, width, height, quality);
+	while (blob && blob.size > maxBytes && quality > .3) {
+		quality = Math.round((quality - .1) * 10) / 10;
+		blob = await encodeCanvas(image, width, height, quality);
+	}
+	if (!blob || blob.size > maxBytes) return null;
+	return blob;
+}
+/** Scale a dimension so its longest edge is at most `edge`, never below 1. */
+function scaledSize(width, height, edge) {
+	const longest = Math.max(width, height);
+	const scale = longest > edge ? edge / longest : 1;
+	return {
+		width: Math.max(1, Math.round(width * scale)),
+		height: Math.max(1, Math.round(height * scale))
+	};
+}
+/**
+* Lighten a kiosk photo before it is sent. The cropped square is re-encoded to
+* 1080×1080 under 350 KB, the uncropped original to at most 1440 px under
+* 500 KB, and a 320×320 thumbnail under 40 KB is made from the cropped square.
+* Throws `PhotoShrinkError` when the browser cannot decode or re-encode any of
+* them, so an untouched file is never sent.
+*/
+async function prepareKioskPhoto(cropped, original) {
+	let croppedImage;
+	let originalImage;
+	try {
+		[croppedImage, originalImage] = await Promise.all([loadImage(cropped), loadImage(original)]);
+	} catch {
+		throw new PhotoShrinkError();
+	}
+	const croppedBlob = await encodeWithinBytes(croppedImage, KIOSK_CROPPED_EDGE, KIOSK_CROPPED_EDGE, KIOSK_CROPPED_MAX_BYTES);
+	if (!croppedBlob) throw new PhotoShrinkError();
+	const originalSize = scaledSize(originalImage.naturalWidth, originalImage.naturalHeight, KIOSK_ORIGINAL_EDGE);
+	const originalBlob = await encodeWithinBytes(originalImage, originalSize.width, originalSize.height, KIOSK_ORIGINAL_MAX_BYTES);
+	if (!originalBlob) throw new PhotoShrinkError();
+	const thumbnailBlob = await encodeWithinBytes(croppedImage, 320, 320, KIOSK_THUMBNAIL_MAX_BYTES);
+	if (!thumbnailBlob) throw new PhotoShrinkError();
+	return {
+		cropped: new File([croppedBlob], "photo-square.jpg", { type: "image/jpeg" }),
+		original: new File([originalBlob], "photo-original.jpg", { type: "image/jpeg" }),
+		thumbnail: new File([thumbnailBlob], "photo-thumb.jpg", { type: "image/jpeg" })
+	};
+}
+/**
+* Lighten a kiosk signature before it is sent: re-encode it as a JPEG under
+* 150 KB, keeping its aspect ratio. Throws `PhotoShrinkError` when the browser
+* cannot decode or re-encode it, so an untouched file is never sent.
+*/
+async function prepareKioskSignature(file) {
+	let image;
+	try {
+		image = await loadImage(file);
+	} catch {
+		throw new PhotoShrinkError();
+	}
+	const blob = await encodeWithinBytes(image, image.naturalWidth, image.naturalHeight, KIOSK_SIGNATURE_MAX_BYTES);
+	if (!blob) throw new PhotoShrinkError();
+	return new File([blob], "signature.jpg", { type: "image/jpeg" });
+}
 /** Motoko `Time.now()` nanoseconds -> JS Date. Returns null when invalid. */
 function timestampToDate(timestamp) {
 	const date = new Date(Number(timestamp / 1000000n));
@@ -56043,6 +56157,9 @@ var dictionaries = {
 		"approvals.signup.section": "New roadies from the kiosk",
 		"approvals.signup.submittedAt": "Submitted",
 		"approvals.signup.pending": "Pending",
+		"approvals.signup.photoMissing": "Photo missing",
+		"approvals.signup.photoMissing.hint": "No photo was saved for this sign-up. Add one before approving.",
+		"approvals.signup.addPhoto": "Add photo",
 		"approvals.signup.loading": "Loading pending sign-ups…",
 		"approvals.signup.error": "We couldn't load pending sign-ups.",
 		"approvals.signup.empty": "No sign-ups are waiting for review.",
@@ -57333,6 +57450,9 @@ var dictionaries = {
 		"approvals.signup.section": "Nuevos roadies del quiosco",
 		"approvals.signup.submittedAt": "Enviado",
 		"approvals.signup.pending": "Pendiente",
+		"approvals.signup.photoMissing": "Falta la foto",
+		"approvals.signup.photoMissing.hint": "No se guardó ninguna foto para este registro. Agrega una antes de aprobar.",
+		"approvals.signup.addPhoto": "Agregar foto",
 		"approvals.signup.loading": "Cargando registros pendientes…",
 		"approvals.signup.error": "No pudimos cargar los registros pendientes.",
 		"approvals.signup.empty": "No hay registros esperando revisión.",
@@ -67007,7 +67127,9 @@ var kioskCopy = {
 		"error.shiftsRange": "Enter a number of shifts between 0 and 7.",
 		"error.availabilityRequired": "Select at least one shift.",
 		"error.signatureRequired": "Draw your signature to continue.",
-		"error.submit": "We couldn't submit your application. Please try again."
+		"error.submit": "We couldn't submit your application. Please try again.",
+		"error.photoShrink": "We couldn't prepare your photo. Please take a new one with the camera — your other answers are saved.",
+		"error.details": "Details"
 	},
 	es: {
 		"lang.label": "Elige tu idioma",
@@ -67193,7 +67315,9 @@ var kioskCopy = {
 		"error.shiftsRange": "Ingresa un número de turnos entre 0 y 7.",
 		"error.availabilityRequired": "Selecciona al menos un turno.",
 		"error.signatureRequired": "Dibuja tu firma para continuar.",
-		"error.submit": "No pudimos enviar tu solicitud. Inténtalo de nuevo."
+		"error.submit": "No pudimos enviar tu solicitud. Inténtalo de nuevo.",
+		"error.photoShrink": "No pudimos preparar tu foto. Toma una nueva con la cámara; tus otras respuestas están guardadas.",
+		"error.details": "Detalles"
 	}
 };
 /** Translate a kiosk-scoped key, interpolating `{name}` placeholders. */
@@ -109545,11 +109669,18 @@ function PendingSignupCard({ signup, positions, crews, sessions, ppClassOptions,
 		children: [
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "flex flex-wrap items-start gap-3",
-				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SignupPhoto, {
-					id: signup.id,
-					name,
-					demoPhotoUrl: signup.demoPhotoUrl,
-					ocid: "approvals.signup.photo"
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "flex flex-col items-center gap-1.5",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SignupPhoto, {
+						id: signup.id,
+						name,
+						demoPhotoUrl: signup.demoPhotoUrl,
+						ocid: "approvals.signup.photo"
+					}), signup.photoMissing && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+						"data-ocid": "approvals.signup.photo_missing_label",
+						className: "max-w-24 text-center font-display text-[10px] font-semibold uppercase tracking-wider text-destructive",
+						children: t("approvals.signup.photoMissing")
+					})]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 					className: "flex min-w-0 flex-1 flex-wrap items-start justify-between gap-2",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -109567,15 +109698,23 @@ function PendingSignupCard({ signup, positions, crews, sessions, ppClassOptions,
 							]
 						})]
 					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-						className: "flex items-center gap-2",
-						children: [isMinor && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
-							tone: "pending",
-							ocid: "approvals.signup.minor_badge",
-							children: t("roadie.minor")
-						}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
-							tone: "muted",
-							children: t("approvals.signup.pending")
-						})]
+						className: "flex flex-wrap items-center gap-2",
+						children: [
+							signup.photoMissing && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
+								tone: "danger",
+								ocid: "approvals.signup.photo_missing_badge",
+								children: t("approvals.signup.photoMissing")
+							}),
+							isMinor && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
+								tone: "pending",
+								ocid: "approvals.signup.minor_badge",
+								children: t("roadie.minor")
+							}),
+							/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StatusBadge, {
+								tone: "muted",
+								children: t("approvals.signup.pending")
+							})
+						]
 					})]
 				})]
 			}),
@@ -109641,15 +109780,23 @@ function PendingSignupCard({ signup, positions, crews, sessions, ppClassOptions,
 					}), t("roadie.answers.edit")]
 				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
 					type: "button",
-					variant: "outline",
+					variant: signup.photoMissing ? "default" : "outline",
 					className: "touch-target",
 					"data-ocid": "approvals.signup.adjust_photo_button",
 					onClick: () => void openPhoto(),
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Camera, {
 						className: "mr-2 h-4 w-4",
 						"aria-hidden": "true"
-					}), t("roadie.answers.photo")]
+					}), signup.photoMissing ? t("approvals.signup.addPhoto") : t("roadie.answers.photo")]
 				})]
+			}),
+			signup.photoMissing && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+				"data-ocid": "approvals.signup.photo_missing_hint",
+				className: "mt-3 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(TriangleAlert, {
+					className: "mt-0.5 h-4 w-4 shrink-0",
+					"aria-hidden": "true"
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", { children: t("approvals.signup.photoMissing.hint") })]
 			}),
 			canEdit && editing && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 				className: "mt-4 rounded-lg border border-border bg-muted/30 p-4",
@@ -110582,8 +110729,8 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 };
 //#endregion
 //#region src/pages/Dashboard.tsx
-var KpiTiles = (0, import_react.lazy)(() => __vitePreload(() => import("./KpiTiles-Rcq7ha7y.js").then((m) => ({ default: m.KpiTiles })), []));
-var OpeningTimeline = (0, import_react.lazy)(() => __vitePreload(() => import("./OpeningTimeline-Cab3viKX.js").then((m) => ({ default: m.OpeningTimelineView })), []));
+var KpiTiles = (0, import_react.lazy)(() => __vitePreload(() => import("./KpiTiles-CRwZsRf9.js").then((m) => ({ default: m.KpiTiles })), []));
+var OpeningTimeline = (0, import_react.lazy)(() => __vitePreload(() => import("./OpeningTimeline-BY83cL4z.js").then((m) => ({ default: m.OpeningTimelineView })), []));
 var KPI_SKELETON_TILES = [
 	"hired",
 	"needed",
@@ -116695,7 +116842,7 @@ function fileToDataUrl$1(file) {
 * path opens the shared square crop tool, and the result is saved as a
 * 1080×1080 square plus the shrunk original.
 */
-function KioskPhotoStep({ photo, onCapture, onClear, requiredError }) {
+function KioskPhotoStep({ photo, onCapture, onClear, requiredError, shrinkError }) {
 	const t = useKioskCopy();
 	const { isActive, isSupported, error, isLoading, currentFacingMode, startCamera, stopCamera, capturePhoto, switchCamera, retry, videoRef, canvasRef } = useCamera({
 		facingMode: "user",
@@ -116811,6 +116958,12 @@ function KioskPhotoStep({ photo, onCapture, onClear, requiredError }) {
 				"data-ocid": "kiosk.photo.required_error_state",
 				className: "rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive",
 				children: requiredError
+			}),
+			shrinkError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+				role: "alert",
+				"data-ocid": "kiosk.photo.shrink_error_state",
+				className: "rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive",
+				children: shrinkError
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "mx-auto w-full max-w-md",
@@ -117468,21 +117621,7 @@ function KioskSuccess({ onReset }) {
 	});
 }
 //#endregion
-//#region src/pages/Kiosk.tsx
-var STEP_KEYS = [
-	"step.photo",
-	"step.details",
-	"step.contact",
-	"step.availability",
-	"step.signature",
-	"step.review"
-];
-var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-var MAX_SHIFTS = 7;
-/** The success screen clears itself after this long. */
-var SUCCESS_RESET_MS = 1e4;
-/** Any step with no input for this long resets the whole kiosk. */
-var IDLE_RESET_MS = 9e4;
+//#region src/lib/kioskSubmit.ts
 /** Build the backend `RoadieProfile` from the collected details. */
 function toProfile(details) {
 	const shifts = Number.parseInt(details.shiftsWantedPerWeek, 10);
@@ -117505,10 +117644,14 @@ function toProfile(details) {
 		weekdayLunch: details.weekdayLunch === "" ? void 0 : details.weekdayLunch === "yes"
 	};
 }
-/** Build the backend `ContactSet` from the collected contact + availability. */
+/**
+* Build the backend `ContactSet` from the collected contact + availability.
+* Every list defaults to an empty array so a missing value is never `undefined`
+* (which the backend would fail to decode as a list).
+*/
 function toContactSet(contact, availability, availabilityHours) {
 	const slots = [];
-	for (const key of availability) {
+	for (const key of availability ?? []) {
 		const [day, shift] = key.split("-");
 		slots.push({
 			day,
@@ -117520,10 +117663,78 @@ function toContactSet(contact, availability, availabilityHours) {
 		is18OrOlder: contact.is18OrOlder === "yes",
 		is21OrOlder: contact.is21OrOlder === "yes",
 		availability: slots,
-		availabilityHours,
+		availabilityHours: availabilityHours ?? [],
 		availabilityResignPending: false
 	};
 }
+/** Read the backend's own refusal text from a failed call, if it has one. */
+function backendReason(error) {
+	if (!error) return null;
+	const raw = typeof error === "string" ? error : error instanceof Error ? error.message : null;
+	if (!raw) return null;
+	const cleaned = raw.replace(/^Error:\s*/i, "").replace(/^Reject(?:ed)?:\s*/i, "").trim();
+	return cleaned.length > 0 ? cleaned : null;
+}
+/** The full error text and stack for the console and the Details line. */
+function errorDetail(error) {
+	if (error instanceof Error) return error.stack ?? `${error.name}: ${error.message}`;
+	if (typeof error === "string") return error;
+	try {
+		return JSON.stringify(error);
+	} catch {
+		return String(error);
+	}
+}
+/**
+* Attach one image to a saved sign-up, retrying once. Returns true when an
+* attempt succeeds; false when both attempts fail, so the caller can mark the
+* sign-up photo missing.
+*/
+async function attachWithRetry(send) {
+	try {
+		await send();
+		return true;
+	} catch {
+		try {
+			await send();
+			return true;
+		} catch {
+			return false;
+		}
+	}
+}
+/**
+* Run the kiosk submit: save the sign-up first with no image bytes, then
+* attach each image in its own small call, retrying once. When the photo attach
+* still fails after retrying, mark the sign-up photo missing so a manager sees
+* it in Approvals. Returns the saved sign-up id.
+*/
+async function runKioskSubmit(actor, input) {
+	const { details, contact, availability, availabilityHours, images } = input;
+	const signupId = await actor.submitSignup(toProfile(details), null, null, null, images.signature, toContactSet(contact, availability, availabilityHours), details.ppClassEventId ? BigInt(details.ppClassEventId) : null, true);
+	if (images.photo) {
+		if (!await attachWithRetry(() => actor.attachSignupPhoto(signupId, images.photo))) await actor.markSignupPhotoMissing(signupId).catch(() => void 0);
+	}
+	if (images.photoOriginal) await attachWithRetry(() => actor.attachSignupOriginal(signupId, images.photoOriginal));
+	if (images.thumbnail) await attachWithRetry(() => actor.attachSignupThumbnail(signupId, images.thumbnail));
+	return signupId;
+}
+//#endregion
+//#region src/pages/Kiosk.tsx
+var STEP_KEYS = [
+	"step.photo",
+	"step.details",
+	"step.contact",
+	"step.availability",
+	"step.signature",
+	"step.review"
+];
+var EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+var MAX_SHIFTS = 7;
+/** The success screen clears itself after this long. */
+var SUCCESS_RESET_MS = 1e4;
+/** Any step with no input for this long resets the whole kiosk. */
+var IDLE_RESET_MS = 9e4;
 var WELCOME_HIGHLIGHTS = [
 	{
 		icon: UserRound,
@@ -117638,20 +117849,51 @@ function KioskPage() {
 	const [availabilityHours, setAvailabilityHours] = (0, import_react.useState)([]);
 	const [signature, setSignature] = (0, import_react.useState)(null);
 	const [errors, setErrors] = (0, import_react.useState)({});
+	/** The backend's own refusal text, shown above the buttons on Review. */
+	const [submitError, setSubmitError] = (0, import_react.useState)(null);
+	/** The full error text and stack, shown in a small Details line. */
+	const [submitDetail, setSubmitDetail] = (0, import_react.useState)(null);
+	/** Set when the browser cannot shrink a photo, so the person retakes it. */
+	const [photoShrinkError, setPhotoShrinkError] = (0, import_react.useState)(false);
 	const submit = useMutation({
 		mutationFn: async () => {
 			if (!actor) throw new Error("Backend is not ready");
+			const photoFiles = photo ? await prepareKioskPhoto(photo.cropped, photo.original) : null;
+			const signatureFile = signature ? await prepareKioskSignature(signature) : null;
 			const [photoRef, photoOriginalRef, thumbnailRef, signatureRef] = await Promise.all([
-				photo ? fileToRef(photo.cropped) : Promise.resolve(null),
-				photo ? fileToRef(photo.original) : Promise.resolve(null),
-				photo ? makeThumbnail(photo.cropped).then(fileToRef) : Promise.resolve(null),
-				signature ? resizeImageFile(signature).then(fileToRef) : Promise.resolve(null)
+				photoFiles ? fileToRef(photoFiles.cropped) : Promise.resolve(null),
+				photoFiles ? fileToRef(photoFiles.original) : Promise.resolve(null),
+				photoFiles ? fileToRef(photoFiles.thumbnail) : Promise.resolve(null),
+				signatureFile ? fileToRef(signatureFile) : Promise.resolve(null)
 			]);
-			return actor.submitSignup(toProfile(details), photoRef, photoOriginalRef, thumbnailRef, signatureRef, toContactSet(contact, availability, availabilityHours), details.ppClassEventId ? BigInt(details.ppClassEventId) : null, true);
+			await runKioskSubmit(actor, {
+				details,
+				contact,
+				availability,
+				availabilityHours,
+				images: {
+					photo: photoRef,
+					photoOriginal: photoOriginalRef,
+					thumbnail: thumbnailRef,
+					signature: signatureRef
+				}
+			});
 		},
 		onSuccess: () => {
 			resetForm();
 			setPhase("success");
+		},
+		onError: (error) => {
+			console.error("Kiosk submit failed:", error);
+			if (error instanceof PhotoShrinkError) {
+				setPhotoShrinkError(true);
+				setSubmitError(t("error.photoShrink"));
+				setSubmitDetail(errorDetail(error));
+				setStep(0);
+				return;
+			}
+			setSubmitError(backendReason(error));
+			setSubmitDetail(errorDetail(error));
 		}
 	});
 	const { reset: resetSubmit } = submit;
@@ -117666,6 +117908,9 @@ function KioskPage() {
 		setAvailabilityHours([]);
 		setSignature(null);
 		setErrors({});
+		setSubmitError(null);
+		setSubmitDetail(null);
+		setPhotoShrinkError(false);
 		resetSubmit();
 	}, [resetSubmit]);
 	/** Clear the answers, the submit error and the language for the next person. */
@@ -117750,6 +117995,12 @@ function KioskPage() {
 		setStep((current) => Math.max(current - 1, 0));
 	};
 	const clearSignature = (0, import_react.useCallback)(() => setSignature(null), []);
+	/** Clear a shown submit error once the applicant changes an answer. */
+	const clearSubmitError = (0, import_react.useCallback)(() => {
+		setSubmitError(null);
+		setSubmitDetail(null);
+		if (submit.isError) submit.reset();
+	}, [submit]);
 	if (phase === "welcome") return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 		"data-ocid": "kiosk.page",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskWelcomeScreen, { onStart: () => setPhase("form") })
@@ -117775,34 +118026,61 @@ function KioskPage() {
 				children: [
 					step === 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskPhotoStep, {
 						photo,
-						onCapture: setPhoto,
-						onClear: () => setPhoto(null),
-						requiredError: errors.photo
+						onCapture: (next) => {
+							clearSubmitError();
+							setPhotoShrinkError(false);
+							setPhoto(next);
+						},
+						onClear: () => {
+							clearSubmitError();
+							setPhotoShrinkError(false);
+							setPhoto(null);
+						},
+						requiredError: errors.photo,
+						shrinkError: photoShrinkError ? t("error.photoShrink") : void 0
 					}),
 					step === 1 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskDetailsStep, {
 						value: details,
-						onChange: setDetails,
+						onChange: (next) => {
+							clearSubmitError();
+							setDetails(next);
+						},
 						errors,
 						ppClasses: ppClasses ?? [],
 						timeZone: storeInfo?.timeZone
 					}),
 					step === 2 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskContactStep, {
 						value: contact,
-						onChange: setContact,
+						onChange: (next) => {
+							clearSubmitError();
+							setContact(next);
+						},
 						errors
 					}),
 					step === 3 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskAvailabilityStep, {
 						selected: availability,
-						onToggle: toggleSlot,
+						onToggle: (day, shift) => {
+							clearSubmitError();
+							toggleSlot(day, shift);
+						},
 						hours: availabilityHours,
-						onHoursChange: setAvailabilityHours,
+						onHoursChange: (next) => {
+							clearSubmitError();
+							setAvailabilityHours(next);
+						},
 						error: errors.availability
 					}),
 					step === 4 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskSignatureStep, {
 						hasSignature: !!signature,
 						signature,
-						onSigned: setSignature,
-						onClear: clearSignature,
+						onSigned: (next) => {
+							clearSubmitError();
+							setSignature(next);
+						},
+						onClear: () => {
+							clearSubmitError();
+							clearSignature();
+						},
 						error: errors.signature
 					}),
 					step === 5 && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(KioskReviewStep, {
@@ -117816,11 +118094,24 @@ function KioskPage() {
 					})
 				]
 			}),
-			submit.isError && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-				role: "alert",
-				"data-ocid": "kiosk.submit.error_state",
-				className: "rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive",
-				children: t("error.submit")
+			submit.isError && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "space-y-1",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					role: "alert",
+					"data-ocid": "kiosk.submit.error_state",
+					className: "rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive",
+					children: submitError ?? t("error.submit")
+				}), submitDetail && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("details", {
+					"data-ocid": "kiosk.submit.error_details",
+					className: "rounded-md border border-border bg-muted/40 px-3 py-2 text-xs text-muted-foreground",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("summary", {
+						className: "cursor-pointer font-medium text-foreground",
+						children: t("error.details")
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("pre", {
+						className: "mt-2 max-h-40 overflow-auto whitespace-pre-wrap break-words font-mono text-[11px] leading-snug",
+						children: submitDetail
+					})]
+				})]
 			}),
 			/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
 				className: "flex flex-col-reverse gap-3 sm:flex-row sm:items-center sm:justify-between",
@@ -117838,7 +118129,11 @@ function KioskPage() {
 				}), isLast ? /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
 					type: "button",
 					"data-ocid": "kiosk.submit_button",
-					onClick: () => submit.mutate(),
+					onClick: () => {
+						setSubmitError(null);
+						setSubmitDetail(null);
+						submit.mutate();
+					},
 					disabled: submit.isPending,
 					className: "touch-target h-12 rounded-full px-8 font-display uppercase tracking-wider",
 					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Send, {

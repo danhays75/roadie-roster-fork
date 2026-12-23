@@ -45,11 +45,14 @@ export function KioskPhotoStep({
   onCapture,
   onClear,
   requiredError,
+  shrinkError,
 }: {
   photo: KioskPhoto | null;
   onCapture: (photo: KioskPhoto) => void;
   onClear: () => void;
   requiredError?: string;
+  /** Shown when the browser could not shrink the photo; asks for a retake. */
+  shrinkError?: string;
 }) {
   const t = useKioskCopy();
   const {
@@ -183,6 +186,16 @@ export function KioskPhotoStep({
           className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
         >
           {requiredError}
+        </p>
+      )}
+
+      {shrinkError && (
+        <p
+          role="alert"
+          data-ocid="kiosk.photo.shrink_error_state"
+          className="rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+        >
+          {shrinkError}
         </p>
       )}
 

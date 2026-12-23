@@ -38,6 +38,11 @@ module {
     /// issued a roadie number; a non-hourly hire never receives one and never
     /// advances the sequence. Defaults to true for existing submissions.
     isHourly : Bool;
+    /// True when the kiosk reported that a photo attach failed after retrying,
+    /// so the manager sees "photo missing" in Approvals and can add the photo
+    /// there. Cleared when a photo is successfully attached or replaced later.
+    /// False for every existing submission.
+    photoMissing : Bool;
   };
 
   /// The approval state of a submission.

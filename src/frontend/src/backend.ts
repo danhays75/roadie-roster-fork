@@ -1056,6 +1056,7 @@ export interface SignupSubmission {
     ppClassEventId?: EventId;
     photoOriginal?: PhotoRef;
     photo?: PhotoRef;
+    photoMissing: boolean;
     profile: RoadieProfile;
 }
 export interface SizeCurve {
@@ -1570,6 +1571,22 @@ export interface backendInterface {
      */
     archiveRoadie(id: RoadieId, reason: ArchiveReason): Promise<void>;
     assignCallerUserRole(user: Principal, role: UserRole): Promise<void>;
+    /**
+     * / Attach the full-size original photo to an already-submitted sign-up
+     * / (Kiosk, Store Manager or Admin only). Accepts only the original bytes.
+     * / Logged.
+     */
+    attachSignupOriginal(id: SignupId, photoOriginal: PhotoRef): Promise<void>;
+    /**
+     * / Attach the cropped photo to an already-submitted sign-up (Kiosk, Store
+     * / Manager or Admin only). Accepts only the photo bytes. Logged.
+     */
+    attachSignupPhoto(id: SignupId, photo: PhotoRef): Promise<void>;
+    /**
+     * / Attach the thumbnail to an already-submitted sign-up (Kiosk, Store Manager
+     * / or Admin only). Accepts only the thumbnail bytes. Logged.
+     */
+    attachSignupThumbnail(id: SignupId, thumbnail: PhotoRef): Promise<void>;
     /**
      * / Fill empty capacity from the Unassigned tray (Admin, Store Manager or
      * / Training Manager).
@@ -2139,6 +2156,11 @@ export interface backendInterface {
      * / non-empty string and the caller is Admin or Store Manager.
      */
     markPresent(roadieId: RoadieId, eventId: EventId, overrideReason: string | null): Promise<void>;
+    /**
+     * / Mark a pending sign-up "photo missing" after the kiosk's photo attach
+     * / failed after retrying (Kiosk, Store Manager or Admin only). Logged.
+     */
+    markSignupPhotoMissing(id: SignupId): Promise<void>;
     /**
      * / Move an absent roadie to the same day's other shift, into that shift's
      * / Unassigned tray (Admin, Store Manager or Training Manager).
@@ -2780,6 +2802,48 @@ export class Backend implements backendInterface {
             }
         } else {
             const result = await this.actor.assignCallerUserRole(arg0, to_candid_UserRole_n24(this._uploadFile, this._downloadFile, arg1));
+            return result;
+        }
+    }
+    async attachSignupOriginal(arg0: SignupId, arg1: PhotoRef): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.attachSignupOriginal(arg0, arg1);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.attachSignupOriginal(arg0, arg1);
+            return result;
+        }
+    }
+    async attachSignupPhoto(arg0: SignupId, arg1: PhotoRef): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.attachSignupPhoto(arg0, arg1);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.attachSignupPhoto(arg0, arg1);
+            return result;
+        }
+    }
+    async attachSignupThumbnail(arg0: SignupId, arg1: PhotoRef): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.attachSignupThumbnail(arg0, arg1);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.attachSignupThumbnail(arg0, arg1);
             return result;
         }
     }
@@ -4446,6 +4510,20 @@ export class Backend implements backendInterface {
             }
         } else {
             const result = await this.actor.markPresent(arg0, arg1, to_candid_opt_n43(this._uploadFile, this._downloadFile, arg2));
+            return result;
+        }
+    }
+    async markSignupPhotoMissing(arg0: SignupId): Promise<void> {
+        if (this.processError) {
+            try {
+                const result = await this.actor.markSignupPhotoMissing(arg0);
+                return result;
+            } catch (e) {
+                this.processError(e);
+                throw new Error("unreachable");
+            }
+        } else {
+            const result = await this.actor.markSignupPhotoMissing(arg0);
             return result;
         }
     }
@@ -7120,6 +7198,7 @@ function from_candid_record_n256(_uploadFile: (file: ExternalBlob) => Promise<Ui
     ppClassEventId: [] | [_EventId];
     photoOriginal: [] | [_PhotoRef];
     photo: [] | [_PhotoRef];
+    photoMissing: boolean;
     profile: _RoadieProfile;
 }): {
     id: SignupId;
@@ -7134,6 +7213,7 @@ function from_candid_record_n256(_uploadFile: (file: ExternalBlob) => Promise<Ui
     ppClassEventId?: EventId;
     photoOriginal?: PhotoRef;
     photo?: PhotoRef;
+    photoMissing: boolean;
     profile: RoadieProfile;
 } {
     return {
@@ -7149,6 +7229,7 @@ function from_candid_record_n256(_uploadFile: (file: ExternalBlob) => Promise<Ui
         ppClassEventId: record_opt_to_undefined(from_candid_opt_n238(_uploadFile, _downloadFile, value.ppClassEventId)),
         photoOriginal: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photoOriginal)),
         photo: record_opt_to_undefined(from_candid_opt_n104(_uploadFile, _downloadFile, value.photo)),
+        photoMissing: value.photoMissing,
         profile: from_candid_RoadieProfile_n244(_uploadFile, _downloadFile, value.profile)
     };
 }

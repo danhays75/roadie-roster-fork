@@ -310,6 +310,175 @@ export async function makeThumbnail(file: File): Promise<File> {
   return new File([blob], `${name}-thumb.jpg`, { type: "image/jpeg" });
 }
 
+/* ---------------------------------------------------------------------------
+   Kiosk photo limits
+   ---------------------------------------------------------------------------
+   Every kiosk photo is lightened before it is sent: the cropped square is
+   1080×1080 under 350 KB, the uncropped original is at most 1440 px on its
+   longest edge under 500 KB, the list thumbnail is 320×320 under 40 KB, and
+   the signature is under 150 KB. A file the browser cannot shrink is never
+   sent untouched; the caller asks the person to retake it with the camera.
+--------------------------------------------------------------------------- */
+
+/** The square edge, in pixels, a kiosk cropped photo is saved at. */
+export const KIOSK_CROPPED_EDGE = 1080;
+/** The largest cropped photo, in bytes, the kiosk sends. */
+export const KIOSK_CROPPED_MAX_BYTES = 350 * 1024;
+/** The longest edge, in pixels, a kiosk original photo is kept at. */
+export const KIOSK_ORIGINAL_EDGE = 1440;
+/** The largest original photo, in bytes, the kiosk sends. */
+export const KIOSK_ORIGINAL_MAX_BYTES = 500 * 1024;
+/** The square edge, in pixels, a kiosk list thumbnail is saved at. */
+export const KIOSK_THUMBNAIL_EDGE = 320;
+/** The largest list thumbnail, in bytes, the kiosk sends. */
+export const KIOSK_THUMBNAIL_MAX_BYTES = 40 * 1024;
+/** The largest signature, in bytes, the kiosk sends. */
+export const KIOSK_SIGNATURE_MAX_BYTES = 150 * 1024;
+
+/**
+ * Thrown when the browser cannot decode or re-encode a photo down to the
+ * kiosk's size limits. The kiosk catches it and asks the person to take a new
+ * photo with the camera, keeping every other answer.
+ */
+export class PhotoShrinkError extends Error {
+  constructor(message = "The browser could not shrink this photo") {
+    super(message);
+    this.name = "PhotoShrinkError";
+  }
+}
+
+/**
+ * Re-encode an image to a JPEG at `width`×`height`, stepping the quality down
+ * from 0.85 until the result fits `maxBytes`. Returns null when the browser
+ * cannot decode or re-encode the image at all, so the caller can refuse to send
+ * an untouched file.
+ */
+async function encodeWithinBytes(
+  image: HTMLImageElement,
+  width: number,
+  height: number,
+  maxBytes: number,
+): Promise<Blob | null> {
+  let quality = 0.85;
+  let blob = await encodeCanvas(image, width, height, quality);
+  while (blob && blob.size > maxBytes && quality > 0.3) {
+    quality = Math.round((quality - 0.1) * 10) / 10;
+    blob = await encodeCanvas(image, width, height, quality);
+  }
+  if (!blob || blob.size > maxBytes) return null;
+  return blob;
+}
+
+/** Scale a dimension so its longest edge is at most `edge`, never below 1. */
+function scaledSize(
+  width: number,
+  height: number,
+  edge: number,
+): { width: number; height: number } {
+  const longest = Math.max(width, height);
+  const scale = longest > edge ? edge / longest : 1;
+  return {
+    width: Math.max(1, Math.round(width * scale)),
+    height: Math.max(1, Math.round(height * scale)),
+  };
+}
+
+/** The three lightened images a kiosk sign-up sends. */
+export interface KioskPhotoFiles {
+  /** The 1080×1080 square under 350 KB. */
+  cropped: File;
+  /** The uncropped original, at most 1440 px, under 500 KB. */
+  original: File;
+  /** The 320×320 list thumbnail under 40 KB. */
+  thumbnail: File;
+}
+
+/**
+ * Lighten a kiosk photo before it is sent. The cropped square is re-encoded to
+ * 1080×1080 under 350 KB, the uncropped original to at most 1440 px under
+ * 500 KB, and a 320×320 thumbnail under 40 KB is made from the cropped square.
+ * Throws `PhotoShrinkError` when the browser cannot decode or re-encode any of
+ * them, so an untouched file is never sent.
+ */
+export async function prepareKioskPhoto(
+  cropped: File,
+  original: File,
+): Promise<KioskPhotoFiles> {
+  let croppedImage: HTMLImageElement;
+  let originalImage: HTMLImageElement;
+  try {
+    [croppedImage, originalImage] = await Promise.all([
+      loadImage(cropped),
+      loadImage(original),
+    ]);
+  } catch {
+    throw new PhotoShrinkError();
+  }
+
+  const croppedBlob = await encodeWithinBytes(
+    croppedImage,
+    KIOSK_CROPPED_EDGE,
+    KIOSK_CROPPED_EDGE,
+    KIOSK_CROPPED_MAX_BYTES,
+  );
+  if (!croppedBlob) throw new PhotoShrinkError();
+
+  const originalSize = scaledSize(
+    originalImage.naturalWidth,
+    originalImage.naturalHeight,
+    KIOSK_ORIGINAL_EDGE,
+  );
+  const originalBlob = await encodeWithinBytes(
+    originalImage,
+    originalSize.width,
+    originalSize.height,
+    KIOSK_ORIGINAL_MAX_BYTES,
+  );
+  if (!originalBlob) throw new PhotoShrinkError();
+
+  const thumbnailBlob = await encodeWithinBytes(
+    croppedImage,
+    KIOSK_THUMBNAIL_EDGE,
+    KIOSK_THUMBNAIL_EDGE,
+    KIOSK_THUMBNAIL_MAX_BYTES,
+  );
+  if (!thumbnailBlob) throw new PhotoShrinkError();
+
+  return {
+    cropped: new File([croppedBlob], "photo-square.jpg", {
+      type: "image/jpeg",
+    }),
+    original: new File([originalBlob], "photo-original.jpg", {
+      type: "image/jpeg",
+    }),
+    thumbnail: new File([thumbnailBlob], "photo-thumb.jpg", {
+      type: "image/jpeg",
+    }),
+  };
+}
+
+/**
+ * Lighten a kiosk signature before it is sent: re-encode it as a JPEG under
+ * 150 KB, keeping its aspect ratio. Throws `PhotoShrinkError` when the browser
+ * cannot decode or re-encode it, so an untouched file is never sent.
+ */
+export async function prepareKioskSignature(file: File): Promise<File> {
+  let image: HTMLImageElement;
+  try {
+    image = await loadImage(file);
+  } catch {
+    throw new PhotoShrinkError();
+  }
+  const blob = await encodeWithinBytes(
+    image,
+    image.naturalWidth,
+    image.naturalHeight,
+    KIOSK_SIGNATURE_MAX_BYTES,
+  );
+  if (!blob) throw new PhotoShrinkError();
+  return new File([blob], "signature.jpg", { type: "image/jpeg" });
+}
+
 /** Motoko `Time.now()` nanoseconds -> JS Date. Returns null when invalid. */
 export function timestampToDate(timestamp: Timestamp): Date | null {
   const date = new Date(Number(timestamp / 1_000_000n));

@@ -1658,6 +1658,9 @@ video {
 .h-px {
   height: 1px;
 }
+.max-h-40 {
+  max-height: 10rem;
+}
 .max-h-52 {
   max-height: 13rem;
 }

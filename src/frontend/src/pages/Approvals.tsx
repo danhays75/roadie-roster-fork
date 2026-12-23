@@ -626,12 +626,22 @@ function PendingSignupCard({
       className="rounded-lg border border-border bg-card p-4 shadow-subtle"
     >
       <div className="flex flex-wrap items-start gap-3">
-        <SignupPhoto
-          id={signup.id}
-          name={name}
-          demoPhotoUrl={signup.demoPhotoUrl}
-          ocid="approvals.signup.photo"
-        />
+        <div className="flex flex-col items-center gap-1.5">
+          <SignupPhoto
+            id={signup.id}
+            name={name}
+            demoPhotoUrl={signup.demoPhotoUrl}
+            ocid="approvals.signup.photo"
+          />
+          {signup.photoMissing && (
+            <span
+              data-ocid="approvals.signup.photo_missing_label"
+              className="max-w-24 text-center font-display text-[10px] font-semibold uppercase tracking-wider text-destructive"
+            >
+              {t("approvals.signup.photoMissing")}
+            </span>
+          )}
+        </div>
         <div className="flex min-w-0 flex-1 flex-wrap items-start justify-between gap-2">
           <div className="min-w-0">
             <p className="font-display text-sm font-semibold uppercase tracking-wide">
@@ -642,7 +652,15 @@ function PendingSignupCard({
               {formatTimestamp(signup.submittedAt, timeZone)}
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            {signup.photoMissing && (
+              <StatusBadge
+                tone="danger"
+                ocid="approvals.signup.photo_missing_badge"
+              >
+                {t("approvals.signup.photoMissing")}
+              </StatusBadge>
+            )}
             {isMinor && (
               <StatusBadge tone="pending" ocid="approvals.signup.minor_badge">
                 {t("roadie.minor")}
@@ -728,15 +746,30 @@ function PendingSignupCard({
           </Button>
           <Button
             type="button"
-            variant="outline"
+            variant={signup.photoMissing ? "default" : "outline"}
             className="touch-target"
             data-ocid="approvals.signup.adjust_photo_button"
             onClick={() => void openPhoto()}
           >
             <Camera className="mr-2 h-4 w-4" aria-hidden="true" />
-            {t("roadie.answers.photo")}
+            {signup.photoMissing
+              ? t("approvals.signup.addPhoto")
+              : t("roadie.answers.photo")}
           </Button>
         </div>
+      )}
+
+      {signup.photoMissing && (
+        <p
+          data-ocid="approvals.signup.photo_missing_hint"
+          className="mt-3 flex items-start gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-3 text-sm text-destructive"
+        >
+          <AlertTriangle
+            className="mt-0.5 h-4 w-4 shrink-0"
+            aria-hidden="true"
+          />
+          <span>{t("approvals.signup.photoMissing.hint")}</span>
+        </p>
       )}
 
       {canEdit && editing && (

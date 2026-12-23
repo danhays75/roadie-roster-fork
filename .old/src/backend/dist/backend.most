@@ -27,6 +27,7 @@ type AbsentAlertKind__701671292 = {#absent};
 type AbsentAlertKind__730235885 = {#absent};
 type AbsentAlertKind__75377467 = {#absent};
 type AbsentAlertKind__885032636 = {#absent};
+type AbsentAlertKind__891277017 = {#absent};
 type AbsentAlertKind__982482321 = {#absent};
 type AbsentAlert__1002604852 =
   {
@@ -316,6 +317,18 @@ type AbsentAlert__782657821 =
     roadieId : Nat;
     shift : Shift__78371549
   };
+type AbsentAlert__809574312 =
+  {
+    archived : Bool;
+    createdAt : Timestamp__902880913;
+    eventId : Nat;
+    excused : ?Text;
+    id : Nat;
+    isDemo : Bool;
+    kind : AbsentAlertKind__891277017;
+    roadieId : Nat;
+    shift : Shift__397322856
+  };
 type AbsentAlert__83071230 =
   {
     archived : Bool;
@@ -527,6 +540,17 @@ type AccessGrant__232895290 =
     principal : Principal;
     role : Role__669367;
     staffProfile : ?StaffProfile__805581849;
+    trainerPositionIds : [Nat]
+  };
+type AccessGrant__274742476 =
+  {
+    accessEndsAt : ?Timestamp__902880913;
+    approvedAt : Timestamp__902880913;
+    approvedBy : Principal;
+    linkedRoadieId : ?Nat;
+    principal : Principal;
+    role : Role__88649513;
+    staffProfile : ?StaffProfile__1038548968;
     trainerPositionIds : [Nat]
   };
 type AccessGrant__290771886 =
@@ -956,6 +980,17 @@ type ActivityPageVisit__761257961 =
     sessionId : Nat;
     startedAt : Timestamp__402155930
   };
+type ActivityPageVisit__766362197 =
+  {
+    durationNs : Int;
+    endedAt : ?Timestamp__902880913;
+    id : Nat;
+    lastHeartbeatAt : Timestamp__902880913;
+    pageName : Text;
+    recordLabel : ?Text;
+    sessionId : Nat;
+    startedAt : Timestamp__902880913
+  };
 type ActivityPageVisit__947668204 =
   {
     durationNs : Int;
@@ -977,6 +1012,18 @@ type ActivityPageVisit__983247818 =
     recordLabel : ?Text;
     sessionId : Nat;
     startedAt : Timestamp__291820144
+  };
+type ActivitySession__1029567447 =
+  {
+    displayName : Text;
+    id : Nat;
+    lastHeartbeatAt : Timestamp__902880913;
+    pageCount : Nat;
+    principal : Principal;
+    role : Role__88649513;
+    signedInAt : Timestamp__902880913;
+    signedOutAt : ?Timestamp__902880913;
+    totalDurationNs : Int
   };
 type ActivitySession__279344795 =
   {
@@ -1115,6 +1162,13 @@ type Alert__103199745 =
   {
     acknowledged : Bool;
     createdAt : Timestamp__369921304;
+    id : Nat;
+    message : Text
+  };
+type Alert__1050153641 =
+  {
+    acknowledged : Bool;
+    createdAt : Timestamp__902880913;
     id : Nat;
     message : Text
   };
@@ -1461,6 +1515,7 @@ type Approval__681933480 = {at : Timestamp__303730311; principal : Principal};
 type Approval__703925298 = {at : Timestamp__630461138; principal : Principal};
 type Approval__717690057 = {at : Timestamp__690095300; principal : Principal};
 type Approval__855853068 = {at : Timestamp__301639476; principal : Principal};
+type Approval__929406780 = {at : Timestamp__902880913; principal : Principal};
 type Approval__944425184 = {at : Timestamp__780183057; principal : Principal};
 type ArchiveReason__1005318375 =
   {
@@ -1615,6 +1670,16 @@ type ArchiveReason__414779317 =
     #tookAnotherJob
   };
 type ArchiveReason__424009253 =
+  {
+    #letGo;
+    #ncnsOrientation;
+    #noShow;
+    #other : Text;
+    #paperworkIncomplete;
+    #quitDuringTraining;
+    #tookAnotherJob
+  };
+type ArchiveReason__429074424 =
   {
     #letGo;
     #ncnsOrientation;
@@ -2199,6 +2264,16 @@ type AttendanceRecord__796363682 =
     shift : ?Shift__685148904;
     state : AttendanceState__478690536
   };
+type AttendanceRecord__805397685 =
+  {
+    eventId : ?Nat;
+    isDemo : Bool;
+    recordedAt : Timestamp__902880913;
+    recordedBy : Principal;
+    roadieId : Nat;
+    shift : ?Shift__397322856;
+    state : AttendanceState__133693322
+  };
 type AttendanceRecord__826466653 =
   {
     eventId : ?Nat;
@@ -2289,6 +2364,7 @@ type AttendanceRecord__995294696 =
   };
 type AttendanceState__1012364497 = {#absent; #late; #present};
 type AttendanceState__1068329579 = {#absent; #late; #present};
+type AttendanceState__133693322 = {#absent; #late; #present};
 type AttendanceState__141640573 = {#absent; #late; #present};
 type AttendanceState__156231324 = {#absent; #late; #present};
 type AttendanceState__180629066 = {#absent; #late; #present};
@@ -2336,6 +2412,8 @@ type AttendanceState__963635580 = {#absent; #late; #present};
 type AttendanceState__985019713 = {#absent; #late; #present};
 type AvailabilityHours__256814310 =
   {day : Weekday__117073859; earliestStart : Nat; latestEnd : Nat};
+type AvailabilityHours__356622413 =
+  {day : Weekday__1038945784; earliestStart : Nat; latestEnd : Nat};
 type AvailabilityHours__475220544 =
   {day : Weekday__888702894; earliestStart : Nat; latestEnd : Nat};
 type AvailabilityHours__636668339 =
@@ -2360,6 +2438,8 @@ type AvailabilitySlot__152635346 =
   {day : Weekday__300415212; shift : Shift__29056261};
 type AvailabilitySlot__158560763 =
   {day : Weekday__845389745; shift : Shift__176641285};
+type AvailabilitySlot__187026494 =
+  {day : Weekday__1038945784; shift : Shift__397322856};
 type AvailabilitySlot__201213867 =
   {day : Weekday__323908154; shift : Shift__991541707};
 type AvailabilitySlot__21708750 =
@@ -2710,6 +2790,14 @@ type BuildToAdjustment__618953847 =
   {
     afterOpeningDelta : Int;
     at : Timestamp__422641078;
+    by : Principal;
+    openingDelta : Int;
+    positionId : Nat
+  };
+type BuildToAdjustment__63188999 =
+  {
+    afterOpeningDelta : Int;
+    at : Timestamp__902880913;
     by : Principal;
     openingDelta : Int;
     positionId : Nat
@@ -3248,6 +3336,18 @@ type ChangeLogEntry__837750843 =
     subjectRoadieId : ?Nat;
     touchesContactSet : Bool
   };
+type ChangeLogEntry__839209250 =
+  {
+    action : Text;
+    at : Timestamp__902880913;
+    by : Principal;
+    detail : Text;
+    id : Nat;
+    isDemo : Bool;
+    paperworkDetail : ?Text;
+    subjectRoadieId : ?Nat;
+    touchesContactSet : Bool
+  };
 type ChangeLogEntry__883000008 =
   {
     action : Text;
@@ -3578,6 +3678,18 @@ type CheckInRecord__663064935 =
     shift : Shift__25884583;
     state : CheckInState__1872241
   };
+type CheckInRecord__697355002 =
+  {
+    eventId : Nat;
+    excused : ?Text;
+    isDemo : Bool;
+    lateAt : ?Timestamp__902880913;
+    recordedAt : Timestamp__902880913;
+    recordedBy : Principal;
+    roadieId : Nat;
+    shift : Shift__397322856;
+    state : CheckInState__634074584
+  };
 type CheckInRecord__737519383 =
   {
     eventId : Nat;
@@ -3703,6 +3815,7 @@ type CheckInState__506186887 = {#absent; #late; #present};
 type CheckInState__544256401 = {#absent; #late; #present};
 type CheckInState__617090241 = {#absent; #late; #present};
 type CheckInState__619703027 = {#absent; #late; #present};
+type CheckInState__634074584 = {#absent; #late; #present};
 type CheckInState__63795208 = {#absent; #late; #present};
 type CheckInState__675148981 = {#absent; #late; #present};
 type CheckInState__737763135 = {#absent; #late; #present};
@@ -3943,6 +4056,16 @@ type ChecklistItem__535617071 =
   };
 type ChecklistItem__5622487 =
   {id : Nat; minorOnly : Bool; requiresAlcoholCert : Bool; text : Text};
+type ChecklistItem__566233449 =
+  {
+    enabled : Bool;
+    id : Nat;
+    itemType : UniformItemType__579287404;
+    minorOnly : Bool;
+    requiresAlcoholCert : Bool;
+    shortLabel : ?Text;
+    text : Text
+  };
 type ChecklistItem__615288495 =
   {
     enabled : Bool;
@@ -4182,6 +4305,11 @@ type Checklists__654361423 =
     orientationUniform : [ChecklistItem__75832499];
     paperwork : [ChecklistItem__75832499]
   };
+type Checklists__664424060 =
+  {
+    orientationUniform : [ChecklistItem__566233449];
+    paperwork : [ChecklistItem__566233449]
+  };
 type Checklists__665776117 =
   {
     orientationUniform : [ChecklistItem__1002233184];
@@ -4315,6 +4443,14 @@ type Comment__374839190 =
   {
     author : Principal;
     createdAt : Timestamp__304179957;
+    id : Nat;
+    suggestionId : ?Nat;
+    text : Text
+  };
+type Comment__419062211 =
+  {
+    author : Principal;
+    createdAt : Timestamp__902880913;
     id : Nat;
     suggestionId : ?Nat;
     text : Text
@@ -4483,6 +4619,20 @@ type ContactSet__163173587 =
     managerSignedAt : ?Timestamp__16128677;
     managerSignedBy : ?Principal;
     phone : Phone__339923115
+  };
+type ContactSet__164930600 =
+  {
+    availability : [AvailabilitySlot__187026494];
+    availabilityHours : [AvailabilityHours__356622413];
+    availabilityResignPending : Bool;
+    availabilitySignature : ?SignatureRef__844223275;
+    availabilitySignedAt : ?Timestamp__902880913;
+    email : Email__536657236;
+    is18OrOlder : Bool;
+    is21OrOlder : Bool;
+    managerSignature : ?SignatureRef__844223275;
+    managerSignedAt : ?Timestamp__902880913;
+    managerSignedBy : ?Principal
   };
 type ContactSet__170667840 =
   {
@@ -5844,6 +5994,30 @@ type Counters__883088889 =
     var nextTrainerNoteId : Nat;
     var nextTrainingGroupId : Nat
   };
+type Counters__904448947 =
+  {
+    var nextAbsentAlertId : Nat;
+    var nextAlertId : Nat;
+    var nextAttendanceId : Nat;
+    var nextBuildToAdjustmentId : Nat;
+    var nextChangeLogId : Nat;
+    var nextCommentId : Nat;
+    var nextCrewEventId : Nat;
+    var nextCrewId : Nat;
+    var nextEventId : Nat;
+    var nextGroupChangeNoticeId : Nat;
+    var nextLeaderTalkId : Nat;
+    var nextNudgeId : Nat;
+    var nextOpeningQuestionId : Nat;
+    var nextPositionId : Nat;
+    var nextQuestionHistoryId : Nat;
+    var nextRoadieId : Nat;
+    var nextRoadieNumber : Nat;
+    var nextSignupId : Nat;
+    var nextSuggestionId : Nat;
+    var nextTrainerNoteId : Nat;
+    var nextTrainingGroupId : Nat
+  };
 type Counters__917394832 =
   {
     var nextAlertId : Nat;
@@ -6087,6 +6261,16 @@ type CrewEvent__935453625 =
     place : Text;
     start : Timestamp__402155930
   };
+type CrewEvent__996178852 =
+  {
+    cancelled : Bool;
+    id : Nat;
+    isDemo : Bool;
+    name : Text;
+    note : ?Text;
+    place : Text;
+    start : Timestamp__902880913
+  };
 type CrewId__428872567 = Nat;
 type Crew__1028379590 =
   {id : Nat; isDemo : Bool; leaderPrincipal : ?Principal; name : Text};
@@ -6124,6 +6308,8 @@ type Crew__370094936 =
 type Crew__399579502 =
   {id : Nat; isDemo : Bool; leaderPrincipal : ?Principal; name : Text};
 type Crew__412305070 = {id : Nat; name : Text};
+type Crew__429980163 =
+  {id : Nat; isDemo : Bool; leaderPrincipal : ?Principal; name : Text};
 type Crew__457895727 =
   {id : Nat; isDemo : Bool; leaderPrincipal : ?Principal; name : Text};
 type Crew__481359462 =
@@ -6194,6 +6380,12 @@ type DailyEmailState__224860719 =
     var lastSentAt : ?Timestamp__832341159;
     lastSentDay : Map__708614415<Principal, DateOnly__198415964>
   };
+type DailyEmailState__306809344 =
+  {
+    var lastRecipientCount : Nat;
+    var lastSentAt : ?Timestamp__902880913;
+    lastSentDay : Map__708614415<Principal, DateOnly__1027909054>
+  };
 type DailyEmailState__361979381 =
   {
     var lastRecipientCount : Nat;
@@ -6257,6 +6449,7 @@ type DailyEmailState__840300907 =
 type Data__788600287<K, V> =
   {var count : Nat__402453670; kvs : [var ?(K, V)]};
 type DateOnly__1021147460 = Int;
+type DateOnly__1027909054 = Int;
 type DateOnly__1057035092 = Int;
 type DateOnly__1057562844 = Int;
 type DateOnly__1060257595 = Int;
@@ -6313,6 +6506,8 @@ type DemoRoleEntry__104789735 =
 type DemoRoleEntry__1067285996 = {role : DemoRole__9175869; stations : [Nat]};
 type DemoRoleEntry__164477663 = {role : DemoRole__54270385; stations : [Nat]};
 type DemoRoleEntry__23634339 = {role : DemoRole__983340047; stations : [Nat]};
+type DemoRoleEntry__270135847 =
+  {role : DemoRole__512400119; stations : [Nat]};
 type DemoRoleEntry__318936809 =
   {role : DemoRole__845645618; stations : [Nat]};
 type DemoRoleEntry__361681365 = {role : DemoRole__63016930; stations : [Nat]};
@@ -6498,6 +6693,16 @@ type DemoRole__473540664 =
     #visitingManager
   };
 type DemoRole__503718856 =
+  {
+    #admin;
+    #kiosk;
+    #leadership;
+    #storeManager;
+    #trainer;
+    #trainingManager;
+    #visitingManager
+  };
+type DemoRole__512400119 =
   {
     #admin;
     #kiosk;
@@ -6746,6 +6951,7 @@ type DemoShift__139973163 = {#am; #pm};
 type DemoShift__180322451 = {#am; #pm};
 type DemoShift__193177570 = {#am; #pm};
 type DemoShift__193839781 = {#am; #pm};
+type DemoShift__208156492 = {#am; #pm};
 type DemoShift__258176551 = {#am; #pm};
 type DemoShift__289258485 = {#am; #pm};
 type DemoShift__308983264 = {#am; #pm};
@@ -6954,6 +7160,16 @@ type DemoState__419615940 =
     var pretendDate : ?PretendDate__706900143;
     var turnedOnAt : ?Timestamp__277212555
   };
+type DemoState__449454079 =
+  {
+    var autoOffAt : ?Timestamp__902880913;
+    var demoManagerAs : Map__708614415<Principal, Principal>;
+    var demoRoles : Map__708614415<Principal, DemoRoleEntry__270135847>;
+    var demoTrainerAs : Map__708614415<Principal, Principal>;
+    var enabled : Bool;
+    var pretendDate : ?PretendDate__578963599;
+    var turnedOnAt : ?Timestamp__902880913
+  };
 type DemoState__461049682 =
   {
     var autoOffAt : ?Timestamp__875658186;
@@ -7117,6 +7333,7 @@ type EmailSettings__650010654 = {enabled : Bool};
 type EmailSettings__69286198 = {enabled : Bool};
 type EmailSettings__702822102 = {enabled : Bool};
 type EmailSettings__781947459 = {enabled : Bool};
+type EmailSettings__899707083 = {enabled : Bool};
 type Email__1008238742 = Text;
 type Email__1008875158 = Text;
 type Email__1009199698 = Text;
@@ -7142,6 +7359,7 @@ type Email__442196204 = Text;
 type Email__456476223 = Text;
 type Email__458388507 = Text;
 type Email__469657226 = Text;
+type Email__536657236 = Text;
 type Email__551396889 = Text;
 type Email__563857164 = Text;
 type Email__599436758 = Text;
@@ -7164,6 +7382,7 @@ type Email__943776388 = Text;
 type Email__949266994 = Text;
 type Email__976197910 = Text;
 type Email__994180858 = Text;
+type EventAnswer__1000705162 = {#cantGo; #going; #noAnswer};
 type EventAnswer__213800499 = {#cantGo; #going; #noAnswer};
 type EventAnswer__355094580 = {#cantGo; #going; #noAnswer};
 type EventAnswer__357579354 = {#cantGo; #going; #noAnswer};
@@ -7185,6 +7404,7 @@ type EventAttendance__297315264 = {#no; #notMarked; #yes};
 type EventAttendance__300440234 = {#no; #notMarked; #yes};
 type EventAttendance__389717973 = {#no; #notMarked; #yes};
 type EventAttendance__443521749 = {#no; #notMarked; #yes};
+type EventAttendance__444727507 = {#no; #notMarked; #yes};
 type EventAttendance__471567781 = {#no; #notMarked; #yes};
 type EventAttendance__479130579 = {#no; #notMarked; #yes};
 type EventAttendance__530419930 = {#no; #notMarked; #yes};
@@ -7237,6 +7457,18 @@ type EventInvite__30154922 =
     reason : ?Text;
     roadieId : Nat;
     updatedAt : Timestamp__832341159;
+    updatedBy : Principal
+  };
+type EventInvite__302269374 =
+  {
+    answer : EventAnswer__1000705162;
+    attendance : EventAttendance__444727507;
+    eventId : Nat;
+    followUpNote : ?Text;
+    isDemo : Bool;
+    reason : ?Text;
+    roadieId : Nat;
+    updatedAt : Timestamp__902880913;
     updatedBy : Principal
   };
 type EventInvite__323176903 =
@@ -7526,6 +7758,17 @@ type EventKind__376461402 =
     #openingDay;
     #orientation;
     #other;
+    #signOff;
+    #trainingDay
+  };
+type EventKind__411881801 =
+  {
+    #deadline;
+    #friendsAndFamily;
+    #openingDay;
+    #orientation;
+    #other;
+    #ppClass;
     #signOff;
     #trainingDay
   };
@@ -8027,6 +8270,15 @@ type FinalSignOff__402001960 =
     signedAt : Timestamp__293819488;
     signedBy : Principal
   };
+type FinalSignOff__425233793 =
+  {
+    futureTrainer : Bool;
+    isDemo : Bool;
+    outcome : SignOffOutcome__509089600;
+    roadieId : Nat;
+    signedAt : Timestamp__902880913;
+    signedBy : Principal
+  };
 type FinalSignOff__494449840 =
   {
     futureTrainer : Bool;
@@ -8242,6 +8494,7 @@ type FinishBySettings__233254580 = {finishBy : ?DateOnly__625177571};
 type FinishBySettings__274110109 = {finishBy : ?DateOnly__781201791};
 type FinishBySettings__290714409 = {finishBy : ?DateOnly__803484631};
 type FinishBySettings__307728237 = {finishBy : ?DateOnly__1021147460};
+type FinishBySettings__353656480 = {finishBy : ?DateOnly__1027909054};
 type FinishBySettings__380434778 = {finishBy : ?DateOnly__839605037};
 type FinishBySettings__403608417 = {finishBy : ?DateOnly__1068653678};
 type FinishBySettings__50183912 = {finishBy : ?DateOnly__605427004};
@@ -8403,6 +8656,20 @@ type GroupChangeNotice__322667611 =
     isDemo : Bool;
     removedNames : [Text];
     shift : Shift__774944050;
+    shiftLabel : Text;
+    trainerPrincipal : Principal
+  };
+type GroupChangeNotice__33365436 =
+  {
+    addedNames : [Text];
+    createdAt : Timestamp__902880913;
+    dismissed : Bool;
+    editorName : Text;
+    eventId : Nat;
+    id : Nat;
+    isDemo : Bool;
+    removedNames : [Text];
+    shift : Shift__397322856;
     shiftLabel : Text;
     trainerPrincipal : Principal
   };
@@ -8728,6 +8995,7 @@ type HatSize__732563074 = Text;
 type HatSize__742732143 = Text;
 type HatSize__78062931 = Text;
 type HatSize__854002846 = Text;
+type HatSize__86639616 = Text;
 type HatSize__926159469 = Text;
 type HatSize__943585009 = Text;
 type HatSize__953697855 = Text;
@@ -8748,6 +9016,7 @@ type House__288920464 = {#boh; #foh};
 type House__345930827 = {#boh; #foh};
 type House__353470439 = {#boh; #foh};
 type House__361266285 = {#boh; #foh};
+type House__366282087 = {#boh; #foh};
 type House__404304492 = {#boh; #foh};
 type House__445692372 = {#boh; #foh};
 type House__484075530 = {#boh; #foh};
@@ -8857,6 +9126,14 @@ type LeaderTalk__246504627 =
   };
 type LeaderTalk__250932215 =
   {attendees : [Nat]; day : DateOnly__379316536; id : Nat; name : Text};
+type LeaderTalk__260714328 =
+  {
+    attendees : [Nat];
+    day : DateOnly__1027909054;
+    id : Nat;
+    isDemo : Bool;
+    name : Text
+  };
 type LeaderTalk__274608225 =
   {
     attendees : [Nat];
@@ -9090,6 +9367,13 @@ type Map__89396485<K, V> =
 type Map__971250969<K, V> = Map__89396485<K, V>;
 type Nat__402453670 = Nat__920180692;
 type Nat__920180692 = Nat;
+type NeedsContact__134530868 =
+  {
+    active : Bool;
+    reason : ?Text;
+    setAt : ?Timestamp__902880913;
+    setBy : ?Principal
+  };
 type NeedsContact__203472790 =
   {
     active : Bool;
@@ -9814,6 +10098,52 @@ type NewActor__504766973 =
     storeTemplates : Map__708614415<Text, StoreTemplate__224817328>;
     trainerNotes : Map__708614415<Nat, TrainerNote__810324985>;
     trainingGroups : Map__708614415<Nat, TrainingGroup__659188628>
+  };
+type NewActor__523718756 =
+  {
+    absentAlerts : Map__708614415<Nat, AbsentAlert__809574312>;
+    accessControlState : AccessControlState__204832294;
+    accessGrants : Map__708614415<Principal, AccessGrant__274742476>;
+    activityCounters :
+      {var nextActivityPageVisitId : Nat; var nextActivitySessionId : Nat};
+    activityPageVisits : Map__708614415<Nat, ActivityPageVisit__766362197>;
+    activitySessions : Map__708614415<Nat, ActivitySession__1029567447>;
+    alerts : Map__708614415<Nat, Alert__1050153641>;
+    attendance : Map__708614415<Nat, AttendanceRecord__805397685>;
+    buildToAdjustments : Map__708614415<Nat, BuildToAdjustment__63188999>;
+    changeLog : Map__708614415<Nat, ChangeLogEntry__839209250>;
+    checkIns : Map__708614415<Text, CheckInRecord__697355002>;
+    checklists : {var value : Checklists__664424060};
+    counters : Counters__904448947;
+    crewEvents : Map__708614415<Nat, CrewEvent__996178852>;
+    crews : Map__708614415<Nat, Crew__429980163>;
+    demoState : DemoState__449454079;
+    eventInvites : Map__708614415<Text, EventInvite__302269374>;
+    finalSignOffs : Map__708614415<Nat, FinalSignOff__425233793>;
+    groupChangeNotices : Map__708614415<Nat, GroupChangeNotice__33365436>;
+    kioskPin : {var value : ?Text};
+    leaderTalks : Map__708614415<Nat, LeaderTalk__260714328>;
+    openingQuestionDailyEmail : DailyEmailState__306809344;
+    openingQuestionEmailSettings : {var value : EmailSettings__899707083};
+    openingQuestionFinishBy : {var value : FinishBySettings__353656480};
+    openingQuestionHistory :
+      Map__708614415<Nat, QuestionHistoryEntry__54700730>;
+    openingQuestionNudges : Map__708614415<Principal, Nudge__1056633604>;
+    openingQuestions : Map__708614415<Nat, OpeningQuestion__350522928>;
+    orientationCheckoffs :
+      Map__708614415<Nat, OrientationCheckoff__348906883>;
+    pendingUsers : Map__708614415<Principal, PendingUser__40697272>;
+    positions : Map__708614415<Nat, Position__1011103123>;
+    retention : {var value : RetentionSettings__391861436};
+    roadies : Map__708614415<Nat, Roadie__99720199>;
+    schedule : Map__708614415<Nat, ScheduleEvent__651962649>;
+    shiftBoards : Map__708614415<Text, ShiftBoard__482572398>;
+    signups : Map__708614415<Nat, SignupSubmission__513967975>;
+    storeInfo : {var value : StoreInfo__141795838};
+    storeTemplates : Map__708614415<Text, StoreTemplate__696825318>;
+    trainerNotes : Map__708614415<Nat, TrainerNote__805879446>;
+    uniformSettings : {var value : UniformSettings__650990824};
+    weeklyCheckIns : Map__708614415<Nat, [WeeklyCheckIn__29673825]>
   };
 type NewActor__524346307 =
   {
@@ -11670,6 +12000,14 @@ type Nudge__1053191177 =
     sender : Principal;
     sentAt : Timestamp__402155930
   };
+type Nudge__1056633604 =
+  {
+    day : DateOnly__1027909054;
+    manager : Principal;
+    pendingCount : Nat;
+    sender : Principal;
+    sentAt : Timestamp__902880913
+  };
 type Nudge__1073619007 =
   {
     day : DateOnly__687565450;
@@ -12072,6 +12410,52 @@ type OldActor__1069692753 =
     storeTemplates : Map__708614415<Text, StoreTemplate__615332545>;
     trainerNotes : Map__708614415<Nat, TrainerNote__209740368>;
     uniformSettings : {var value : UniformSettings__448938985}
+  };
+type OldActor__125785131 =
+  {
+    absentAlerts : Map__708614415<Nat, AbsentAlert__809574312>;
+    accessControlState : AccessControlState__204832294;
+    accessGrants : Map__708614415<Principal, AccessGrant__274742476>;
+    activityCounters :
+      {var nextActivityPageVisitId : Nat; var nextActivitySessionId : Nat};
+    activityPageVisits : Map__708614415<Nat, ActivityPageVisit__766362197>;
+    activitySessions : Map__708614415<Nat, ActivitySession__1029567447>;
+    alerts : Map__708614415<Nat, Alert__1050153641>;
+    attendance : Map__708614415<Nat, AttendanceRecord__805397685>;
+    buildToAdjustments : Map__708614415<Nat, BuildToAdjustment__63188999>;
+    changeLog : Map__708614415<Nat, ChangeLogEntry__839209250>;
+    checkIns : Map__708614415<Text, CheckInRecord__697355002>;
+    checklists : {var value : Checklists__664424060};
+    counters : Counters__904448947;
+    crewEvents : Map__708614415<Nat, CrewEvent__996178852>;
+    crews : Map__708614415<Nat, Crew__429980163>;
+    demoState : DemoState__449454079;
+    eventInvites : Map__708614415<Text, EventInvite__302269374>;
+    finalSignOffs : Map__708614415<Nat, FinalSignOff__425233793>;
+    groupChangeNotices : Map__708614415<Nat, GroupChangeNotice__33365436>;
+    kioskPin : {var value : ?Text};
+    leaderTalks : Map__708614415<Nat, LeaderTalk__260714328>;
+    openingQuestionDailyEmail : DailyEmailState__306809344;
+    openingQuestionEmailSettings : {var value : EmailSettings__899707083};
+    openingQuestionFinishBy : {var value : FinishBySettings__353656480};
+    openingQuestionHistory :
+      Map__708614415<Nat, QuestionHistoryEntry__54700730>;
+    openingQuestionNudges : Map__708614415<Principal, Nudge__1056633604>;
+    openingQuestions : Map__708614415<Nat, OpeningQuestion__350522928>;
+    orientationCheckoffs :
+      Map__708614415<Nat, OrientationCheckoff__348906883>;
+    pendingUsers : Map__708614415<Principal, PendingUser__40697272>;
+    positions : Map__708614415<Nat, Position__1011103123>;
+    retention : {var value : RetentionSettings__391861436};
+    roadies : Map__708614415<Nat, Roadie__99720199>;
+    schedule : Map__708614415<Nat, ScheduleEvent__651962649>;
+    shiftBoards : Map__708614415<Text, ShiftBoard__482572398>;
+    signups : Map__708614415<Nat, OldSignupSubmission__601278210>;
+    storeInfo : {var value : StoreInfo__141795838};
+    storeTemplates : Map__708614415<Text, StoreTemplate__696825318>;
+    trainerNotes : Map__708614415<Nat, TrainerNote__805879446>;
+    uniformSettings : {var value : UniformSettings__650990824};
+    weeklyCheckIns : Map__708614415<Nat, [WeeklyCheckIn__29673825]>
   };
 type OldActor__177637331 =
   {
@@ -14143,6 +14527,22 @@ type OldSignupSubmission__332971587 =
     status : SignupStatus__230476384;
     submittedAt : Timestamp__291820144
   };
+type OldSignupSubmission__601278210 =
+  {
+    contactSet : ContactSet__164930600;
+    demoPhotoUrl : ?Text;
+    id : Nat;
+    isDemo : Bool;
+    isHourly : Bool;
+    photo : ?PhotoRef__148211767;
+    photoOriginal : ?PhotoRef__148211767;
+    ppClassEventId : ?Nat;
+    profile : RoadieProfile__65036193;
+    signature : ?SignatureRef__844223275;
+    status : SignupStatus__877942642;
+    submittedAt : Timestamp__902880913;
+    thumbnail : ?PhotoRef__148211767
+  };
 type OldSignupSubmission__775194653 =
   {
     contactSet : ContactSet__819145650;
@@ -14458,6 +14858,25 @@ type OpeningQuestion__330460703 =
     sectionTitle : Text;
     suggestions : [Suggestion__1032611700];
     updatedAt : Timestamp__304179957;
+    updatedBy : Principal
+  };
+type OpeningQuestion__350522928 =
+  {
+    answer : Text;
+    approvals : [Approval__929406780];
+    area : QuestionArea__784847128;
+    comments : [Comment__419062211];
+    finalizedAt : ?Timestamp__902880913;
+    finalizedBy : ?Principal;
+    id : Nat;
+    isDemo : Bool;
+    number : Nat;
+    order : Nat;
+    question : Text;
+    sectionOrder : Nat;
+    sectionTitle : Text;
+    suggestions : [Suggestion__891679118];
+    updatedAt : Timestamp__902880913;
     updatedBy : Principal
   };
 type OpeningQuestion__355401363 =
@@ -14858,6 +15277,20 @@ type OrientationCheckoff__340991839 =
     uniformItems : [Text];
     updatedAt : Timestamp__204288261
   };
+type OrientationCheckoff__348906883 =
+  {
+    hatsCount : Nat;
+    isDemo : Bool;
+    paidDates : [(Text, ?DateOnly__1027909054)];
+    paperworkDates : [PaperworkItemDate__863529280];
+    paperworkItems : [Text];
+    paySetup : PaySetup__454940054;
+    roadieId : Nat;
+    shirtsCount : Nat;
+    uniformCounts : [(Nat, Nat)];
+    uniformItems : [Text];
+    updatedAt : Timestamp__902880913
+  };
 type OrientationCheckoff__386600319 =
   {
     hatsCount : Nat;
@@ -15257,6 +15690,8 @@ type PaperworkItemDate__750226902 =
   {date : DateOnly__1068653678; itemId : Text};
 type PaperworkItemDate__773461187 =
   {date : DateOnly__839605037; itemId : Text};
+type PaperworkItemDate__863529280 =
+  {date : DateOnly__1027909054; itemId : Text};
 type PaperworkItemDate__863953974 =
   {date : DateOnly__781201791; itemId : Text};
 type PaperworkStep__461618607 =
@@ -15265,6 +15700,7 @@ type PaySetup__1011589712 = {#directDeposit; #notSet; #payCard};
 type PaySetup__14744327 = {#directDeposit; #notSet; #payCard};
 type PaySetup__29427150 = {#directDeposit; #notSet; #payCard};
 type PaySetup__452173616 = {#directDeposit; #notSet; #payCard};
+type PaySetup__454940054 = {#directDeposit; #notSet; #payCard};
 type PaySetup__530496621 = {#directDeposit; #notSet; #payCard};
 type PaySetup__643511428 = {#directDeposit; #notSet; #payCard};
 type PaySetup__673321167 = {#directDeposit; #notSet; #payCard};
@@ -15402,6 +15838,12 @@ type PendingUser__386219634 =
     principal : Principal;
     requestedAt : Timestamp__900721712;
     staffProfile : ?StaffProfile__858370834
+  };
+type PendingUser__40697272 =
+  {
+    principal : Principal;
+    requestedAt : Timestamp__902880913;
+    staffProfile : ?StaffProfile__1038548968
   };
 type PendingUser__41431175 =
   {
@@ -15552,6 +15994,7 @@ type PersonName__497763856 = Text;
 type PersonName__577631332 = Text;
 type PersonName__587967325 = Text;
 type PersonName__594128713 = Text;
+type PersonName__613575602 = Text;
 type PersonName__680013587 = Text;
 type PersonName__691389978 = Text;
 type PersonName__71589121 = Text;
@@ -15596,6 +16039,7 @@ type Phone__659207768 = Text;
 type Phone__705711027 = Text;
 type Phone__74110415 = Text;
 type Phone__741697239 = Text;
+type Phone__772325062 = Text;
 type Phone__790202559 = Text;
 type Phone__818099076 = Text;
 type Phone__819081959 = Text;
@@ -15620,6 +16064,7 @@ type PhotoRef__1062400880 = Blob;
 type PhotoRef__125931976 = Blob;
 type PhotoRef__130725475 = Blob;
 type PhotoRef__134768696 = Blob;
+type PhotoRef__148211767 = Blob;
 type PhotoRef__189643945 = Blob;
 type PhotoRef__193177647 = Blob;
 type PhotoRef__275822411 = Blob;
@@ -15658,6 +16103,25 @@ type PhotoRef__936916847 = Blob;
 type PhotoRef__951250517 = Blob;
 type PhotoRef__989210615 = Blob;
 type PositionId__406149913 = Nat;
+type Position__1011103123 =
+  {
+    afterOpeningBuildTo : Nat;
+    code : Text;
+    defaultHats : Nat;
+    defaultShirts : Nat;
+    hatQty : Nat;
+    hatType : Text;
+    house : House__366282087;
+    id : Nat;
+    minimumAge : Nat;
+    name : Text;
+    needsAlcoholCert : Bool;
+    openingBuildTo : Nat;
+    shiftsToCover : [Nat];
+    shirtQty : Nat;
+    shirtType : Text;
+    weekdayLunchPar : Nat
+  };
 type Position__1013074319 =
   {
     afterOpeningBuildTo : Nat;
@@ -16409,6 +16873,8 @@ type PretendDate__490406280 =
   {day : DateOnly__689585916; shift : DemoShift__604705087};
 type PretendDate__557515522 =
   {day : DateOnly__518696674; shift : DemoShift__978729413};
+type PretendDate__578963599 =
+  {day : DateOnly__1027909054; shift : DemoShift__208156492};
 type PretendDate__582309270 =
   {day : DateOnly__1068653678; shift : DemoShift__193839781};
 type PretendDate__613445368 =
@@ -16463,6 +16929,7 @@ type QuestionArea__666079197 = {#both; #dan; #kitchen; #service};
 type QuestionArea__694403350 = {#both; #dan; #kitchen; #service};
 type QuestionArea__712205352 = {#both; #dan; #kitchen; #service};
 type QuestionArea__758796323 = {#both; #dan; #kitchen; #service};
+type QuestionArea__784847128 = {#both; #dan; #kitchen; #service};
 type QuestionArea__827157231 = {#both; #dan; #kitchen; #service};
 type QuestionArea__833663405 = {#both; #dan; #kitchen; #service};
 type QuestionArea__865200378 = {#both; #dan; #kitchen; #service};
@@ -16478,6 +16945,18 @@ type QuestionChangeKind__1042797673 =
     #suggestionDeclined
   };
 type QuestionChangeKind__1045238235 =
+  {
+    #answerEdited;
+    #approvalWithdrawn;
+    #approved;
+    #markedFinal;
+    #reopened;
+    #suggestionAccepted;
+    #suggestionDeclined;
+    #suggestionReviewed;
+    #suggestionWorkedIn
+  };
+type QuestionChangeKind__1055018209 =
   {
     #answerEdited;
     #approvalWithdrawn;
@@ -16711,6 +17190,16 @@ type QuestionHistoryEntry__491009044 =
     by : Principal;
     id : Nat;
     kind : QuestionChangeKind__873872317;
+    newAnswer : ?Text;
+    oldAnswer : ?Text;
+    questionId : Nat
+  };
+type QuestionHistoryEntry__54700730 =
+  {
+    at : Timestamp__902880913;
+    by : Principal;
+    id : Nat;
+    kind : QuestionChangeKind__1055018209;
     newAnswer : ?Text;
     oldAnswer : ?Text;
     questionId : Nat
@@ -16961,6 +17450,13 @@ type RetentionSettings__372066522 =
     changeLogDays : Nat;
     notesDays : Nat
   };
+type RetentionSettings__391861436 =
+  {
+    archivedContactSetDays : Nat;
+    archivedPhotoDays : Nat;
+    changeLogDays : Nat;
+    notesDays : Nat
+  };
 type RetentionSettings__458106268 =
   {
     archivedContactSetDays : Nat;
@@ -17158,6 +17654,7 @@ type RetentionSettings__944165619 =
     notesDays : Nat
   };
 type ReviewChoice__305788710 = {#dontSupport; #support};
+type ReviewChoice__320639053 = {#dontSupport; #support};
 type ReviewChoice__346455948 = {#dontSupport; #support};
 type ReviewChoice__350182823 = {#dontSupport; #support};
 type ReviewChoice__462516905 = {#dontSupport; #support};
@@ -17610,6 +18107,25 @@ type RoadieProfile__587501794 =
     preferredName : ?Text;
     shiftsWantedPerWeek : ?Nat;
     shirtSize : ?ShirtSize__882539438;
+    weekdayLunch : ?Bool
+  };
+type RoadieProfile__65036193 =
+  {
+    favoriteColor : ?Text;
+    favoriteDrink : ?Text;
+    favoriteMovie : ?Text;
+    favoriteSnack : ?Text;
+    favoriteTeam : ?Text;
+    funFact : ?Text;
+    goalHere : ?Text;
+    hatSize : ?HatSize__86639616;
+    hobbies : ?Text;
+    hometown : ?Text;
+    name : PersonName__613575602;
+    positionAppliedFor : ?Text;
+    preferredName : ?Text;
+    shiftsWantedPerWeek : ?Nat;
+    shirtSize : ?ShirtSize__346975315;
     weekdayLunch : ?Bool
   };
 type RoadieProfile__652295561 =
@@ -18090,6 +18606,8 @@ type RoadieStage__802501207 =
   {#certified; #hired; #inTraining; #oriented; #paperworkDone};
 type RoadieStage__832468677 =
   {#certified; #hired; #inTraining; #oriented; #paperworkDone};
+type RoadieStage__862460785 =
+  {#certified; #hired; #inTraining; #oriented; #paperworkDone};
 type RoadieStatus__1006202837 =
   {
     #active;
@@ -18454,6 +18972,17 @@ type RoadieStatus__716284287 =
     #paperworkDone
   };
 type RoadieStatus__728574678 =
+  {
+    #active;
+    #archived;
+    #certified;
+    #hired;
+    #inTraining;
+    #needsMoreTime;
+    #oriented;
+    #paperworkDone
+  };
+type RoadieStatus__745262273 =
   {
     #active;
     #archived;
@@ -19696,6 +20225,40 @@ type Roadie__990885378 =
     startDate : ?DateOnly__506778832;
     status : RoadieStatus__709930974
   };
+type Roadie__99720199 =
+  {
+    archivedAt : ?Timestamp__902880913;
+    archivedReason : ?ArchiveReason__429074424;
+    birthdayMonthDay : ?Text;
+    checkIns : [WeeklyCheckIn__29673825];
+    contactSet : ?ContactSet__164930600;
+    corporateEmployeeId : ?Text;
+    crewId : ?Nat;
+    crossTrainedPositionId : ?Nat;
+    demoPhotoUrl : ?Text;
+    hireDate : ?Timestamp__902880913;
+    hiredAt : Timestamp__902880913;
+    id : Nat;
+    isDemo : Bool;
+    isHourly : Bool;
+    isMinor : Bool;
+    mainPositionId : Nat;
+    needsContact : NeedsContact__134530868;
+    orientationEventId : ?Nat;
+    paperworkStep : ?Text;
+    photo : ?PhotoRef__148211767;
+    photoOriginal : ?PhotoRef__148211767;
+    ppClassEventId : ?Nat;
+    profile : RoadieProfile__65036193;
+    roadieNumber : ?Nat;
+    rosterState : RosterState__515458922;
+    secondPositionId : ?Nat;
+    signedBy : ?Principal;
+    stage : ?RoadieStage__862460785;
+    startDate : ?DateOnly__1027909054;
+    status : RoadieStatus__745262273;
+    thumbnail : ?PhotoRef__148211767
+  };
 type Role__1000762370 =
   {
     #admin;
@@ -20178,6 +20741,20 @@ type Role__880579701 =
     #trainingManager;
     #visitingManager
   };
+type Role__88649513 =
+  {
+    #admin;
+    #integration;
+    #kiosk;
+    #kitchenManager;
+    #leadership;
+    #managingPartner;
+    #serviceManager;
+    #storeManager;
+    #trainer;
+    #trainingManager;
+    #visitingManager
+  };
 type Role__89587817 =
   {
     #admin;
@@ -20284,6 +20861,7 @@ type RosterState__299948396 = {#active; #pending};
 type RosterState__421644712 = {#active; #pending};
 type RosterState__480371910 = {#active; #pending};
 type RosterState__498878402 = {#active; #pending};
+type RosterState__515458922 = {#active; #pending};
 type RosterState__540078359 = {#active; #pending};
 type RosterState__545692364 = {#active; #pending};
 type RosterState__547571485 = {#active; #pending};
@@ -20558,6 +21136,14 @@ type ScheduleEvent__619680243 =
     name : Text;
     start : DateTime__873428792
   };
+type ScheduleEvent__651962649 =
+  {
+    end : ?Timestamp__902880913;
+    id : Nat;
+    kind : EventKind__411881801;
+    name : Text;
+    start : Timestamp__902880913
+  };
 type ScheduleEvent__671855915 =
   {
     end : ?Timestamp__921156682;
@@ -20696,6 +21282,8 @@ type ShiftBoardGroup__149304893 =
 type ShiftBoardGroup__168285540 =
   {capacity : Nat; roadieIds : [Nat]; trainerPrincipal : Principal};
 type ShiftBoardGroup__174163137 =
+  {capacity : Nat; roadieIds : [Nat]; trainerPrincipal : Principal};
+type ShiftBoardGroup__17940059 =
   {capacity : Nat; roadieIds : [Nat]; trainerPrincipal : Principal};
 type ShiftBoardGroup__212313605 =
   {capacity : Nat; roadieIds : [Nat]; trainerPrincipal : Principal};
@@ -20871,6 +21459,15 @@ type ShiftBoard__413280812 =
     offRoadieIds : [Nat];
     shift : Shift__779441184
   };
+type ShiftBoard__482572398 =
+  {
+    editedAt : Timestamp__902880913;
+    eventId : Nat;
+    groups : [ShiftBoardGroup__17940059];
+    isDemo : Bool;
+    offRoadieIds : [Nat];
+    shift : Shift__397322856
+  };
 type ShiftBoard__483798494 =
   {
     editedAt : Timestamp__304179957;
@@ -21038,6 +21635,7 @@ type Shift__2900304 = {#am; #pm};
 type Shift__29056261 = {#am; #pm};
 type Shift__35588620 = {#am; #pm};
 type Shift__364559530 = {#am; #pm};
+type Shift__397322856 = {#am; #pm};
 type Shift__397365755 = {#am; #pm};
 type Shift__416595609 = {#am; #pm};
 type Shift__421689779 = {#am; #pm};
@@ -21084,6 +21682,7 @@ type ShirtSize__269760998 = Text;
 type ShirtSize__282453930 = Text;
 type ShirtSize__311052371 = Text;
 type ShirtSize__340181193 = Text;
+type ShirtSize__346975315 = Text;
 type ShirtSize__361617932 = Text;
 type ShirtSize__419921453 = Text;
 type ShirtSize__455417891 = Text;
@@ -21139,6 +21738,7 @@ type SignOffOutcome__461199449 = {#certified; #needsMoreTime : Text};
 type SignOffOutcome__469906767 = {#certified; #needsMoreTime : Text};
 type SignOffOutcome__483176240 = {#certified; #needsMoreTime : Text};
 type SignOffOutcome__487742850 = {#certified; #needsMoreTime : Text};
+type SignOffOutcome__509089600 = {#certified; #needsMoreTime : Text};
 type SignOffOutcome__509848229 = {#certified; #needsMoreTime : Text};
 type SignOffOutcome__520291583 = {#certified; #needsMoreTime : Text};
 type SignOffOutcome__531710502 = {#certified; #needsMoreTime : Text};
@@ -21200,6 +21800,7 @@ type SignatureRef__700171198 = Blob;
 type SignatureRef__736820931 = Blob;
 type SignatureRef__745168862 = Blob;
 type SignatureRef__795531656 = Blob;
+type SignatureRef__844223275 = Blob;
 type SignatureRef__877654498 = Text;
 type SignatureRef__88336141 = Blob;
 type SignatureRef__896635414 = Blob;
@@ -21256,6 +21857,7 @@ type SignupStatus__840609061 = {#approved : Nat; #pending; #rejected};
 type SignupStatus__844369812 = {#approved : Nat; #pending; #rejected};
 type SignupStatus__846114518 = {#approved : Nat; #pending; #rejected};
 type SignupStatus__847992138 = {#approved : Nat; #pending; #rejected};
+type SignupStatus__877942642 = {#approved : Nat; #pending; #rejected};
 type SignupStatus__906541061 = {#approved : Nat; #pending; #rejected};
 type SignupStatus__912444694 = {#approved : Nat; #pending; #rejected};
 type SignupStatus__950058715 = {#approved : Nat; #pending; #rejected};
@@ -21487,6 +22089,23 @@ type SignupSubmission__509799289 =
     status : SignupStatus__786905147;
     submittedAt : Timestamp__708717995
   };
+type SignupSubmission__513967975 =
+  {
+    contactSet : ContactSet__164930600;
+    demoPhotoUrl : ?Text;
+    id : Nat;
+    isDemo : Bool;
+    isHourly : Bool;
+    photo : ?PhotoRef__148211767;
+    photoMissing : Bool;
+    photoOriginal : ?PhotoRef__148211767;
+    ppClassEventId : ?Nat;
+    profile : RoadieProfile__65036193;
+    signature : ?SignatureRef__844223275;
+    status : SignupStatus__877942642;
+    submittedAt : Timestamp__902880913;
+    thumbnail : ?PhotoRef__148211767
+  };
 type SignupSubmission__518696996 =
   {
     contactSet : ContactSet__262567503;
@@ -21544,6 +22163,7 @@ type SignupSubmission__568797556 =
     isDemo : Bool;
     isHourly : Bool;
     photo : ?PhotoRef__431853918;
+    photoMissing : Bool;
     photoOriginal : ?PhotoRef__431853918;
     ppClassEventId : ?EventId__361868567;
     profile : RoadieProfile__545451822;
@@ -21815,6 +22435,7 @@ type SizeCurveEntry__206467306 = {percent : Nat; size : Text};
 type SizeCurveEntry__270698301 = {percent : Nat; size : Text};
 type SizeCurveEntry__295555612 = {percent : Nat; size : Text};
 type SizeCurveEntry__311846391 = {percent : Nat; size : Text};
+type SizeCurveEntry__328910362 = {percent : Nat; size : Text};
 type SizeCurveEntry__336279004 = {percent : Nat; size : Text};
 type SizeCurveEntry__411320602 = {percent : Nat; size : Text};
 type SizeCurveEntry__421949528 = {percent : Nat; size : Text};
@@ -21885,6 +22506,8 @@ type SizeCurve__598348155 =
   {hats : [SizeCurveEntry__111381843]; shirts : [SizeCurveEntry__111381843]};
 type SizeCurve__599189876 =
   {hats : [SizeCurveEntry__869313044]; shirts : [SizeCurveEntry__869313044]};
+type SizeCurve__6069486 =
+  {hats : [SizeCurveEntry__328910362]; shirts : [SizeCurveEntry__328910362]};
 type SizeCurve__675524065 =
   {hats : [SizeCurveEntry__842847068]; shirts : [SizeCurveEntry__842847068]};
 type SizeCurve__68568312 =
@@ -22018,6 +22641,33 @@ type StaffProfile__1022119131 =
     trainerPositionIds : [Nat];
     workEmail : ?Email__994180858;
     workPhone : ?Phone__994427090
+  };
+type StaffProfile__1038548968 =
+  {
+    arrivalDate : ?DateOnly__1027909054;
+    demoPhotoUrl : ?Text;
+    departureDate : ?DateOnly__1027909054;
+    favoriteColor : ?Text;
+    favoriteDrink : ?Text;
+    favoriteSnack : ?Text;
+    favoriteTeam : ?Text;
+    fullName : PersonName__613575602;
+    funFact : ?Text;
+    goalHere : ?Text;
+    hatSize : ?HatSize__86639616;
+    hobbies : ?Text;
+    homeStoreCity : Text;
+    homeStoreNumber : Text;
+    hometown : ?Text;
+    photo : ?PhotoRef__148211767;
+    preferredName : ?Text;
+    requestedRole : Role__88649513;
+    shirtSize : ?ShirtSize__346975315;
+    thumbnail : ?PhotoRef__148211767;
+    title : Text;
+    trainerPositionIds : [Nat];
+    workEmail : ?Email__536657236;
+    workPhone : ?Phone__772325062
   };
 type StaffProfile__1039959390 =
   {
@@ -22934,6 +23584,26 @@ type StoreInfo__133455202 =
     storeNumber : Text;
     storePhone : Phone__124533473;
     timeZone : TimeZone__220456341;
+    trainingGroupSize : Nat
+  };
+type StoreInfo__141795838 =
+  {
+    address : Text;
+    amShiftEnd : TimeOfDay__397414508;
+    amShiftStart : TimeOfDay__397414508;
+    appName : Text;
+    leaderTalkName : Text;
+    leaderTalkSize : Nat;
+    locationName : Text;
+    logo : ?PhotoRef__148211767;
+    openingDate : DateOnly__1027909054;
+    pmShiftEnd : TimeOfDay__397414508;
+    pmShiftStart : TimeOfDay__397414508;
+    ppClassSize : Nat;
+    secondaryLogo : ?PhotoRef__148211767;
+    storeNumber : Text;
+    storePhone : Phone__772325062;
+    timeZone : TimeZone__948442285;
     trainingGroupSize : Nat
   };
 type StoreInfo__179497124 =
@@ -24002,6 +24672,14 @@ type StoreTemplate__686061072 =
     positions : [Position__704952803];
     schedule : [ScheduleEvent__10296204]
   };
+type StoreTemplate__696825318 =
+  {
+    checklists : Checklists__664424060;
+    leaderTalkName : Text;
+    name : Text;
+    positions : [Position__1011103123];
+    schedule : [ScheduleEvent__651962649]
+  };
 type StoreTemplate__707827916 =
   {
     checklists : Checklists__634649308;
@@ -24110,6 +24788,7 @@ type SuggestionClosure__132008149 = {#incorporated; #notAdopted};
 type SuggestionClosure__366989018 = {#incorporated; #notAdopted};
 type SuggestionClosure__410451273 = {#incorporated; #notAdopted};
 type SuggestionClosure__414144311 = {#incorporated; #notAdopted};
+type SuggestionClosure__418418821 = {#incorporated; #notAdopted};
 type SuggestionClosure__498247658 = {#incorporated; #notAdopted};
 type SuggestionClosure__617727239 = {#incorporated; #notAdopted};
 type SuggestionClosure__800602960 = {#incorporated; #notAdopted};
@@ -24117,6 +24796,13 @@ type SuggestionClosure__816792128 = {#incorporated; #notAdopted};
 type SuggestionClosure__891710478 = {#incorporated; #notAdopted};
 type SuggestionClosure__988176745 = {#incorporated; #notAdopted};
 type SuggestionId__826926792 = Nat;
+type SuggestionReview__1006550138 =
+  {
+    choice : ReviewChoice__320639053;
+    comment : Text;
+    reviewedAt : Timestamp__902880913;
+    reviewer : Principal
+  };
 type SuggestionReview__1013034396 =
   {
     choice : ReviewChoice__910069131;
@@ -24198,6 +24884,7 @@ type SuggestionState__451661264 = {#accepted; #declined; #open};
 type SuggestionState__483921478 = {#accepted; #declined; #open};
 type SuggestionState__489972761 = {#accepted; #declined; #open};
 type SuggestionState__532944476 = {#accepted; #declined; #open};
+type SuggestionState__603832402 = {#accepted; #declined; #open};
 type SuggestionState__657067257 = {#accepted; #declined; #open};
 type SuggestionState__663953201 = {#accepted; #declined; #open};
 type SuggestionState__681107689 = {#accepted; #declined; #open};
@@ -24459,6 +25146,22 @@ type Suggestion__849378181 =
     workedInAt : ?Timestamp__630461138;
     workedInBy : ?Principal
   };
+type Suggestion__891679118 =
+  {
+    author : Principal;
+    closure : ?SuggestionClosure__418418821;
+    createdAt : Timestamp__902880913;
+    decidedAt : ?Timestamp__902880913;
+    decidedBy : ?Principal;
+    discussionEndsAt : Timestamp__902880913;
+    id : Nat;
+    note : Text;
+    proposedAnswer : Text;
+    reviews : [SuggestionReview__1006550138];
+    state : SuggestionState__603832402;
+    workedInAt : ?Timestamp__902880913;
+    workedInBy : ?Principal
+  };
 type Suggestion__960923139 =
   {
     author : Principal;
@@ -24503,6 +25206,7 @@ type TimeOfDay__252536553 = Nat;
 type TimeOfDay__253655494 = Nat;
 type TimeOfDay__330627379 = Nat;
 type TimeOfDay__369593936 = Nat;
+type TimeOfDay__397414508 = Nat;
 type TimeOfDay__411007522 = Nat;
 type TimeOfDay__417315182 = Nat;
 type TimeOfDay__451763586 = Nat;
@@ -24579,6 +25283,7 @@ type TimeZone__900129675 = Text;
 type TimeZone__90079798 = Text;
 type TimeZone__924958087 = Text;
 type TimeZone__942702088 = Text;
+type TimeZone__948442285 = Text;
 type TimeZone__963522570 = Text;
 type TimeZone__989403213 = Text;
 type Timestamp__1015286446 = Int;
@@ -24625,6 +25330,7 @@ type Timestamp__875658186 = Int;
 type Timestamp__879168200 = Int;
 type Timestamp__888498416 = Int;
 type Timestamp__900721712 = Int;
+type Timestamp__902880913 = Int;
 type Timestamp__921156682 = Int;
 type Timestamp__982194933 = Int;
 type Timestamp__9915625 = Int;
@@ -25052,6 +25758,18 @@ type TrainerNote__722884755 =
     shift : Shift__453014706;
     workOn : Text
   };
+type TrainerNote__805879446 =
+  {
+    author : Principal;
+    createdAt : Timestamp__902880913;
+    day : DateOnly__1027909054;
+    didWell : Text;
+    id : Nat;
+    isDemo : Bool;
+    roadieId : Nat;
+    shift : Shift__397322856;
+    workOn : Text
+  };
 type TrainerNote__805925633 =
   {
     author : Principal;
@@ -25346,6 +26064,7 @@ type UniformItemType__528485834 = {#checkbox; #count};
 type UniformItemType__53352056 = {#checkbox; #count};
 type UniformItemType__540075289 = {#checkbox; #count};
 type UniformItemType__551434998 = {#checkbox; #count};
+type UniformItemType__579287404 = {#checkbox; #count};
 type UniformItemType__601623950 = {#checkbox; #count};
 type UniformItemType__679869564 = {#checkbox; #count};
 type UniformItemType__718357437 = {#checkbox; #count};
@@ -25393,6 +26112,8 @@ type UniformSettings__601944545 =
   {bufferPercent : Nat; sizeCurve : SizeCurve__246713775};
 type UniformSettings__645306447 =
   {bufferPercent : Nat; sizeCurve : SizeCurve__925920223};
+type UniformSettings__650990824 =
+  {bufferPercent : Nat; sizeCurve : SizeCurve__6069486};
 type UniformSettings__660632515 =
   {bufferPercent : Nat; sizeCurve : SizeCurve__844051533};
 type UniformSettings__718673271 =
@@ -25431,6 +26152,7 @@ type UniformSettings__972590923 =
   {bufferPercent : Nat; sizeCurve : SizeCurve__724220593};
 type UserRole__256279894 = {#admin; #guest; #user};
 type Weekday__103386035 = {#fri; #mon; #sat; #sun; #thu; #tue; #wed};
+type Weekday__1038945784 = {#fri; #mon; #sat; #sun; #thu; #tue; #wed};
 type Weekday__1047162129 = {#fri; #mon; #sat; #sun; #thu; #tue; #wed};
 type Weekday__1062138145 = {#fri; #mon; #sat; #sun; #thu; #tue; #wed};
 type Weekday__1069787615 = {#fri; #mon; #sat; #sun; #thu; #tue; #wed};
@@ -25482,6 +26204,7 @@ type WeeklyCheckIn__1012613690 = {at : Timestamp__780183057};
 type WeeklyCheckIn__118573081 = {at : Timestamp__690095300};
 type WeeklyCheckIn__191250970 = {at : Timestamp__10438699};
 type WeeklyCheckIn__250576143 = {at : Timestamp__301639476};
+type WeeklyCheckIn__29673825 = {at : Timestamp__902880913};
 type WeeklyCheckIn__384442357 = {at : Timestamp__630461138};
 type WeeklyCheckIn__408702016 = {at : Timestamp__228908955};
 type WeeklyCheckIn__468646109 = {at : Timestamp__402155930};
@@ -25536,7 +26259,8 @@ type WeeklyCheckIn__925727451 = {at : Timestamp__291820144};
   "00000042_000000" : (old : OldActor__702227949) -> NewActor__659761701;
   "00000043_000000" : (old : OldActor__25706701) -> NewActor__708945417;
   "00000044_000000" : (old : OldActor__1022484719) -> NewActor__424393014;
-  "00000045_000000" : (old : OldActor__574471164) -> NewActor__251284456
+  "00000045_000000" : (old : OldActor__574471164) -> NewActor__251284456;
+  "00000046_000000" : (old : OldActor__125785131) -> NewActor__523718756
 }
 actor  {
   stable absentAlerts :

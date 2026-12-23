@@ -1028,6 +1028,7 @@ module {
       status = #pending;
       isDemo = true;
       isHourly = true;
+      photoMissing = false;
     });
   };
 
