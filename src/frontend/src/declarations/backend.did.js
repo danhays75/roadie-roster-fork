@@ -87,15 +87,16 @@ export const Role = IDL.Variant({
   'storeManager' : IDL.Null,
   'kiosk' : IDL.Null,
 });
+export const PhotoRef = IDL.Vec(IDL.Nat8);
 export const Email = IDL.Text;
 export const PersonName = IDL.Text;
 export const Phone = IDL.Text;
 export const ShirtSize = IDL.Text;
 export const HatSize = IDL.Text;
-export const PhotoRef = IDL.Vec(IDL.Nat8);
 export const StaffProfile = IDL.Record({
   'title' : IDL.Text,
   'demoPhotoUrl' : IDL.Opt(IDL.Text),
+  'thumbnail' : IDL.Opt(PhotoRef),
   'arrivalDate' : IDL.Opt(DateOnly),
   'workEmail' : IDL.Opt(Email),
   'favoriteSnack' : IDL.Opt(IDL.Text),
@@ -815,6 +816,7 @@ export const Roadie = IDL.Record({
   'demoPhotoUrl' : IDL.Opt(IDL.Text),
   'crossTrainedPositionId' : IDL.Opt(PositionId),
   'roadieNumber' : IDL.Opt(IDL.Nat),
+  'thumbnail' : IDL.Opt(PhotoRef),
   'isHourly' : IDL.Bool,
   'hireDate' : IDL.Opt(Timestamp),
   'corporateEmployeeId' : IDL.Opt(IDL.Text),
@@ -872,6 +874,7 @@ export const SignupSubmission = IDL.Record({
   'status' : SignupStatus,
   'signature' : IDL.Opt(SignatureRef),
   'demoPhotoUrl' : IDL.Opt(IDL.Text),
+  'thumbnail' : IDL.Opt(PhotoRef),
   'isHourly' : IDL.Bool,
   'contactSet' : ContactSet,
   'submittedAt' : Timestamp,
@@ -1475,6 +1478,11 @@ export const idlService = IDL.Service({
       ['query'],
     ),
   'getGiftBags' : IDL.Func([GiftBagFilter], [GiftBagsData], ['query']),
+  'getLeaderThumbnail' : IDL.Func(
+      [IDL.Principal],
+      [IDL.Opt(PhotoRef)],
+      ['query'],
+    ),
   'getMyAccess' : IDL.Func([], [MyAccessView], ['query']),
   'getMyCrew' : IDL.Func([], [IDL.Opt(MyCrewView)], ['query']),
   'getMyGroup' : IDL.Func([], [IDL.Opt(MyGroupView)], ['query']),
@@ -1530,9 +1538,16 @@ export const idlService = IDL.Service({
     ),
   'getSignup' : IDL.Func([SignupId], [IDL.Opt(SignupSubmission)], ['query']),
   'getSignupPhoto' : IDL.Func([SignupId], [IDL.Opt(PhotoRef)], ['query']),
+  'getSignupThumbnail' : IDL.Func([SignupId], [IDL.Opt(PhotoRef)], ['query']),
   'getStoreDemoView' : IDL.Func([], [StoreDemoView], ['query']),
   'getStoreInfo' : IDL.Func([], [StoreInfo], ['query']),
   'getStoreLogo' : IDL.Func([], [StoreLogos], ['query']),
+  'getThumbnail' : IDL.Func([RoadieId], [IDL.Opt(PhotoRef)], ['query']),
+  'getThumbnails' : IDL.Func(
+      [IDL.Vec(RoadieId)],
+      [IDL.Vec(IDL.Tuple(RoadieId, IDL.Opt(PhotoRef)))],
+      ['query'],
+    ),
   'getToday' : IDL.Func([], [TodayView], ['query']),
   'getUniformCheckoff' : IDL.Func(
       [RoadieId],
@@ -1710,6 +1725,7 @@ export const idlService = IDL.Service({
       [],
       [],
     ),
+  'setLeaderThumbnail' : IDL.Func([IDL.Principal, PhotoRef], [], []),
   'setNeedsContact' : IDL.Func([RoadieId, IDL.Bool, IDL.Opt(IDL.Text)], [], []),
   'setOpeningQuestionFinishBy' : IDL.Func([IDL.Opt(DateOnly)], [], []),
   'setPaperworkItemDate' : IDL.Func(
@@ -1726,8 +1742,10 @@ export const idlService = IDL.Service({
   'setPaySetup' : IDL.Func([RoadieId, PaySetup], [], []),
   'setPretendDate' : IDL.Func([IDL.Opt(PretendDate)], [DemoActionResult], []),
   'setRoadieHourly' : IDL.Func([RoadieId, IDL.Bool], [], []),
-  'setRoadiePhoto' : IDL.Func([RoadieId, PhotoRef], [], []),
+  'setRoadiePhoto' : IDL.Func([RoadieId, PhotoRef, PhotoRef], [], []),
   'setRoadiePpClass' : IDL.Func([RoadieId, IDL.Opt(EventId)], [], []),
+  'setRoadieThumbnail' : IDL.Func([RoadieId, PhotoRef], [], []),
+  'setSignupThumbnail' : IDL.Func([SignupId, PhotoRef], [], []),
   'startActivityPageView' : IDL.Func(
       [SessionId, IDL.Text, IDL.Opt(IDL.Text)],
       [PageVisitId],
@@ -1737,6 +1755,7 @@ export const idlService = IDL.Service({
   'submitSignup' : IDL.Func(
       [
         RoadieProfile,
+        IDL.Opt(PhotoRef),
         IDL.Opt(PhotoRef),
         IDL.Opt(PhotoRef),
         IDL.Opt(SignatureRef),
@@ -1761,7 +1780,13 @@ export const idlService = IDL.Service({
   'updateMyStaffProfile' : IDL.Func([StaffProfile], [], []),
   'updateOpeningQuestionEmailSettings' : IDL.Func([EmailSettings], [], []),
   'updatePendingSignup' : IDL.Func(
-      [SignupId, RoadieProfile, ContactSet, IDL.Opt(PhotoRef)],
+      [
+        SignupId,
+        RoadieProfile,
+        ContactSet,
+        IDL.Opt(PhotoRef),
+        IDL.Opt(PhotoRef),
+      ],
       [],
       [],
     ),
@@ -1863,15 +1888,16 @@ export const idlFactory = ({ IDL }) => {
     'storeManager' : IDL.Null,
     'kiosk' : IDL.Null,
   });
+  const PhotoRef = IDL.Vec(IDL.Nat8);
   const Email = IDL.Text;
   const PersonName = IDL.Text;
   const Phone = IDL.Text;
   const ShirtSize = IDL.Text;
   const HatSize = IDL.Text;
-  const PhotoRef = IDL.Vec(IDL.Nat8);
   const StaffProfile = IDL.Record({
     'title' : IDL.Text,
     'demoPhotoUrl' : IDL.Opt(IDL.Text),
+    'thumbnail' : IDL.Opt(PhotoRef),
     'arrivalDate' : IDL.Opt(DateOnly),
     'workEmail' : IDL.Opt(Email),
     'favoriteSnack' : IDL.Opt(IDL.Text),
@@ -2585,6 +2611,7 @@ export const idlFactory = ({ IDL }) => {
     'demoPhotoUrl' : IDL.Opt(IDL.Text),
     'crossTrainedPositionId' : IDL.Opt(PositionId),
     'roadieNumber' : IDL.Opt(IDL.Nat),
+    'thumbnail' : IDL.Opt(PhotoRef),
     'isHourly' : IDL.Bool,
     'hireDate' : IDL.Opt(Timestamp),
     'corporateEmployeeId' : IDL.Opt(IDL.Text),
@@ -2642,6 +2669,7 @@ export const idlFactory = ({ IDL }) => {
     'status' : SignupStatus,
     'signature' : IDL.Opt(SignatureRef),
     'demoPhotoUrl' : IDL.Opt(IDL.Text),
+    'thumbnail' : IDL.Opt(PhotoRef),
     'isHourly' : IDL.Bool,
     'contactSet' : ContactSet,
     'submittedAt' : Timestamp,
@@ -3247,6 +3275,11 @@ export const idlFactory = ({ IDL }) => {
         ['query'],
       ),
     'getGiftBags' : IDL.Func([GiftBagFilter], [GiftBagsData], ['query']),
+    'getLeaderThumbnail' : IDL.Func(
+        [IDL.Principal],
+        [IDL.Opt(PhotoRef)],
+        ['query'],
+      ),
     'getMyAccess' : IDL.Func([], [MyAccessView], ['query']),
     'getMyCrew' : IDL.Func([], [IDL.Opt(MyCrewView)], ['query']),
     'getMyGroup' : IDL.Func([], [IDL.Opt(MyGroupView)], ['query']),
@@ -3310,9 +3343,16 @@ export const idlFactory = ({ IDL }) => {
       ),
     'getSignup' : IDL.Func([SignupId], [IDL.Opt(SignupSubmission)], ['query']),
     'getSignupPhoto' : IDL.Func([SignupId], [IDL.Opt(PhotoRef)], ['query']),
+    'getSignupThumbnail' : IDL.Func([SignupId], [IDL.Opt(PhotoRef)], ['query']),
     'getStoreDemoView' : IDL.Func([], [StoreDemoView], ['query']),
     'getStoreInfo' : IDL.Func([], [StoreInfo], ['query']),
     'getStoreLogo' : IDL.Func([], [StoreLogos], ['query']),
+    'getThumbnail' : IDL.Func([RoadieId], [IDL.Opt(PhotoRef)], ['query']),
+    'getThumbnails' : IDL.Func(
+        [IDL.Vec(RoadieId)],
+        [IDL.Vec(IDL.Tuple(RoadieId, IDL.Opt(PhotoRef)))],
+        ['query'],
+      ),
     'getToday' : IDL.Func([], [TodayView], ['query']),
     'getUniformCheckoff' : IDL.Func(
         [RoadieId],
@@ -3502,6 +3542,7 @@ export const idlFactory = ({ IDL }) => {
         [],
         [],
       ),
+    'setLeaderThumbnail' : IDL.Func([IDL.Principal, PhotoRef], [], []),
     'setNeedsContact' : IDL.Func(
         [RoadieId, IDL.Bool, IDL.Opt(IDL.Text)],
         [],
@@ -3522,8 +3563,10 @@ export const idlFactory = ({ IDL }) => {
     'setPaySetup' : IDL.Func([RoadieId, PaySetup], [], []),
     'setPretendDate' : IDL.Func([IDL.Opt(PretendDate)], [DemoActionResult], []),
     'setRoadieHourly' : IDL.Func([RoadieId, IDL.Bool], [], []),
-    'setRoadiePhoto' : IDL.Func([RoadieId, PhotoRef], [], []),
+    'setRoadiePhoto' : IDL.Func([RoadieId, PhotoRef, PhotoRef], [], []),
     'setRoadiePpClass' : IDL.Func([RoadieId, IDL.Opt(EventId)], [], []),
+    'setRoadieThumbnail' : IDL.Func([RoadieId, PhotoRef], [], []),
+    'setSignupThumbnail' : IDL.Func([SignupId, PhotoRef], [], []),
     'startActivityPageView' : IDL.Func(
         [SessionId, IDL.Text, IDL.Opt(IDL.Text)],
         [PageVisitId],
@@ -3533,6 +3576,7 @@ export const idlFactory = ({ IDL }) => {
     'submitSignup' : IDL.Func(
         [
           RoadieProfile,
+          IDL.Opt(PhotoRef),
           IDL.Opt(PhotoRef),
           IDL.Opt(PhotoRef),
           IDL.Opt(SignatureRef),
@@ -3557,7 +3601,13 @@ export const idlFactory = ({ IDL }) => {
     'updateMyStaffProfile' : IDL.Func([StaffProfile], [], []),
     'updateOpeningQuestionEmailSettings' : IDL.Func([EmailSettings], [], []),
     'updatePendingSignup' : IDL.Func(
-        [SignupId, RoadieProfile, ContactSet, IDL.Opt(PhotoRef)],
+        [
+          SignupId,
+          RoadieProfile,
+          ContactSet,
+          IDL.Opt(PhotoRef),
+          IDL.Opt(PhotoRef),
+        ],
         [],
         [],
       ),

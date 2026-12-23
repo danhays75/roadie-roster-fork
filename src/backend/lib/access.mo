@@ -6,7 +6,9 @@ import Char "mo:core/Char";
 import AccessControl "mo:caffeineai-authorization/access-control";
 import Common "../types/common";
 import Access "../types/access";
+import Roadie "../types/roadie";
 import Auth "auth";
+import ChangeLog "changelog";
 
 module {
   /// Nanoseconds in one day.
@@ -189,6 +191,61 @@ module {
         };
       };
     }).toArray();
+  };
+
+  /// Read a leader's thumbnail bytes by principal, for a caller allowed to see
+  /// the leader. Same access rule as `listLeaders`. Returns null when the leader
+  /// has no thumbnail or is not visible to the caller.
+  public func getLeaderThumbnail(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    caller : Principal,
+    principal : Principal,
+  ) : ?Common.PhotoRef {
+    let role = Auth.requireReadable(accessGrants, demoState, caller);
+    if (role == #integration) {
+      Runtime.trap("Access denied: Integration role may only read the Shareable export");
+    };
+    switch (accessGrants.get(principal)) {
+      case (?g) {
+        if (not isLeaderRole(g.role) or Auth.isDemoLeader(g) != Auth.demoActive(demoState)) {
+          return null;
+        };
+        switch (g.staffProfile) {
+          case (?p) { p.thumbnail };
+          case null { null };
+        };
+      };
+      case null { null };
+    };
+  };
+
+  /// Set a leader's thumbnail (same roles that may save a leader profile photo
+  /// today), made from the leader's current photo. Logged.
+  public func setLeaderThumbnail(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : ChangeLog.Counters,
+    caller : Principal,
+    principal : Principal,
+    thumbnail : Common.PhotoRef,
+  ) : () {
+    // Same rule as saving a leader profile photo: the caller may edit their own
+    // profile, and a real Admin (Admin or Managing Partner) may edit anyone's.
+    if (caller != principal and not Auth.isRealAdmin(accessGrants, caller)) {
+      Runtime.trap("Access denied: you may only change your own profile photo");
+    };
+    let grant = accessGrants.get(principal)
+      ?? Runtime.trap("Access grant not found");
+    let profile = grant.staffProfile
+      ?? Runtime.trap("This leader has no staff profile to attach a thumbnail to");
+    accessGrants.add(principal, { grant with staffProfile = ?{ profile with thumbnail = ?thumbnail } });
+    if (Auth.demoActive(demoState)) {
+      ignore ChangeLog.recordDemo(changeLog, counters, caller, "setLeaderThumbnail", null, false, "Made leader thumbnail");
+    } else {
+      ignore ChangeLog.record(changeLog, counters, caller, "setLeaderThumbnail", null, false, "Made leader thumbnail");
+    };
   };
 
   /// Internal: true when a role is shown on the Leaders page.

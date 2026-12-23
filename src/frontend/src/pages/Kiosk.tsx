@@ -34,7 +34,7 @@ import { useKioskCopy } from "@/components/kiosk/copy";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/hooks/useI18n";
 import { usePpClassOptions, useStoreInfo } from "@/hooks/useQueries";
-import { fileToRef, resizeImageFile } from "@/lib/format";
+import { fileToRef, makeThumbnail, resizeImageFile } from "@/lib/format";
 import { formatPpClass } from "@/lib/ppClass";
 import { cn } from "@/lib/utils";
 import { useActor } from "@caffeineai/core-infrastructure";
@@ -233,19 +233,25 @@ export default function KioskPage() {
     mutationFn: async () => {
       if (!actor) throw new Error("Backend is not ready");
       // The cropped square is the stored photo and the shrunk uncropped
-      // original rides alongside it. The signature is resized concurrently so
-      // a slow decode on one never delays the other.
-      const [photoRef, photoOriginalRef, signatureRef] = await Promise.all([
-        photo ? fileToRef(photo.cropped) : Promise.resolve(null),
-        photo ? fileToRef(photo.original) : Promise.resolve(null),
-        signature
-          ? resizeImageFile(signature).then(fileToRef)
-          : Promise.resolve(null),
-      ]);
+      // original rides alongside it. A 320×320 thumbnail is made from the
+      // cropped square so list tiles load a small image. The signature is
+      // resized concurrently so a slow decode on one never delays the others.
+      const [photoRef, photoOriginalRef, thumbnailRef, signatureRef] =
+        await Promise.all([
+          photo ? fileToRef(photo.cropped) : Promise.resolve(null),
+          photo ? fileToRef(photo.original) : Promise.resolve(null),
+          photo
+            ? makeThumbnail(photo.cropped).then(fileToRef)
+            : Promise.resolve(null),
+          signature
+            ? resizeImageFile(signature).then(fileToRef)
+            : Promise.resolve(null),
+        ]);
       return actor.submitSignup(
         toProfile(details),
         photoRef,
         photoOriginalRef,
+        thumbnailRef,
         signatureRef,
         toContactSet(contact, availability, availabilityHours),
         details.ppClassEventId ? BigInt(details.ppClassEventId) : null,

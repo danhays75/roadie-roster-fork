@@ -44,6 +44,7 @@ module {
     profile : Roadie.RoadieProfile,
     photo : ?Common.PhotoRef,
     photoOriginal : ?Common.PhotoRef,
+    thumbnail : ?Common.PhotoRef,
     signature : ?Common.SignatureRef,
     contactSet : Roadie.ContactSet,
     ppClassEventId : ?Common.EventId,
@@ -78,6 +79,7 @@ module {
       profile = capProfile(profile);
       photo;
       photoOriginal = original;
+      thumbnail;
       demoPhotoUrl = null;
       signature;
       contactSet = capContactSet(contactSet);
@@ -106,6 +108,7 @@ module {
     profile : Roadie.RoadieProfile,
     contactSet : Roadie.ContactSet,
     photo : ?Common.PhotoRef,
+    thumbnail : ?Common.PhotoRef,
   ) : () {
     Auth.requireRealManagingPartner(accessGrants, caller);
     let submission = requireVisibleSignup(signups, demoState, id);
@@ -117,16 +120,18 @@ module {
     requireProfileRequired(mergedProfile);
     let mergedContact = mergeContactSet(submission.contactSet, contactSet);
     // A replacement photo becomes the photo; the previous photo is kept as the
-    // original when none was stored yet.
-    let (newPhoto, newOriginal) = switch (photo) {
+    // original when none was stored yet. A replacement photo also carries a
+    // freshly made thumbnail; a replacement without a photo keeps the stored
+    // thumbnail.
+    let (newPhoto, newOriginal, newThumbnail) = switch (photo) {
       case (?p) {
         let original = switch (submission.photoOriginal) {
           case (?o) { ?o };
           case null { submission.photo };
         };
-        (?p, original);
+        (?p, original, thumbnail);
       };
-      case null { (submission.photo, submission.photoOriginal) };
+      case null { (submission.photo, submission.photoOriginal, submission.thumbnail) };
     };
     signups.add(id, {
       submission with
@@ -134,6 +139,7 @@ module {
       contactSet = capContactSet(mergedContact);
       photo = newPhoto;
       photoOriginal = newOriginal;
+      thumbnail = newThumbnail;
     });
     logWrite(changeLog, counters, demoState, caller, "updatePendingSignup", null, true, "Edited pending sign-up answers");
   };
@@ -201,9 +207,11 @@ module {
     };
   };
 
-  /// List pending sign-up submissions (Admin/Store Manager only). Full photo
-  /// bytes are never returned; fetch a photo with `getSignupPhoto`. Demo
-  /// sign-ups are visible only while demo mode is on.
+  /// List pending sign-up submissions (Admin/Store Manager only). Photo,
+  /// original and thumbnail bytes and the contact-set signatures are never
+  /// returned; fetch a photo with `getSignupPhoto`, a thumbnail with
+  /// `getSignupThumbnail` and the full record with `getSignup`. Demo sign-ups
+  /// are visible only while demo mode is on.
   public func listPendingSignups(
     accessGrants : Map.Map<Principal, Access.AccessGrant>,
     demoState : Common.DemoState,
@@ -214,7 +222,24 @@ module {
     let demo = Auth.demoActive(demoState);
     signups.values()
       .filter(func(s) = s.isDemo == demo and s.status == #pending)
+      .map(func(s) { redact(s) })
       .toArray();
+  };
+
+  /// Internal: strip the heavy bytes from a submission for the list query,
+  /// keeping every other field exactly as stored.
+  func redact(s : Signup.SignupSubmission) : Signup.SignupSubmission {
+    {
+      s with
+      photo = null;
+      photoOriginal = null;
+      thumbnail = null;
+      contactSet = {
+        s.contactSet with
+        availabilitySignature = null;
+        managerSignature = null;
+      };
+    };
   };
 
   /// Read one submission (Admin/Store Manager only).
@@ -246,6 +271,43 @@ module {
       case (?s) { if (s.isDemo == Auth.demoActive(demoState)) { s.photo } else { null } };
       case null { null };
     };
+  };
+
+  /// Read a pending submission's thumbnail bytes by id (Admin/Store Manager
+  /// only). Same access rule as `getSignupPhoto`. Returns null when the
+  /// submission has no thumbnail.
+  public func getSignupThumbnail(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
+    caller : Principal,
+    id : Common.SignupId,
+  ) : ?Common.PhotoRef {
+    Auth.requireSignupApproverReader(accessGrants, demoState, caller);
+    switch (signups.get(id)) {
+      case (?s) { if (s.isDemo == Auth.demoActive(demoState)) { s.thumbnail } else { null } };
+      case null { null };
+    };
+  };
+
+  /// Set a pending submission's thumbnail (Managing Partner or Admin only),
+  /// made from the submission's current cropped photo. Logged.
+  public func setSignupThumbnail(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    signups : Map.Map<Common.SignupId, Signup.SignupSubmission>,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    caller : Principal,
+    id : Common.SignupId,
+    thumbnail : Common.PhotoRef,
+  ) : () {
+    if (not Auth.isRealAdmin(accessGrants, caller)) {
+      Runtime.trap("Access denied: Managing Partner or Admin role required");
+    };
+    let submission = requireVisibleSignup(signups, demoState, id);
+    signups.add(id, { submission with thumbnail = ?thumbnail });
+    logWrite(changeLog, counters, demoState, caller, "setSignupThumbnail", null, false, "Set sign-up thumbnail " # id.toText());
   };
 
   /// Find duplicate cards matching a submission's phone or email (Admin/Store
@@ -375,6 +437,7 @@ module {
       profile = submission.profile;
       photo = submission.photo;
       photoOriginal = submission.photoOriginal;
+      thumbnail = submission.thumbnail;
       demoPhotoUrl = submission.demoPhotoUrl;
       mainPositionId = decision.mainPositionId;
       secondPositionId = decision.secondPositionId;

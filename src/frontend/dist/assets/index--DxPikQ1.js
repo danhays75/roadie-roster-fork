@@ -33381,15 +33381,16 @@ var Role$1 = Variant({
 	"storeManager": Null,
 	"kiosk": Null
 });
+var PhotoRef = Vec(Nat8);
 var Email = Text;
 var PersonName = Text;
 var Phone = Text;
 var ShirtSize = Text;
 var HatSize = Text;
-var PhotoRef = Vec(Nat8);
 var StaffProfile = Record({
 	"title": Text,
 	"demoPhotoUrl": Opt(Text),
+	"thumbnail": Opt(PhotoRef),
 	"arrivalDate": Opt(DateOnly),
 	"workEmail": Opt(Email),
 	"favoriteSnack": Opt(Text),
@@ -34109,6 +34110,7 @@ var Roadie = Record({
 	"demoPhotoUrl": Opt(Text),
 	"crossTrainedPositionId": Opt(PositionId),
 	"roadieNumber": Opt(Nat),
+	"thumbnail": Opt(PhotoRef),
 	"isHourly": Bool,
 	"hireDate": Opt(Timestamp),
 	"corporateEmployeeId": Opt(Text),
@@ -34165,6 +34167,7 @@ var SignupSubmission = Record({
 	}),
 	"signature": Opt(SignatureRef),
 	"demoPhotoUrl": Opt(Text),
+	"thumbnail": Opt(PhotoRef),
 	"isHourly": Bool,
 	"contactSet": ContactSet,
 	"submittedAt": Timestamp,
@@ -34735,6 +34738,7 @@ Service({
 	"getEventCrew": Func([CrewEventId, Opt(CrewId)], [Opt(EventCrewView)], ["query"]),
 	"getFinalSignOff": Func([RoadieId], [Opt(FinalSignOffView)], ["query"]),
 	"getGiftBags": Func([GiftBagFilter], [GiftBagsData], ["query"]),
+	"getLeaderThumbnail": Func([Principal], [Opt(PhotoRef)], ["query"]),
 	"getMyAccess": Func([], [MyAccessView], ["query"]),
 	"getMyCrew": Func([], [Opt(MyCrewView)], ["query"]),
 	"getMyGroup": Func([], [Opt(MyGroupView)], ["query"]),
@@ -34758,9 +34762,12 @@ Service({
 	"getShiftBoard": Func([EventId, Shift$1], [Opt(ShiftBoardView)], ["query"]),
 	"getSignup": Func([SignupId], [Opt(SignupSubmission)], ["query"]),
 	"getSignupPhoto": Func([SignupId], [Opt(PhotoRef)], ["query"]),
+	"getSignupThumbnail": Func([SignupId], [Opt(PhotoRef)], ["query"]),
 	"getStoreDemoView": Func([], [StoreDemoView], ["query"]),
 	"getStoreInfo": Func([], [StoreInfo], ["query"]),
 	"getStoreLogo": Func([], [StoreLogos], ["query"]),
+	"getThumbnail": Func([RoadieId], [Opt(PhotoRef)], ["query"]),
+	"getThumbnails": Func([Vec(RoadieId)], [Vec(Tuple(RoadieId, Opt(PhotoRef)))], ["query"]),
 	"getToday": Func([], [TodayView], ["query"]),
 	"getUniformCheckoff": Func([RoadieId], [Opt(UniformCheckoffView)], ["query"]),
 	"getUniformOrder": Func([UniformHouseFilter$1], [UniformOrderView], ["query"]),
@@ -34883,6 +34890,7 @@ Service({
 		Text,
 		Vec(RoadieId)
 	], [], []),
+	"setLeaderThumbnail": Func([Principal, PhotoRef], [], []),
 	"setNeedsContact": Func([
 		RoadieId,
 		Bool,
@@ -34903,8 +34911,14 @@ Service({
 	"setPaySetup": Func([RoadieId, PaySetup$1], [], []),
 	"setPretendDate": Func([Opt(PretendDate)], [DemoActionResult], []),
 	"setRoadieHourly": Func([RoadieId, Bool], [], []),
-	"setRoadiePhoto": Func([RoadieId, PhotoRef], [], []),
+	"setRoadiePhoto": Func([
+		RoadieId,
+		PhotoRef,
+		PhotoRef
+	], [], []),
 	"setRoadiePpClass": Func([RoadieId, Opt(EventId)], [], []),
+	"setRoadieThumbnail": Func([RoadieId, PhotoRef], [], []),
+	"setSignupThumbnail": Func([SignupId, PhotoRef], [], []),
 	"startActivityPageView": Func([
 		SessionId,
 		Text,
@@ -34913,6 +34927,7 @@ Service({
 	"startActivitySession": Func([], [SessionId], []),
 	"submitSignup": Func([
 		RoadieProfile,
+		Opt(PhotoRef),
 		Opt(PhotoRef),
 		Opt(PhotoRef),
 		Opt(SignatureRef),
@@ -34943,6 +34958,7 @@ Service({
 		SignupId,
 		RoadieProfile,
 		ContactSet,
+		Opt(PhotoRef),
 		Opt(PhotoRef)
 	], [], []),
 	"updatePosition": Func([Position], [], []),
@@ -35040,15 +35056,16 @@ var idlFactory = ({ IDL }) => {
 		"storeManager": IDL.Null,
 		"kiosk": IDL.Null
 	});
+	const PhotoRef = IDL.Vec(IDL.Nat8);
 	const Email = IDL.Text;
 	const PersonName = IDL.Text;
 	const Phone = IDL.Text;
 	const ShirtSize = IDL.Text;
 	const HatSize = IDL.Text;
-	const PhotoRef = IDL.Vec(IDL.Nat8);
 	const StaffProfile = IDL.Record({
 		"title": IDL.Text,
 		"demoPhotoUrl": IDL.Opt(IDL.Text),
+		"thumbnail": IDL.Opt(PhotoRef),
 		"arrivalDate": IDL.Opt(DateOnly),
 		"workEmail": IDL.Opt(Email),
 		"favoriteSnack": IDL.Opt(IDL.Text),
@@ -35777,6 +35794,7 @@ var idlFactory = ({ IDL }) => {
 		"demoPhotoUrl": IDL.Opt(IDL.Text),
 		"crossTrainedPositionId": IDL.Opt(PositionId),
 		"roadieNumber": IDL.Opt(IDL.Nat),
+		"thumbnail": IDL.Opt(PhotoRef),
 		"isHourly": IDL.Bool,
 		"hireDate": IDL.Opt(Timestamp),
 		"corporateEmployeeId": IDL.Opt(IDL.Text),
@@ -35834,6 +35852,7 @@ var idlFactory = ({ IDL }) => {
 		"status": SignupStatus,
 		"signature": IDL.Opt(SignatureRef),
 		"demoPhotoUrl": IDL.Opt(IDL.Text),
+		"thumbnail": IDL.Opt(PhotoRef),
 		"isHourly": IDL.Bool,
 		"contactSet": ContactSet,
 		"submittedAt": Timestamp,
@@ -36415,6 +36434,7 @@ var idlFactory = ({ IDL }) => {
 		"getEventCrew": IDL.Func([CrewEventId, IDL.Opt(CrewId)], [IDL.Opt(EventCrewView)], ["query"]),
 		"getFinalSignOff": IDL.Func([RoadieId], [IDL.Opt(FinalSignOffView)], ["query"]),
 		"getGiftBags": IDL.Func([GiftBagFilter], [GiftBagsData], ["query"]),
+		"getLeaderThumbnail": IDL.Func([IDL.Principal], [IDL.Opt(PhotoRef)], ["query"]),
 		"getMyAccess": IDL.Func([], [MyAccessView], ["query"]),
 		"getMyCrew": IDL.Func([], [IDL.Opt(MyCrewView)], ["query"]),
 		"getMyGroup": IDL.Func([], [IDL.Opt(MyGroupView)], ["query"]),
@@ -36438,9 +36458,12 @@ var idlFactory = ({ IDL }) => {
 		"getShiftBoard": IDL.Func([EventId, Shift], [IDL.Opt(ShiftBoardView)], ["query"]),
 		"getSignup": IDL.Func([SignupId], [IDL.Opt(SignupSubmission)], ["query"]),
 		"getSignupPhoto": IDL.Func([SignupId], [IDL.Opt(PhotoRef)], ["query"]),
+		"getSignupThumbnail": IDL.Func([SignupId], [IDL.Opt(PhotoRef)], ["query"]),
 		"getStoreDemoView": IDL.Func([], [StoreDemoView], ["query"]),
 		"getStoreInfo": IDL.Func([], [StoreInfo], ["query"]),
 		"getStoreLogo": IDL.Func([], [StoreLogos], ["query"]),
+		"getThumbnail": IDL.Func([RoadieId], [IDL.Opt(PhotoRef)], ["query"]),
+		"getThumbnails": IDL.Func([IDL.Vec(RoadieId)], [IDL.Vec(IDL.Tuple(RoadieId, IDL.Opt(PhotoRef)))], ["query"]),
 		"getToday": IDL.Func([], [TodayView], ["query"]),
 		"getUniformCheckoff": IDL.Func([RoadieId], [IDL.Opt(UniformCheckoffView)], ["query"]),
 		"getUniformOrder": IDL.Func([UniformHouseFilter], [UniformOrderView], ["query"]),
@@ -36563,6 +36586,7 @@ var idlFactory = ({ IDL }) => {
 			IDL.Text,
 			IDL.Vec(RoadieId)
 		], [], []),
+		"setLeaderThumbnail": IDL.Func([IDL.Principal, PhotoRef], [], []),
 		"setNeedsContact": IDL.Func([
 			RoadieId,
 			IDL.Bool,
@@ -36583,8 +36607,14 @@ var idlFactory = ({ IDL }) => {
 		"setPaySetup": IDL.Func([RoadieId, PaySetup], [], []),
 		"setPretendDate": IDL.Func([IDL.Opt(PretendDate)], [DemoActionResult], []),
 		"setRoadieHourly": IDL.Func([RoadieId, IDL.Bool], [], []),
-		"setRoadiePhoto": IDL.Func([RoadieId, PhotoRef], [], []),
+		"setRoadiePhoto": IDL.Func([
+			RoadieId,
+			PhotoRef,
+			PhotoRef
+		], [], []),
 		"setRoadiePpClass": IDL.Func([RoadieId, IDL.Opt(EventId)], [], []),
+		"setRoadieThumbnail": IDL.Func([RoadieId, PhotoRef], [], []),
+		"setSignupThumbnail": IDL.Func([SignupId, PhotoRef], [], []),
 		"startActivityPageView": IDL.Func([
 			SessionId,
 			IDL.Text,
@@ -36593,6 +36623,7 @@ var idlFactory = ({ IDL }) => {
 		"startActivitySession": IDL.Func([], [SessionId], []),
 		"submitSignup": IDL.Func([
 			RoadieProfile,
+			IDL.Opt(PhotoRef),
 			IDL.Opt(PhotoRef),
 			IDL.Opt(PhotoRef),
 			IDL.Opt(SignatureRef),
@@ -36623,6 +36654,7 @@ var idlFactory = ({ IDL }) => {
 			SignupId,
 			RoadieProfile,
 			ContactSet,
+			IDL.Opt(PhotoRef),
 			IDL.Opt(PhotoRef)
 		], [], []),
 		"updatePosition": IDL.Func([Position], [], []),
@@ -45379,6 +45411,32 @@ var History = createLucideIcon("history", [
 * This source code is licensed under the ISC license.
 * See the LICENSE file in the root directory of this source tree.
 */
+var ImageDown = createLucideIcon("image-down", [
+	["path", {
+		d: "M10.3 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v10l-3.1-3.1a2 2 0 0 0-2.814.014L6 21",
+		key: "9csbqa"
+	}],
+	["path", {
+		d: "m14 19 3 3v-5.5",
+		key: "9ldu5r"
+	}],
+	["path", {
+		d: "m17 22 3-3",
+		key: "1nkfve"
+	}],
+	["circle", {
+		cx: "9",
+		cy: "9",
+		r: "2",
+		key: "af1f0g"
+	}]
+]);
+/**
+* @license lucide-react v0.511.0 - ISC
+*
+* This source code is licensed under the ISC license.
+* See the LICENSE file in the root directory of this source tree.
+*/
 var ImagePlus = createLucideIcon("image-plus", [
 	["path", {
 		d: "M16 5h6",
@@ -50919,12 +50977,80 @@ function SelectScrollDownButton({ className, ...props }) {
 * A stored photo/signature reference is the raw uploaded bytes. Render it as a
 * data URL so an `<img>` can display it without a round trip to storage.
 * Returns null for an empty or missing reference.
+*
+* The bytes may arrive as a `Uint8Array` or, after a Candid round trip, as a
+* plain number array or an object with numeric keys; every shape is normalized
+* to a `Uint8Array` first. The real image type is sniffed from the leading
+* bytes (JPEG, PNG, WebP, GIF) so a JPEG photo is never mislabeled as PNG;
+* `contentType` is only the fallback for bytes that are not a recognized image.
 */
 function refToDataUrl(ref, contentType = "image/png") {
-	if (!ref || ref.length === 0) return null;
+	const bytes = toByteArray(ref);
+	if (!bytes || bytes.length === 0) return null;
 	let binary = "";
-	for (let i = 0; i < ref.length; i += 1) binary += String.fromCharCode(ref[i]);
-	return `data:${contentType};base64,${btoa(binary)}`;
+	for (let i = 0; i < bytes.length; i += 1) binary += String.fromCharCode(bytes[i]);
+	return `data:${detectImageMimeType$2(bytes) ?? contentType};base64,${btoa(binary)}`;
+}
+/**
+* Normalize a stored ref into a `Uint8Array`. Accepts a `Uint8Array`, a plain
+* number array, or an object with numeric keys (as a Candid blob can decode to
+* after a round trip). Returns null for a missing or empty ref.
+*/
+function toByteArray(ref) {
+	if (!ref) return null;
+	if (ref instanceof Uint8Array) return ref.length === 0 ? null : ref;
+	if (Array.isArray(ref)) return ref.length === 0 ? null : Uint8Array.from(ref);
+	if (typeof ref === "object") {
+		const record = ref;
+		const keys = Object.keys(record).filter((key) => /^\d+$/.test(key));
+		if (keys.length === 0) return null;
+		const length = Math.max(...keys.map((key) => Number(key))) + 1;
+		const bytes = new Uint8Array(length);
+		for (const key of keys) bytes[Number(key)] = record[key] & 255;
+		return bytes;
+	}
+	return null;
+}
+/**
+* Sniff an image's MIME type from its leading bytes: JPEG (`FF D8 FF`), PNG
+* (`89 50 4E 47 0D 0A 1A 0A`), WebP (`RIFF....WEBP`) or GIF (`GIF87a`/`GIF89a`).
+* Returns null when the bytes are not a recognized image.
+*/
+function detectImageMimeType$2(bytes) {
+	const startsWith = (signature, offset = 0) => signature.every((value, index) => bytes[offset + index] === value);
+	if (startsWith([
+		255,
+		216,
+		255
+	])) return "image/jpeg";
+	if (startsWith([
+		137,
+		80,
+		78,
+		71,
+		13,
+		10,
+		26,
+		10
+	])) return "image/png";
+	if (startsWith([
+		82,
+		73,
+		70,
+		70
+	]) && startsWith([
+		87,
+		69,
+		66,
+		80
+	], 8)) return "image/webp";
+	if (startsWith([
+		71,
+		73,
+		70,
+		56
+	])) return "image/gif";
+	return null;
 }
 /** Read a browser `File` into the raw bytes the backend stores as a ref. */
 async function fileToRef(file) {
@@ -51017,10 +51143,11 @@ function isAcceptedPhoto(file) {
 	return /\.(heic|heif)$/i.test(file.name);
 }
 /**
-* Downscale a photo so its longest edge is at most `ORIGINAL_UPLOAD_EDGE`
-* (1440), re-encoding it as JPEG. A photo already within the limit is returned
-* unchanged. Falls back to the original file when the browser cannot decode or
-* re-encode it, so a large phone photo is never uploaded at full size.
+* Re-encode a photo as JPEG at `UPLOAD_JPEG_QUALITY` (0.8), scaled so its
+* longest edge is at most `ORIGINAL_UPLOAD_EDGE` (1440). Every original is
+* re-encoded, even one already within the limit, so a phone photo's oversized
+* bytes and EXIF never reach storage. Falls back to the original file when the
+* browser cannot decode or re-encode it.
 */
 async function shrinkOriginalPhoto(file) {
 	let image;
@@ -51030,8 +51157,7 @@ async function shrinkOriginalPhoto(file) {
 		return file;
 	}
 	const longest = Math.max(image.naturalWidth, image.naturalHeight);
-	if (longest <= 1440) return file;
-	const scale = ORIGINAL_UPLOAD_EDGE / longest;
+	const scale = longest > 1440 ? ORIGINAL_UPLOAD_EDGE / longest : 1;
 	const width = Math.max(1, Math.round(image.naturalWidth * scale));
 	const height = Math.max(1, Math.round(image.naturalHeight * scale));
 	const blob = await encodeCanvas(image, width, height, UPLOAD_JPEG_QUALITY);
@@ -51067,6 +51193,26 @@ async function cropImageToSquare(file, rect, edge = CROP_OUTPUT_EDGE) {
 	if (!blob) return file;
 	const name = file.name.replace(/\.[^.]+$/, "") || "photo";
 	return new File([blob], `${name}-square.jpg`, { type: "image/jpeg" });
+}
+/** JPEG quality used when encoding a list thumbnail. */
+var THUMBNAIL_JPEG_QUALITY = .7;
+/**
+* Render a 256×256 JPEG thumbnail from a cropped square photo file. List tiles
+* load this small image instead of the full photo, so a roster of hundreds of
+* tiles stays light. Falls back to the original file when the browser cannot
+* decode or re-encode it.
+*/
+async function makeThumbnail(file) {
+	let image;
+	try {
+		image = await loadImage(file);
+	} catch {
+		return file;
+	}
+	const blob = await encodeCanvas(image, 256, 256, THUMBNAIL_JPEG_QUALITY);
+	if (!blob) return file;
+	const name = file.name.replace(/\.[^.]+$/, "") || "photo";
+	return new File([blob], `${name}-thumb.jpg`, { type: "image/jpeg" });
 }
 /** Motoko `Time.now()` nanoseconds -> JS Date. Returns null when invalid. */
 function timestampToDate(timestamp) {
@@ -52043,6 +52189,7 @@ var ANSWER_EDIT_KEYS = [
 	"pendingSignups",
 	"contactSet",
 	"roadiePhoto",
+	"roadieThumbnail",
 	"changeLog",
 	"dashboard"
 ];
@@ -52068,7 +52215,9 @@ function useEditRoadieAnswers() {
 }
 /**
 * Edit a pending sign-up's answers (Managing Partner only). Keeps the roadie's
-* signature and accepts an optional replacement photo.
+* signature and accepts an optional replacement photo. A replacement photo
+* carries its own thumbnail; when the caller omits one it is generated from the
+* photo, so the sign-up always keeps a matching thumbnail.
 */
 function useUpdatePendingSignup() {
 	const { actor } = useActor(createActor);
@@ -52076,7 +52225,8 @@ function useUpdatePendingSignup() {
 	return useMutation({
 		mutationFn: async (args) => {
 			if (!actor) throw new Error("Backend is not ready");
-			return actor.updatePendingSignup(args.id, args.profile, args.contactSet, args.photo);
+			const thumbnail = args.thumbnail !== void 0 ? args.thumbnail : args.photo ? await makeThumbnailRef(args.photo) : null;
+			return actor.updatePendingSignup(args.id, args.profile, args.contactSet, args.photo, thumbnail);
 		},
 		onSuccess: () => {
 			invalidateAnswerEdits(queryClient);
@@ -52085,7 +52235,9 @@ function useUpdatePendingSignup() {
 }
 /**
 * Save a roadie's cropped square photo (Managing Partner only), keeping the
-* uncropped original in `photoOriginal`.
+* uncropped original in `photoOriginal`. The save also stores a list thumbnail;
+* when the caller omits one it is generated from the photo, so every tile has a
+* small image to load.
 */
 function useSetRoadiePhoto() {
 	const { actor } = useActor(createActor);
@@ -52093,7 +52245,8 @@ function useSetRoadiePhoto() {
 	return useMutation({
 		mutationFn: async (args) => {
 			if (!actor) throw new Error("Backend is not ready");
-			return actor.setRoadiePhoto(args.id, args.photo);
+			const thumbnail = args.thumbnail ?? await makeThumbnailRef(args.photo);
+			return actor.setRoadiePhoto(args.id, args.photo, thumbnail);
 		},
 		onSuccess: () => {
 			invalidateAnswerEdits(queryClient);
@@ -52313,9 +52466,11 @@ function useRoadie(id) {
 * `listPendingSignups` no longer carry full photo bytes, so the roster list and
 * the roadie card fetch the photo by id instead. React Query caches the result
 * under the roadie id, and the bytes never change for a given id, so a
-* re-render or a revisit reuses the cached read rather than re-fetching.
+* re-render or a revisit reuses the cached read rather than re-fetching. Pass
+* `enabled: false` to read the cache without fetching, which a list tile uses
+* to fall back to the full photo only once it knows no thumbnail exists.
 */
-function useRoadiePhoto(id) {
+function useRoadiePhoto(id, enabled = true) {
 	const { actor, isFetching } = useActor(createActor);
 	return useQuery({
 		queryKey: ["roadiePhoto", id?.toString()],
@@ -52323,9 +52478,249 @@ function useRoadiePhoto(id) {
 			if (!actor || id === void 0) return null;
 			return actor.getPhoto(id);
 		},
+		enabled: enabled && !!actor && !isFetching && id !== void 0,
+		staleTime: Number.POSITIVE_INFINITY
+	});
+}
+/** The most ids one `getThumbnails` call may carry. */
+var THUMBNAIL_BATCH_SIZE$1 = 30;
+/** How long the batcher waits to coalesce visible tiles into one call. */
+var THUMBNAIL_BATCH_DELAY_MS = 50;
+/** How far outside the viewport a tile starts loading its thumbnail. */
+var THUMBNAIL_ROOT_MARGIN = "200px";
+var thumbnailBatcher = null;
+var pendingThumbnailIds = /* @__PURE__ */ new Map();
+var thumbnailFlushTimer = null;
+/** The cache key one roadie's thumbnail is stored under. */
+function thumbnailKey(id) {
+	return ["roadieThumbnail", id?.toString()];
+}
+/** Queue one roadie id for the next batched thumbnail load. */
+function requestThumbnail(id) {
+	const batcher = thumbnailBatcher;
+	if (!batcher) return;
+	const key = id.toString();
+	if (batcher.queryClient.getQueryData(thumbnailKey(id)) !== void 0) return;
+	if (pendingThumbnailIds.has(key)) return;
+	pendingThumbnailIds.set(key, id);
+	if (thumbnailFlushTimer !== null) return;
+	thumbnailFlushTimer = setTimeout(flushThumbnailBatch, THUMBNAIL_BATCH_DELAY_MS);
+}
+/** Load one batch of queued thumbnails into the cache, then drain the queue. */
+function flushThumbnailBatch() {
+	thumbnailFlushTimer = null;
+	const batcher = thumbnailBatcher;
+	if (!batcher) return;
+	const batch = [];
+	for (const [key, id] of pendingThumbnailIds) {
+		if (batch.length >= THUMBNAIL_BATCH_SIZE$1) break;
+		pendingThumbnailIds.delete(key);
+		batch.push(id);
+	}
+	if (batch.length === 0) return;
+	batcher.fetch(batch).then((pairs) => {
+		for (const [id, ref] of pairs) batcher.queryClient.setQueryData(thumbnailKey(id), ref);
+	}).catch(() => {
+		for (const id of batch) batcher.queryClient.setQueryData(thumbnailKey(id), null);
+	}).finally(() => {
+		if (pendingThumbnailIds.size > 0 && thumbnailFlushTimer === null) thumbnailFlushTimer = setTimeout(flushThumbnailBatch, THUMBNAIL_BATCH_DELAY_MS);
+	});
+}
+/**
+* Observe an element and register its roadie id with the thumbnail batcher
+* while it is on or near the screen. Returns a ref callback to attach to the
+* element. Falls back to registering immediately when IntersectionObserver is
+* unavailable, so a thumbnail still loads.
+*/
+function useThumbnailVisibility(id) {
+	const observerRef = (0, import_react.useRef)(null);
+	const attach = (0, import_react.useCallback)((node) => {
+		observerRef.current?.disconnect();
+		observerRef.current = null;
+		if (!node || id === void 0) return;
+		if (typeof IntersectionObserver === "undefined") {
+			requestThumbnail(id);
+			return;
+		}
+		const observer = new IntersectionObserver((entries) => {
+			for (const entry of entries) if (entry.isIntersecting) requestThumbnail(id);
+		}, { rootMargin: THUMBNAIL_ROOT_MARGIN });
+		observer.observe(node);
+		observerRef.current = observer;
+	}, [id]);
+	(0, import_react.useEffect)(() => () => {
+		observerRef.current?.disconnect();
+		observerRef.current = null;
+	}, []);
+	return attach;
+}
+/** Re-encode a stored photo ref into a list thumbnail ref. */
+async function makeThumbnailRef(photo) {
+	const buffer = photo.buffer.slice(photo.byteOffset, photo.byteOffset + photo.byteLength);
+	return fileToRef(await makeThumbnail(new File([buffer], "photo.jpg", { type: "image/jpeg" })));
+}
+/**
+* A roadie's thumbnail bytes, read on demand. Cached under the roadie id the
+* way `useRoadiePhoto` caches the full photo, so a re-render or a revisit
+* reuses the cached read. List tiles load thumbnails in batches through the
+* shared batcher; this single read is for a caller that needs exactly one.
+* Pass `enabled: false` to read the cache without fetching.
+*/
+function useRoadieThumbnail(id, enabled = true) {
+	const { actor, isFetching } = useActor(createActor);
+	return useQuery({
+		queryKey: thumbnailKey(id),
+		queryFn: async () => {
+			if (!actor || id === void 0) return null;
+			return actor.getThumbnail(id);
+		},
+		enabled: enabled && !!actor && !isFetching && id !== void 0,
+		staleTime: Number.POSITIVE_INFINITY
+	});
+}
+/**
+* A pending sign-up's thumbnail bytes, read on demand and cached under the
+* sign-up id the way `useRoadiePhoto` caches a roadie photo.
+*/
+function useSignupThumbnail(id) {
+	const { actor, isFetching } = useActor(createActor);
+	return useQuery({
+		queryKey: ["signupThumbnail", id?.toString()],
+		queryFn: async () => {
+			if (!actor || id === void 0) return null;
+			return actor.getSignupThumbnail(id);
+		},
 		enabled: !!actor && !isFetching && id !== void 0,
 		staleTime: Number.POSITIVE_INFINITY
 	});
+}
+/**
+* Save a roadie's thumbnail (Managing Partner or Admin only), made from the
+* roadie's cropped photo. Invalidates the same reads as a photo save so every
+* tile picks up the new thumbnail.
+*/
+function useSetRoadieThumbnail() {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (args) => {
+			if (!actor) throw new Error("Backend is not ready");
+			return actor.setRoadieThumbnail(args.id, args.thumbnail);
+		},
+		onSuccess: () => {
+			invalidateAnswerEdits(queryClient);
+		}
+	});
+}
+/**
+* Save a pending sign-up's thumbnail (Managing Partner or Admin only), made
+* from the sign-up's cropped photo.
+*/
+function useSetSignupThumbnail() {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (args) => {
+			if (!actor) throw new Error("Backend is not ready");
+			return actor.setSignupThumbnail(args.id, args.thumbnail);
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: ["signupThumbnail"] });
+			queryClient.invalidateQueries({ queryKey: ["pendingSignups"] });
+		}
+	});
+}
+/**
+* A leader's thumbnail bytes, read on demand by principal and cached the way a
+* roadie thumbnail is. The Leaders grid and the leader card read this so a
+* leader with no thumbnail falls back to the full profile photo. Readable by
+* the same roles as `listLeaders`; pass `enabled: false` to read the cache
+* without fetching.
+*/
+function useLeaderThumbnail(principal, enabled = true) {
+	const { actor, isFetching } = useActor(createActor);
+	return useQuery({
+		queryKey: ["leaderThumbnail", principal?.toText()],
+		queryFn: async () => {
+			if (!actor || principal === void 0) return null;
+			return actor.getLeaderThumbnail(principal);
+		},
+		enabled: enabled && !!actor && !isFetching && principal !== void 0,
+		staleTime: Number.POSITIVE_INFINITY
+	});
+}
+/**
+* A leader's photo for a small surface, resolved in order: the stored
+* thumbnail (read by principal), then the full profile photo, then the
+* demo-only URL. Returns null when the leader has none, so the caller shows the
+* placeholder icon. A real upload always wins over a demo URL.
+*/
+function useLeaderTilePhoto(principal, staffProfile, demoPhotoUrl) {
+	const { data: thumbnail } = useLeaderThumbnail(principal);
+	return (0, import_react.useMemo)(() => {
+		const thumb = refToDataUrl(thumbnail);
+		if (thumb) return thumb;
+		const full = refToDataUrl(staffProfile?.photo);
+		if (full) return full;
+		return demoPhotoUrl ?? null;
+	}, [
+		thumbnail,
+		staffProfile?.photo,
+		demoPhotoUrl
+	]);
+}
+/**
+* Save a leader's thumbnail (the same roles that may save a leader profile
+* photo: the leader themselves or a real Admin), made from the leader's current
+* photo. Invalidates the leader thumbnail reads, the leaders list and the
+* change log so every surface picks up the new thumbnail.
+*/
+function useSetLeaderThumbnail() {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	return useMutation({
+		mutationFn: async (args) => {
+			if (!actor) throw new Error("Backend is not ready");
+			return actor.setLeaderThumbnail(args.principal, args.thumbnail);
+		},
+		onSuccess: () => {
+			queryClient.invalidateQueries({ queryKey: ["leaderThumbnail"] });
+			queryClient.invalidateQueries({ queryKey: ["leaders"] });
+			queryClient.invalidateQueries({ queryKey: ["changeLog"] });
+		}
+	});
+}
+/**
+* A roadie's photo for a list tile, loaded lazily and in batches. The returned
+* `observeRef` is attached to the tile's photo element; once that element is on
+* or near the screen the roadie id joins a shared batcher, and one
+* `getThumbnails` call per batch (at most 30 ids) loads every visible tile's
+* thumbnail. The thumbnail is the fast path: it is read cache-only, and while
+* no thumbnail is available the tile requests the roadie's full photo so a
+* roadie with a stored photo always renders it, even before the batcher has
+* populated the cache. `demoPhotoUrl` is used only when neither exists.
+*/
+function useRoadieTilePhoto(id, demoPhotoUrl) {
+	const { actor } = useActor(createActor);
+	const queryClient = useQueryClient();
+	(0, import_react.useEffect)(() => {
+		if (!actor) return;
+		thumbnailBatcher = {
+			fetch: (ids) => actor.getThumbnails(ids),
+			queryClient
+		};
+	}, [actor, queryClient]);
+	const observeRef = useThumbnailVisibility(id);
+	const { data: thumbnail } = useRoadieThumbnail(id, false);
+	const { data: fullPhoto } = useRoadiePhoto(id, !thumbnail);
+	return {
+		src: (0, import_react.useMemo)(() => {
+			if (thumbnail) return refToDataUrl(thumbnail);
+			if (fullPhoto) return refToDataUrl(fullPhoto);
+			return null;
+		}, [thumbnail, fullPhoto]) ?? demoPhotoUrl ?? null,
+		observeRef
+	};
 }
 /**
 * The leaders roster: managers, trainers and market partners with their staff
@@ -56442,6 +56837,13 @@ var dictionaries = {
 		"roadie.answers.field.notSet": "Not set",
 		"roadie.answers.noChanges": "No changes to save.",
 		"roadie.answers.availabilityTimes": "Availability times",
+		"admin.thumbnails.title": "Photo thumbnails",
+		"admin.thumbnails.body": "Make a small square thumbnail for every roadie, sign-up and leader who is missing one. List tiles and cards load thumbnails instead of full photos.",
+		"admin.thumbnails.makeMissing": "Make missing thumbnails",
+		"admin.thumbnails.making": "Making thumbnails…",
+		"admin.thumbnails.done": "Made {count} thumbnails.",
+		"admin.thumbnails.none": "Every roadie, sign-up and leader already has a thumbnail.",
+		"admin.thumbnails.error": "We couldn't make the thumbnails. Try again.",
 		"footer.attribution": "Built with love using caffeine.ai"
 	},
 	es: {
@@ -57725,6 +58127,13 @@ var dictionaries = {
 		"roadie.answers.field.notSet": "Sin definir",
 		"roadie.answers.noChanges": "No hay cambios para guardar.",
 		"roadie.answers.availabilityTimes": "Horario de disponibilidad",
+		"admin.thumbnails.title": "Miniaturas de fotos",
+		"admin.thumbnails.body": "Crea una miniatura cuadrada pequeña para cada roadie, registro y líder que no tenga una. Las tarjetas cargan miniaturas en lugar de fotos completas.",
+		"admin.thumbnails.makeMissing": "Crear miniaturas faltantes",
+		"admin.thumbnails.making": "Creando miniaturas…",
+		"admin.thumbnails.done": "Se crearon {count} miniaturas.",
+		"admin.thumbnails.none": "Todos los roadies, registros y líderes ya tienen una miniatura.",
+		"admin.thumbnails.error": "No pudimos crear las miniaturas. Inténtalo de nuevo.",
 		"footer.attribution": "Hecho con cariño usando caffeine.ai"
 	}
 };
@@ -58510,6 +58919,7 @@ function toDraft$5(profile) {
 		departureDate: dateOnlyToInput$1(profile?.departureDate),
 		trainerPositionIds: (profile?.trainerPositionIds ?? []).map((id) => id.toString()),
 		photo: profile?.photo ?? null,
+		thumbnail: profile?.thumbnail ?? null,
 		hometown: profile?.hometown ?? "",
 		hobbies: profile?.hobbies ?? "",
 		favoriteTeam: profile?.favoriteTeam ?? "",
@@ -58562,6 +58972,7 @@ function toProfile$1(draft) {
 		arrivalDate: travels && draft.arrivalDate ? dateToDateOnly(/* @__PURE__ */ new Date(`${draft.arrivalDate}T00:00:00Z`)) : void 0,
 		departureDate: travels && draft.departureDate ? dateToDateOnly(/* @__PURE__ */ new Date(`${draft.departureDate}T00:00:00Z`)) : void 0,
 		photo: draft.photo ?? void 0,
+		thumbnail: draft.thumbnail ?? void 0,
 		hometown: optionalCapped(draft.hometown),
 		hobbies: optionalCapped(draft.hobbies),
 		favoriteTeam: optionalCapped(draft.favoriteTeam),
@@ -58599,8 +59010,11 @@ function StaffProfileForm({ initialProfile, submitLabel, pending, error, onSubmi
 		if (!file) return;
 		setPhotoBusy(true);
 		try {
-			const ref = await fileToRef(await resizeImageFile(file));
+			const resized = await resizeImageFile(file);
+			const ref = await fileToRef(resized);
+			const thumbnailRef = await fileToRef(await makeThumbnail(resized));
 			set("photo", ref);
+			set("thumbnail", thumbnailRef);
 		} finally {
 			setPhotoBusy(false);
 		}
@@ -58699,7 +59113,10 @@ function StaffProfileForm({ initialProfile, submitLabel, pending, error, onSubmi
 									variant: "ghost",
 									className: "touch-target text-destructive hover:text-destructive",
 									"data-ocid": `${ocidPrefix}.photo.remove_button`,
-									onClick: () => set("photo", null),
+									onClick: () => {
+										set("photo", null);
+										set("thumbnail", null);
+									},
 									children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(Trash2, {
 										className: "mr-2 h-4 w-4",
 										"aria-hidden": "true"
@@ -67071,17 +67488,9 @@ function FlipCard({ roadie, leader, position, secondPosition, crossTrainedPositi
 	const { t } = useI18n();
 	const [flipped, setFlipped] = (0, import_react.useState)(false);
 	const { data: storeInfo } = useStoreInfo();
-	const { data: photo } = useRoadiePhoto(roadie?.id);
-	const leaderPhotoUrl = (0, import_react.useMemo)(() => refToDataUrl(leader?.staffProfile?.photo), [leader?.staffProfile?.photo]);
-	const photoUrl = (0, import_react.useMemo)(() => {
-		if (leader) return leaderPhotoUrl ?? leader.demoPhotoUrl ?? null;
-		return refToDataUrl(photo) ?? roadie?.demoPhotoUrl ?? null;
-	}, [
-		leader,
-		leaderPhotoUrl,
-		photo,
-		roadie?.demoPhotoUrl
-	]);
+	const { src: roadiePhotoUrl, observeRef: roadiePhotoRef } = useRoadieTilePhoto(roadie?.id, roadie?.demoPhotoUrl);
+	const leaderPhotoUrl = useLeaderTilePhoto(leader?.principal, leader?.staffProfile, leader?.demoPhotoUrl);
+	const photoUrl = leader ? leaderPhotoUrl : roadiePhotoUrl;
 	const isLeader = !!leader;
 	const leaderProfile = leader?.staffProfile;
 	const roadieProfile = roadie?.profile;
@@ -67241,6 +67650,7 @@ function FlipCard({ roadie, leader, position, secondPosition, crossTrainedPositi
 											className: "shield",
 											children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", { className: "cream" }), /* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
 												className: "ph",
+												ref: roadiePhotoRef,
 												"data-ocid": "roadie.card.photo",
 												style: photoUrl ? {
 													backgroundImage: `url(${photoUrl})`,
@@ -67650,9 +68060,8 @@ function RoadieStageBadge({ stage, paperworkStep, ocid }) {
 * "Needs contact" tag.
 */
 function RoadieTile({ roadie, positionName, crewName, crewLabel, leaderTalkLine, ppClassLine, paperworkIncomplete: paperworkFlag, onOpen, ocid = "roadie.tile", statusOcid, photoOcid, className }) {
-	const { data: photo } = useRoadiePhoto(roadie.id);
+	const { src: photoUrl, observeRef } = useRoadieTilePhoto(roadie.id, roadie.demoPhotoUrl);
 	const { t } = useI18n();
-	const photoUrl = (0, import_react.useMemo)(() => refToDataUrl(photo) ?? roadie.demoPhotoUrl ?? null, [photo, roadie.demoPhotoUrl]);
 	const name = roadieDisplayName$1(roadie.profile);
 	const numberLabel = roadieNumberLabel(roadie.roadieNumber, roadie.isHourly);
 	const isArchived = roadie.status === RoadieStatus.archived;
@@ -67666,6 +68075,7 @@ function RoadieTile({ roadie, positionName, crewName, crewLabel, leaderTalkLine,
 			className: cn("group flex h-full w-full flex-col overflow-visible rounded-lg border border-border bg-card text-left shadow-subtle transition-smooth hover:-translate-y-0.5 hover:shadow-elevated focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary", isArchived && "opacity-80 grayscale"),
 			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("span", {
 				"data-ocid": photoOcid,
+				ref: observeRef,
 				className: "relative block aspect-[4/5] w-full overflow-visible rounded-t-lg bg-[#F5F3EE]",
 				children: [
 					/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
@@ -67828,9 +68238,9 @@ function useCardHistory(open, key, onBack) {
 		}, [])
 	};
 }
-/** Preload a roadie's photo so a neighbour renders instantly on swipe. */
-function usePreloadRoadiePhoto(roadie) {
-	useRoadiePhoto(roadie?.id);
+/** Preload a roadie's thumbnail so a neighbour renders instantly on swipe. */
+function usePreloadRoadieThumbnail(roadie) {
+	useRoadieThumbnail(roadie?.id);
 }
 /**
 * The manager-only "Open full profile" link for a card entry. A roadie links to
@@ -67889,8 +68299,8 @@ function RoadieCardModal({ entries, index, open, onOpenChange, onIndexChange, re
 	const hasPrev = index > 0;
 	const hasNext = index < total - 1;
 	const { close, closeForNavigation } = useCardHistory(open, current?.key ?? null, () => onOpenChange(false));
-	usePreloadRoadiePhoto(entries[index - 1]?.roadie);
-	usePreloadRoadiePhoto(entries[index + 1]?.roadie);
+	usePreloadRoadieThumbnail(entries[index - 1]?.roadie);
+	usePreloadRoadieThumbnail(entries[index + 1]?.roadie);
 	const goPrev = (0, import_react.useCallback)(() => {
 		if (index > 0) onIndexChange(index - 1);
 	}, [index, onIndexChange]);
@@ -71967,6 +72377,201 @@ function TemplatePanel() {
 				]
 			})
 		]
+	});
+}
+//#endregion
+//#region src/components/admin/ThumbnailBackfillPanel.tsx
+/** The most roadie ids one `getThumbnails` call may carry. */
+var THUMBNAIL_BATCH_SIZE = 30;
+/**
+* Re-encode a stored photo ref into the small square JPEG thumbnail ref the
+* list tiles and cards load. Mirrors the thumbnail the photo save writes, so a
+* backfilled thumbnail is identical to one made at upload time.
+*/
+async function thumbnailFromPhoto(photo) {
+	const buffer = photo.buffer.slice(photo.byteOffset, photo.byteOffset + photo.byteLength);
+	return fileToRef(await makeThumbnail(new File([buffer], "photo.jpg", { type: "image/jpeg" })));
+}
+/**
+* Admin and Managing Partner only: make a small square thumbnail for every
+* roadie, pending sign-up and leader that has a cropped photo but no thumbnail
+* yet. The list queries strip photo and thumbnail bytes, so the run reads the
+* thumbnail presence in batches, fetches each missing record's photo, renders
+* the thumbnail in the browser and saves it through `setRoadieThumbnail` /
+* `setSignupThumbnail` / `setLeaderThumbnail`. Progress and the number made are
+* shown as it works.
+*/
+function ThumbnailBackfillPanel() {
+	const { t } = useI18n();
+	const access = useAccessState();
+	const demo = useDemoState();
+	const { actor } = useActor(createActor);
+	const setRoadieThumbnail = useSetRoadieThumbnail();
+	const setSignupThumbnail = useSetSignupThumbnail();
+	const setLeaderThumbnail = useSetLeaderThumbnail();
+	const [running, setRunning] = (0, import_react.useState)(false);
+	const [progress, setProgress] = (0, import_react.useState)(null);
+	const [made, setMade] = (0, import_react.useState)(null);
+	const [failed, setFailed] = (0, import_react.useState)(false);
+	if (!(access.kind === "granted" && canAdmin(access.grant.role)) || demo.data?.enabled) return null;
+	const run = async () => {
+		if (!actor || running) return;
+		setRunning(true);
+		setMade(null);
+		setFailed(false);
+		setProgress(null);
+		try {
+			const [roadies, signups, leaders] = await Promise.all([
+				actor.listRoadies(),
+				actor.listPendingSignups(),
+				actor.listLeaders()
+			]);
+			const roadieIds = roadies.map((roadie) => roadie.id);
+			const withThumbnail = /* @__PURE__ */ new Set();
+			for (let i = 0; i < roadieIds.length; i += THUMBNAIL_BATCH_SIZE) {
+				const pairs = await actor.getThumbnails(roadieIds.slice(i, i + THUMBNAIL_BATCH_SIZE));
+				for (const [id, ref] of pairs) if (ref) withThumbnail.add(id.toString());
+			}
+			const missingRoadies = roadieIds.filter((id) => !withThumbnail.has(id.toString()));
+			const missingSignups = [];
+			for (const signup of signups) if (!await actor.getSignupThumbnail(signup.id)) missingSignups.push(signup.id);
+			const missingLeaders = [];
+			for (const leader of leaders) {
+				if (!leader.staffProfile?.photo) continue;
+				if (!await actor.getLeaderThumbnail(leader.principal)) missingLeaders.push(leader);
+			}
+			const total = missingRoadies.length + missingSignups.length + missingLeaders.length;
+			setProgress({
+				processed: 0,
+				total
+			});
+			if (total === 0) {
+				setMade(0);
+				return;
+			}
+			let created = 0;
+			let errors = 0;
+			let processed = 0;
+			const step = () => {
+				processed += 1;
+				setProgress({
+					processed,
+					total
+				});
+			};
+			for (const id of missingRoadies) {
+				try {
+					const photo = await actor.getPhoto(id);
+					if (photo) {
+						await setRoadieThumbnail.mutateAsync({
+							id,
+							thumbnail: await thumbnailFromPhoto(photo)
+						});
+						created += 1;
+					}
+				} catch {
+					errors += 1;
+				}
+				step();
+			}
+			for (const id of missingSignups) {
+				try {
+					const photo = await actor.getSignupPhoto(id);
+					if (photo) {
+						await setSignupThumbnail.mutateAsync({
+							id,
+							thumbnail: await thumbnailFromPhoto(photo)
+						});
+						created += 1;
+					}
+				} catch {
+					errors += 1;
+				}
+				step();
+			}
+			for (const leader of missingLeaders) {
+				try {
+					const photo = leader.staffProfile?.photo;
+					if (photo) {
+						await setLeaderThumbnail.mutateAsync({
+							principal: leader.principal,
+							thumbnail: await thumbnailFromPhoto(photo)
+						});
+						created += 1;
+					}
+				} catch {
+					errors += 1;
+				}
+				step();
+			}
+			if (created === 0 && errors > 0) setFailed(true);
+			else setMade(created);
+		} catch {
+			setFailed(true);
+		} finally {
+			setRunning(false);
+		}
+	};
+	const pct = progress && progress.total > 0 ? Math.round(progress.processed / progress.total * 100) : 0;
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(AdminSection, {
+		title: t("admin.thumbnails.title"),
+		description: t("admin.thumbnails.body"),
+		ocid: "admin.thumbnails.section",
+		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex flex-col gap-3",
+			children: [
+				/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+					type: "button",
+					className: "touch-target w-fit",
+					"data-ocid": "admin.thumbnails.make_button",
+					onClick: () => void run(),
+					disabled: running || !actor,
+					children: [running ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
+						className: "mr-2 h-4 w-4 animate-spin",
+						"aria-hidden": "true"
+					}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ImageDown, {
+						className: "mr-2 h-4 w-4",
+						"aria-hidden": "true"
+					}), running ? t("admin.thumbnails.making") : t("admin.thumbnails.makeMissing")]
+				}),
+				running && progress && progress.total > 0 && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+					className: "space-y-1.5",
+					"data-ocid": "admin.thumbnails.progress",
+					children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("div", {
+						className: "h-2 w-full overflow-hidden rounded-full bg-muted",
+						role: "progressbar",
+						tabIndex: 0,
+						"aria-valuenow": pct,
+						"aria-valuemin": 0,
+						"aria-valuemax": 100,
+						"aria-label": t("admin.thumbnails.making"),
+						children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+							className: "block h-full rounded-full bg-primary transition-all",
+							style: { width: `${pct}%` }
+						})
+					}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+						className: "font-display text-xs font-semibold uppercase tracking-widest tabular-nums text-muted-foreground",
+						children: [
+							progress.processed,
+							" / ",
+							progress.total
+						]
+					})]
+				}),
+				!running && made !== null && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-sm font-medium text-accent",
+					"data-ocid": made > 0 ? "admin.thumbnails.success_state" : "admin.thumbnails.empty_state",
+					"aria-live": "polite",
+					children: made > 0 ? t("admin.thumbnails.done", { count: made }) : t("admin.thumbnails.none")
+				}),
+				!running && failed && /* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "text-sm font-medium text-destructive",
+					"data-ocid": "admin.thumbnails.error_state",
+					role: "alert",
+					children: t("admin.thumbnails.error")
+				})
+			]
+		})
 	});
 }
 //#endregion
@@ -106215,7 +106820,10 @@ function AdminPage() {
 					children: item.label
 				}, item.key))
 			}),
-			activeTab === "store" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(StoreInfoPanel, {}),
+			activeTab === "store" && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "space-y-6",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(StoreInfoPanel, {}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ThumbnailBackfillPanel, {})]
+			}),
 			activeTab === "positions" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(PositionsPanel, {}),
 			activeTab === "schedule" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SchedulePanel, {}),
 			activeTab === "checklists" && /* @__PURE__ */ (0, import_jsx_runtime.jsx)(ChecklistsPanel, {}),
@@ -107535,16 +108143,17 @@ function PhotoCropDialog({ open, onOpenChange, initialFile, onSaved, saving, err
 //#endregion
 //#region src/components/roadie/RoadiePhoto.tsx
 /**
-* A roadie's photo, read on demand by id. The photo bytes are fetched once per
-* roadie (React Query caches them under the id) and converted to a displayable
-* data URL once per roadie, memoized so a re-render does not re-read the bytes.
-* A roadie with no stored photo shows the placeholder icon, never a broken
-* image.
+* A roadie's photo, loaded lazily and in batches by id. The thumbnail is
+* fetched once per roadie (React Query caches it under the id) and shown as a
+* data URL; a roadie with no thumbnail falls back to the full photo, and one
+* with neither shows the placeholder icon, never a broken image. The returned
+* ref is attached to the photo frame so the thumbnail loads only once the frame
+* is on or near the screen.
 */
 function RoadiePhoto({ id, name, demoPhotoUrl, className, iconClassName, ocid, fallback }) {
-	const { data: photo } = useRoadiePhoto(id);
-	const src = (0, import_react.useMemo)(() => refToDataUrl(photo), [photo]) ?? demoPhotoUrl ?? null;
+	const { src, observeRef } = useRoadieTilePhoto(id, demoPhotoUrl);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+		ref: observeRef,
 		"data-ocid": ocid,
 		className: cn("flex items-center justify-center overflow-hidden rounded-full border-2 border-primary bg-muted", className),
 		children: src ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
@@ -108568,22 +109177,20 @@ function ppClassSeatsLabel(option) {
 //#endregion
 //#region src/pages/Approvals.tsx
 /**
-* A pending kiosk sign-up's photo bytes, read on demand by sign-up id. The
-* sign-up record carries no demo photo URL, so the kiosk photo is fetched by id
-* and the card falls back to the applicant's initials when it is absent. React
-* Query caches the result under the sign-up id, and the bytes never change for
-* a given id, so a re-render reuses the cached read.
+* A pending kiosk sign-up's full record, read by sign-up id. The list query
+* redacts photo bytes, so the card reads the full record with `getSignup(id)`
+* when the crop tool needs the sign-up's original photo. React Query caches the
+* result under the sign-up id.
 */
-function useSignupPhoto(id) {
+function useSignup(id) {
 	const { actor, isFetching } = useActor(createActor);
 	return useQuery({
-		queryKey: ["signupPhoto", id?.toString()],
+		queryKey: ["signup", id?.toString()],
 		queryFn: async () => {
 			if (!actor || id === void 0) return null;
-			return actor.getSignupPhoto(id);
+			return actor.getSignup(id);
 		},
-		enabled: !!actor && !isFetching && id !== void 0,
-		staleTime: Number.POSITIVE_INFINITY
+		enabled: !!actor && !isFetching && id !== void 0
 	});
 }
 /** The applicant's initials for the no-photo placeholder, at most two letters. */
@@ -108595,13 +109202,13 @@ function initialsOf$5(name) {
 }
 /**
 * A pending sign-up's photo, read by sign-up id and shown at the top of the
-* card. The stored kiosk photo wins; when none was captured, a demo sign-up's
-* demo-only photo URL is shown; otherwise the applicant's initials in navy on
-* cream. Demo URLs never touch real records.
+* card. The stored 320×320 thumbnail wins; when none was captured, a demo
+* sign-up's demo-only photo URL is shown; otherwise the applicant's initials in
+* navy on cream. Demo URLs never touch real records.
 */
 function SignupPhoto({ id, name, demoPhotoUrl, className, ocid }) {
-	const { data: photo } = useSignupPhoto(id);
-	const src = (0, import_react.useMemo)(() => refToDataUrl(photo), [photo]) ?? demoPhotoUrl ?? null;
+	const { data: thumbnail } = useSignupThumbnail(id);
+	const src = (0, import_react.useMemo)(() => refToDataUrl(thumbnail), [thumbnail]) ?? demoPhotoUrl ?? null;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
 		"data-ocid": ocid,
 		className: cn("flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-lg border-2 border-primary bg-[#F5F3EE]", className),
@@ -108770,6 +109377,8 @@ function PendingSignupCard({ signup, positions, crews, sessions, ppClassOptions,
 	const approve = useApproveSignup();
 	const reject = useRejectSignup();
 	const updateSignup = useUpdatePendingSignup();
+	const queryClient = useQueryClient();
+	const { data: fullSignup, refetch: loadSignup } = useSignup(signup.id);
 	const [editing, setEditing] = (0, import_react.useState)(false);
 	const [editError, setEditError] = (0, import_react.useState)(null);
 	const [photoOpen, setPhotoOpen] = (0, import_react.useState)(false);
@@ -108895,7 +109504,8 @@ function PendingSignupCard({ signup, positions, crews, sessions, ppClassOptions,
 	};
 	const openPhoto = async () => {
 		setPhotoError(false);
-		const original = signup.photoOriginal ?? signup.photo;
+		const record = fullSignup ?? (await loadSignup()).data ?? null;
+		const original = record?.photoOriginal ?? record?.photo;
 		if (original) {
 			const dataUrl = refToDataUrl(original);
 			if (dataUrl) try {
@@ -108918,6 +109528,8 @@ function PendingSignupCard({ signup, positions, crews, sessions, ppClassOptions,
 				contactSet: signup.contactSet,
 				photo
 			});
+			queryClient.invalidateQueries({ queryKey: ["signupThumbnail"] });
+			queryClient.invalidateQueries({ queryKey: ["signup"] });
 			setPhotoOpen(false);
 		} catch {
 			setPhotoError(true);
@@ -109970,8 +110582,8 @@ var __vitePreload = function preload(baseModule, deps, importerUrl) {
 };
 //#endregion
 //#region src/pages/Dashboard.tsx
-var KpiTiles = (0, import_react.lazy)(() => __vitePreload(() => import("./KpiTiles-DWC2SKVQ.js").then((m) => ({ default: m.KpiTiles })), []));
-var OpeningTimeline = (0, import_react.lazy)(() => __vitePreload(() => import("./OpeningTimeline-TEX1Bq7Q.js").then((m) => ({ default: m.OpeningTimelineView })), []));
+var KpiTiles = (0, import_react.lazy)(() => __vitePreload(() => import("./KpiTiles-Rcq7ha7y.js").then((m) => ({ default: m.KpiTiles })), []));
+var OpeningTimeline = (0, import_react.lazy)(() => __vitePreload(() => import("./OpeningTimeline-Cab3viKX.js").then((m) => ({ default: m.OpeningTimelineView })), []));
 var KPI_SKELETON_TILES = [
 	"hired",
 	"needed",
@@ -114028,7 +114640,7 @@ function initialsOf$4(name) {
 */
 function RoadieChip({ roadie, selected, draggable, onOpenCard, onToggleSelect, onDragStart, onDragEnd, ocid }) {
 	const { t } = useGroupsCopy();
-	const photoUrl = (0, import_react.useMemo)(() => refToDataUrl(roadie.photo) ?? roadie.demoPhotoUrl ?? null, [roadie.photo, roadie.demoPhotoUrl]);
+	const { src: photoUrl, observeRef } = useRoadieTilePhoto(roadie.roadieId, roadie.demoPhotoUrl);
 	const position = roadie.positionCode || t("roadie.field.none");
 	const stageTag = roadieStageTag(roadie.stage, roadie.paperworkStep);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
@@ -114060,6 +114672,7 @@ function RoadieChip({ roadie, selected, draggable, onOpenCard, onToggleSelect, o
 				onClick: () => onOpenCard(roadie),
 				className: "flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					ref: observeRef,
 					className: "relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted",
 					children: photoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
 						src: photoUrl,
@@ -117028,12 +117641,13 @@ function KioskPage() {
 	const submit = useMutation({
 		mutationFn: async () => {
 			if (!actor) throw new Error("Backend is not ready");
-			const [photoRef, photoOriginalRef, signatureRef] = await Promise.all([
+			const [photoRef, photoOriginalRef, thumbnailRef, signatureRef] = await Promise.all([
 				photo ? fileToRef(photo.cropped) : Promise.resolve(null),
 				photo ? fileToRef(photo.original) : Promise.resolve(null),
+				photo ? makeThumbnail(photo.cropped).then(fileToRef) : Promise.resolve(null),
 				signature ? resizeImageFile(signature).then(fileToRef) : Promise.resolve(null)
 			]);
-			return actor.submitSignup(toProfile(details), photoRef, photoOriginalRef, signatureRef, toContactSet(contact, availability, availabilityHours), details.ppClassEventId ? BigInt(details.ppClassEventId) : null, true);
+			return actor.submitSignup(toProfile(details), photoRef, photoOriginalRef, thumbnailRef, signatureRef, toContactSet(contact, availability, availabilityHours), details.ppClassEventId ? BigInt(details.ppClassEventId) : null, true);
 		},
 		onSuccess: () => {
 			resetForm();
@@ -117415,7 +118029,7 @@ function LeaderTile({ leader, onOpen, showRolePicker, isLastAdmin }) {
 	const { t } = useI18n();
 	const name = staffDisplayName(leader.staffProfile, t("profile.unnamed"));
 	const title = t(roleLabelKey(leader.role));
-	const photoUrl = (0, import_react.useMemo)(() => refToDataUrl(leader.staffProfile?.photo) ?? leader.demoPhotoUrl ?? null, [leader.staffProfile?.photo, leader.demoPhotoUrl]);
+	const photoUrl = useLeaderTilePhoto(leader.principal, leader.staffProfile, leader.demoPhotoUrl);
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsx)("li", {
 		"data-ocid": "leaders.item",
 		children: /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
@@ -122311,7 +122925,7 @@ function initialsOf$1(name) {
 */
 function OrientationRoadieRow({ row, index, canManage, canPresent, canOverride, presentPending, onMarkPresent, onUndoPresent, onArchiveIncomplete, onOverride, onMove, onOpenUniform }) {
 	const c = useOrientationCopy();
-	const photoUrl = (0, import_react.useMemo)(() => refToDataUrl(row.photo), [row.photo]);
+	const { src: photoUrl, observeRef } = useRoadieTilePhoto(row.roadieId, row.demoPhotoUrl);
 	const paperworkIncomplete = row.paperworkStatus === PaperworkStatus.incomplete;
 	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
 		"data-ocid": `orientation.roadie.item.${index + 1}`,
@@ -122324,6 +122938,7 @@ function OrientationRoadieRow({ row, index, canManage, canPresent, canOverride, 
 				onClick: () => onOpenUniform(row.roadieId),
 				className: "flex min-w-0 flex-1 items-center gap-3 rounded-md text-left transition-smooth hover:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
 				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					ref: observeRef,
 					"data-ocid": `orientation.roadie.photo.${index + 1}`,
 					className: "relative block h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-primary bg-[#F5F3EE]",
 					children: photoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
@@ -122557,6 +123172,78 @@ function nextSessionId(sessions, now) {
 	return sessions[sessions.length - 1].eventId.toString();
 }
 /**
+* One unassigned roadie row: the roadie's thumbnail, name and position plus an
+* Assign control that targets the chosen session. The row loads the roadie's
+* thumbnail (batched lazily) instead of the full photo.
+*/
+function UnassignedRoadieItem({ row, index, canManage, sessions, timeZone, target, onSelectTarget, onAssign, pending }) {
+	const c = useOrientationCopy();
+	const { src: photoUrl, observeRef } = useRoadieTilePhoto(row.roadieId, row.demoPhotoUrl);
+	return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
+		"data-ocid": `orientation.unassigned.item.${index + 1}`,
+		className: "rounded-lg border border-border bg-background p-3",
+		children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "flex items-start gap-3",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+				ref: observeRef,
+				"data-ocid": `orientation.unassigned.photo.${index + 1}`,
+				className: "relative block h-12 w-12 shrink-0 overflow-hidden rounded-full border-2 border-primary bg-[#F5F3EE]",
+				children: photoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
+					src: photoUrl,
+					alt: row.name,
+					className: "h-full w-full object-cover"
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
+					className: "flex h-full w-full items-center justify-center font-display text-base font-bold uppercase tracking-wide text-[#14284B]",
+					"aria-hidden": "true",
+					children: initialsOf(row.name)
+				})
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+				className: "min-w-0 flex-1",
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
+					className: "truncate font-display text-sm font-semibold uppercase tracking-wide text-foreground",
+					children: row.name
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
+					className: "mt-0.5 truncate text-xs text-muted-foreground",
+					children: [row.positionName || c.positionNone, row.crewName ? ` · ${row.crewName}` : ` · ${c.crewNone}`]
+				})]
+			})]
+		}), canManage && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
+			className: "mt-3 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center",
+			children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
+				value: target,
+				onValueChange: onSelectTarget,
+				children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
+					"data-ocid": `orientation.unassigned.session_select.${index + 1}`,
+					className: "touch-target w-full sm:max-w-xs",
+					"aria-label": c.unassignedAssign,
+					children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: c.sessionPlaceholder })
+				}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectContent, { children: sessions.map((session) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectItem, {
+					value: session.eventId.toString(),
+					children: [
+						session.name,
+						" · ",
+						formatTimestamp(session.start, timeZone)
+					]
+				}, session.eventId.toString())) })]
+			}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
+				type: "button",
+				variant: "outline",
+				className: "touch-target shrink-0",
+				"data-ocid": `orientation.unassigned.assign_button.${index + 1}`,
+				disabled: !target || pending,
+				onClick: onAssign,
+				children: [pending ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
+					className: "mr-2 h-4 w-4 animate-spin",
+					"aria-hidden": "true"
+				}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MoveRight, {
+					className: "mr-2 h-4 w-4",
+					"aria-hidden": "true"
+				}), pending ? c.unassignedAssigning : c.unassignedAssign]
+			})]
+		})]
+	});
+}
+/**
 * The Unassigned section of the orientation screen: pending roadies with no
 * valid session, each with an Assign to session control defaulting to the next
 * upcoming session, plus an Assign all control. Visible to orientation staff;
@@ -122661,73 +123348,20 @@ function UnassignedSection({ sessions, timeZone, canManage, enabled }) {
 				children: roadies.map((row, index) => {
 					const key = row.roadieId.toString();
 					const target = targetFor(key);
-					const photoUrl = refToDataUrl(row.photo);
 					const pending = moveOne.isPending && moveOne.variables?.roadieId === row.roadieId;
-					return /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("li", {
-						"data-ocid": `orientation.unassigned.item.${index + 1}`,
-						className: "rounded-lg border border-border bg-background p-3",
-						children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "flex items-start gap-3",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-								"data-ocid": `orientation.unassigned.photo.${index + 1}`,
-								className: "relative block h-12 w-12 shrink-0 overflow-hidden rounded-full border-2 border-primary bg-[#F5F3EE]",
-								children: photoUrl ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)("img", {
-									src: photoUrl,
-									alt: row.name,
-									className: "h-full w-full object-cover"
-								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)("span", {
-									className: "flex h-full w-full items-center justify-center font-display text-base font-bold uppercase tracking-wide text-[#14284B]",
-									"aria-hidden": "true",
-									children: initialsOf(row.name)
-								})
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-								className: "min-w-0 flex-1",
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)("p", {
-									className: "truncate font-display text-sm font-semibold uppercase tracking-wide text-foreground",
-									children: row.name
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("p", {
-									className: "mt-0.5 truncate text-xs text-muted-foreground",
-									children: [row.positionName || c.positionNone, row.crewName ? ` · ${row.crewName}` : ` · ${c.crewNone}`]
-								})]
-							})]
-						}), canManage && /* @__PURE__ */ (0, import_jsx_runtime.jsxs)("div", {
-							className: "mt-3 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center",
-							children: [/* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Select, {
-								value: target,
-								onValueChange: (value) => setTargets((current) => ({
-									...current,
-									[key]: value
-								})),
-								children: [/* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectTrigger, {
-									"data-ocid": `orientation.unassigned.session_select.${index + 1}`,
-									className: "touch-target w-full sm:max-w-xs",
-									"aria-label": c.unassignedAssign,
-									children: /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectValue, { placeholder: c.sessionPlaceholder })
-								}), /* @__PURE__ */ (0, import_jsx_runtime.jsx)(SelectContent, { children: sessions.map((session) => /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(SelectItem, {
-									value: session.eventId.toString(),
-									children: [
-										session.name,
-										" ·",
-										" ",
-										formatTimestamp(session.start, timeZone)
-									]
-								}, session.eventId.toString())) })]
-							}), /* @__PURE__ */ (0, import_jsx_runtime.jsxs)(Button, {
-								type: "button",
-								variant: "outline",
-								className: "touch-target shrink-0",
-								"data-ocid": `orientation.unassigned.assign_button.${index + 1}`,
-								disabled: !target || pending,
-								onClick: () => onAssign(row.roadieId),
-								children: [pending ? /* @__PURE__ */ (0, import_jsx_runtime.jsx)(LoaderCircle, {
-									className: "mr-2 h-4 w-4 animate-spin",
-									"aria-hidden": "true"
-								}) : /* @__PURE__ */ (0, import_jsx_runtime.jsx)(MoveRight, {
-									className: "mr-2 h-4 w-4",
-									"aria-hidden": "true"
-								}), pending ? c.unassignedAssigning : c.unassignedAssign]
-							})]
-						})]
+					return /* @__PURE__ */ (0, import_jsx_runtime.jsx)(UnassignedRoadieItem, {
+						row,
+						index,
+						canManage,
+						sessions,
+						timeZone,
+						target,
+						onSelectTarget: (value) => setTargets((current) => ({
+							...current,
+							[key]: value
+						})),
+						onAssign: () => onAssign(row.roadieId),
+						pending
 					}, key);
 				})
 			})

@@ -316,6 +316,7 @@ type StaffProfile =
    preferredName: opt text;
    requestedRole: Role;
    shirtSize: opt ShirtSize;
+   thumbnail: opt PhotoRef;
    title: text;
    trainerPositionIds: vec PositionId;
    workEmail: opt Email;
@@ -345,6 +346,7 @@ type SignupSubmission =
    signature: opt SignatureRef;
    status: SignupStatus;
    submittedAt: Timestamp;
+   thumbnail: opt PhotoRef;
  };
 type SignupStatus = 
  variant {
@@ -564,6 +566,7 @@ type Roadie =
    stage: opt RoadieStage;
    startDate: opt DateOnly;
    status: RoadieStatus;
+   thumbnail: opt PhotoRef;
  };
 type ReviewChoice = 
  variant {
@@ -1718,6 +1721,10 @@ service : {
   /// filter, across active (non-archived) roadies only. Visible to Admin, Store
   /// Manager and Training Manager. Never includes phone, email or date of birth.
   getGiftBags: (filter: GiftBagFilter) -> (GiftBagsData) query;
+  /// Read a leader's thumbnail bytes by principal, for a caller allowed to see
+  /// the leader. Same access rule as `listLeaders`. Returns null when the leader
+  /// has no thumbnail or is not visible to the caller.
+  getLeaderThumbnail: ("principal": principal) -> (opt PhotoRef) query;
   /// Read the caller's own access view: their real grant (or null) plus a
   /// separate `demoRole` carrying the caller's own demo role while demo mode is
   /// on, or null when demo mode is off. Returns null grant until an Admin has
@@ -1786,6 +1793,10 @@ service : {
   /// Read a pending submission's photo bytes by id (Admin/Store Manager only).
   /// Returns null when the submission has no photo.
   getSignupPhoto: (id: SignupId) -> (opt PhotoRef) query;
+  /// Read a pending submission's thumbnail bytes by id (Admin/Store Manager
+  /// only). Same access rule as `getSignupPhoto`. Returns null when the
+  /// submission has no thumbnail.
+  getSignupThumbnail: (id: SignupId) -> (opt PhotoRef) query;
   /// Read the non-sensitive store details a demo viewer needs while demo mode
   /// is on: store name, opening date and positions. Refused when demo mode is
   /// off; every other store setting stays on the real role.
@@ -1795,6 +1806,17 @@ service : {
   /// Read both store logos (main and secondary). Any caller, including Kiosk
   /// and unregistered users.
   getStoreLogo: () -> (StoreLogos) query;
+  /// Read a roadie's thumbnail bytes by id, for a caller allowed to see the
+  /// roadie. Same access rule as `getPhoto`. Returns null when the roadie has no
+  /// thumbnail or is not visible to the caller.
+  getThumbnail: (id: RoadieId) -> (opt PhotoRef) query;
+  /// Read up to 30 roadies' thumbnails in one call, pairing each requested id
+  /// with its thumbnail (null when absent or not visible to the caller).
+  getThumbnails: (ids: vec RoadieId) ->
+   (vec record {
+          RoadieId;
+          opt PhotoRef;
+        }) query;
   /// The Today page payload, shaped by the caller's role.
   getToday: () -> (TodayView) query;
   /// The uniform check-off for a roadie (Admin, Store Manager, Training Manager
@@ -2041,6 +2063,9 @@ service : {
   /// name.
   setLeaderTalkAttendance: (id: LeaderTalkId, name: text, attendees:
    vec RoadieId) -> ();
+  /// Set a leader's thumbnail (same roles that may save a leader profile photo
+  /// today), made from the leader's current photo. Logged.
+  setLeaderThumbnail: ("principal": principal, thumbnail: PhotoRef) -> ();
   /// Set the "Needs contact" mark on a roadie (any role that can approve
   /// sign-ups). `reason` is an optional short note of at most 200 characters.
   /// Logged.
@@ -2071,12 +2096,19 @@ service : {
   /// receives one and never consumes a number in the sequence. Logged.
   setRoadieHourly: (id: RoadieId, isHourly: bool) -> ();
   /// Set a roadie's cropped photo (Managing Partner only), keeping the
-  /// uncropped original in `photoOriginal`.
-  setRoadiePhoto: (id: RoadieId, photo: PhotoRef) -> ();
+  /// uncropped original in `photoOriginal` and saving a new thumbnail made from
+  /// the new crop.
+  setRoadiePhoto: (id: RoadieId, photo: PhotoRef, thumbnail: PhotoRef) -> ();
   /// Set or clear a roadie's P&P class (Admin, Managing Partner, Store Manager,
   /// Training Manager, Kitchen Manager or Service Manager). Managers may
   /// overbook a full class. Logged.
   setRoadiePpClass: (id: RoadieId, eventId: opt EventId) -> ();
+  /// Set a roadie's thumbnail (Managing Partner or Admin only), made from the
+  /// roadie's current cropped photo. Logged.
+  setRoadieThumbnail: (id: RoadieId, thumbnail: PhotoRef) -> ();
+  /// Set a pending submission's thumbnail (Managing Partner or Admin only),
+  /// made from the submission's current cropped photo. Logged.
+  setSignupThumbnail: (id: SignupId, thumbnail: PhotoRef) -> ();
   /// Start a page visit within a session and return its id.
   startActivityPageView: (sessionId: SessionId, pageName: text, recordLabel:
    opt text) -> (PageVisitId);
@@ -2084,8 +2116,9 @@ service : {
   startActivitySession: () -> (SessionId);
   /// Submit a new sign-up from the kiosk (Kiosk, Store Manager or Admin only).
   submitSignup: (profile: RoadieProfile, photo: opt PhotoRef, photoOriginal:
-   opt PhotoRef, signature: opt SignatureRef, contactSet: ContactSet,
-   ppClassEventId: opt EventId, isHourly: bool) -> (SignupId);
+   opt PhotoRef, thumbnail: opt PhotoRef, signature: opt SignatureRef,
+   contactSet: ContactSet, ppClassEventId: opt EventId, isHourly: bool) ->
+   (SignupId);
   /// Store the signed-in caller's staff profile on their pending request. The
   /// caller must already have a pending request (created by `requestAccess`).
   submitStaffProfile: (profile: StaffProfile) -> ();
@@ -2113,7 +2146,7 @@ service : {
   /// the sign-up is still pending; keeps the photo and the roadie's signature,
   /// and accepts an optional replacement photo.
   updatePendingSignup: (id: SignupId, profile: RoadieProfile, contactSet:
-   ContactSet, photo: opt PhotoRef) -> ();
+   ContactSet, photo: opt PhotoRef, thumbnail: opt PhotoRef) -> ();
   /// Update a position (Admin only).
   updatePosition: (position: Position) -> ();
   /// Update retention settings (Admin only).

@@ -15,6 +15,9 @@ module {
     workPhone : ?Common.Phone;
     workEmail : ?Common.Email;
     photo : ?Common.PhotoRef;
+    /// A small (320x320) JPEG thumbnail derived from `photo`, used wherever the
+    /// leader's photo is shown small. Null until a thumbnail is saved.
+    thumbnail : ?Common.PhotoRef;
     /// Demo-only photo URL. Set only by Load demo data; null for every real
     /// record. Used as the image when `photo` is absent.
     demoPhotoUrl : ?Text;

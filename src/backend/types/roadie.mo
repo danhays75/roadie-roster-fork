@@ -137,6 +137,11 @@ module {
     /// re-cropped later without losing detail. Null for records that never had
     /// a crop; their original is simply the current photo.
     photoOriginal : ?Common.PhotoRef;
+    /// A small square JPEG thumbnail (320 x 320 px, quality 0.75) made from the
+    /// cropped photo, so list tiles can show a photo without loading the full
+    /// bytes. Null until a thumbnail is made; the tile then falls back to the
+    /// full photo. Never returned by the list queries.
+    thumbnail : ?Common.PhotoRef;
     /// Demo-only photo URL. Set only by Load demo data; null for every real
     /// record. Used as the image when `photo` is absent.
     demoPhotoUrl : ?Text;

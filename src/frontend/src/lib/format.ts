@@ -12,17 +12,83 @@ import { DemoShift, RoadieStage } from "@/backend";
  * A stored photo/signature reference is the raw uploaded bytes. Render it as a
  * data URL so an `<img>` can display it without a round trip to storage.
  * Returns null for an empty or missing reference.
+ *
+ * The bytes may arrive as a `Uint8Array` or, after a Candid round trip, as a
+ * plain number array or an object with numeric keys; every shape is normalized
+ * to a `Uint8Array` first. The real image type is sniffed from the leading
+ * bytes (JPEG, PNG, WebP, GIF) so a JPEG photo is never mislabeled as PNG;
+ * `contentType` is only the fallback for bytes that are not a recognized image.
  */
 export function refToDataUrl(
   ref: PhotoRef | SignatureRef | undefined | null,
   contentType = "image/png",
 ): string | null {
-  if (!ref || ref.length === 0) return null;
+  const bytes = toByteArray(ref);
+  if (!bytes || bytes.length === 0) return null;
   let binary = "";
-  for (let i = 0; i < ref.length; i += 1) {
-    binary += String.fromCharCode(ref[i]);
+  for (let i = 0; i < bytes.length; i += 1) {
+    binary += String.fromCharCode(bytes[i]);
   }
-  return `data:${contentType};base64,${btoa(binary)}`;
+  const type = detectImageMimeType(bytes) ?? contentType;
+  return `data:${type};base64,${btoa(binary)}`;
+}
+
+/** A stored ref as it may arrive: typed bytes, a number array, or numeric keys. */
+type ByteLike =
+  | PhotoRef
+  | SignatureRef
+  | ArrayLike<number>
+  | Record<string, number>
+  | undefined
+  | null;
+
+/**
+ * Normalize a stored ref into a `Uint8Array`. Accepts a `Uint8Array`, a plain
+ * number array, or an object with numeric keys (as a Candid blob can decode to
+ * after a round trip). Returns null for a missing or empty ref.
+ */
+function toByteArray(ref: ByteLike): Uint8Array | null {
+  if (!ref) return null;
+  if (ref instanceof Uint8Array) {
+    return ref.length === 0 ? null : ref;
+  }
+  if (Array.isArray(ref)) {
+    return ref.length === 0 ? null : Uint8Array.from(ref);
+  }
+  if (typeof ref === "object") {
+    const record = ref as Record<string, number>;
+    const keys = Object.keys(record).filter((key) => /^\d+$/.test(key));
+    if (keys.length === 0) return null;
+    const length = Math.max(...keys.map((key) => Number(key))) + 1;
+    const bytes = new Uint8Array(length);
+    for (const key of keys) {
+      bytes[Number(key)] = record[key] & 0xff;
+    }
+    return bytes;
+  }
+  return null;
+}
+
+/**
+ * Sniff an image's MIME type from its leading bytes: JPEG (`FF D8 FF`), PNG
+ * (`89 50 4E 47 0D 0A 1A 0A`), WebP (`RIFF....WEBP`) or GIF (`GIF87a`/`GIF89a`).
+ * Returns null when the bytes are not a recognized image.
+ */
+function detectImageMimeType(bytes: Uint8Array): string | null {
+  const startsWith = (signature: number[], offset = 0): boolean =>
+    signature.every((value, index) => bytes[offset + index] === value);
+  if (startsWith([0xff, 0xd8, 0xff])) return "image/jpeg";
+  if (startsWith([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a])) {
+    return "image/png";
+  }
+  if (
+    startsWith([0x52, 0x49, 0x46, 0x46]) &&
+    startsWith([0x57, 0x45, 0x42, 0x50], 8)
+  ) {
+    return "image/webp";
+  }
+  if (startsWith([0x47, 0x49, 0x46, 0x38])) return "image/gif";
+  return null;
 }
 
 /** Read a browser `File` into the raw bytes the backend stores as a ref. */
@@ -138,10 +204,11 @@ export function isAcceptedPhoto(file: File): boolean {
 }
 
 /**
- * Downscale a photo so its longest edge is at most `ORIGINAL_UPLOAD_EDGE`
- * (1440), re-encoding it as JPEG. A photo already within the limit is returned
- * unchanged. Falls back to the original file when the browser cannot decode or
- * re-encode it, so a large phone photo is never uploaded at full size.
+ * Re-encode a photo as JPEG at `UPLOAD_JPEG_QUALITY` (0.8), scaled so its
+ * longest edge is at most `ORIGINAL_UPLOAD_EDGE` (1440). Every original is
+ * re-encoded, even one already within the limit, so a phone photo's oversized
+ * bytes and EXIF never reach storage. Falls back to the original file when the
+ * browser cannot decode or re-encode it.
  */
 export async function shrinkOriginalPhoto(file: File): Promise<File> {
   let image: HTMLImageElement;
@@ -151,8 +218,8 @@ export async function shrinkOriginalPhoto(file: File): Promise<File> {
     return file;
   }
   const longest = Math.max(image.naturalWidth, image.naturalHeight);
-  if (longest <= ORIGINAL_UPLOAD_EDGE) return file;
-  const scale = ORIGINAL_UPLOAD_EDGE / longest;
+  const scale =
+    longest > ORIGINAL_UPLOAD_EDGE ? ORIGINAL_UPLOAD_EDGE / longest : 1;
   const width = Math.max(1, Math.round(image.naturalWidth * scale));
   const height = Math.max(1, Math.round(image.naturalHeight * scale));
   const blob = await encodeCanvas(image, width, height, UPLOAD_JPEG_QUALITY);
@@ -208,6 +275,39 @@ export async function cropImageToSquare(
   if (!blob) return file;
   const name = file.name.replace(/\.[^.]+$/, "") || "photo";
   return new File([blob], `${name}-square.jpg`, { type: "image/jpeg" });
+}
+
+/**
+ * The square edge, in pixels, a list thumbnail is saved at. 256 px stays sharp
+ * at the largest size a thumbnail is shown (a 128 px tile at 2× density) while
+ * cutting the pixel count to about two thirds of the old 320 px image.
+ */
+export const THUMBNAIL_EDGE = 256;
+/** JPEG quality used when encoding a list thumbnail. */
+export const THUMBNAIL_JPEG_QUALITY = 0.7;
+
+/**
+ * Render a 256×256 JPEG thumbnail from a cropped square photo file. List tiles
+ * load this small image instead of the full photo, so a roster of hundreds of
+ * tiles stays light. Falls back to the original file when the browser cannot
+ * decode or re-encode it.
+ */
+export async function makeThumbnail(file: File): Promise<File> {
+  let image: HTMLImageElement;
+  try {
+    image = await loadImage(file);
+  } catch {
+    return file;
+  }
+  const blob = await encodeCanvas(
+    image,
+    THUMBNAIL_EDGE,
+    THUMBNAIL_EDGE,
+    THUMBNAIL_JPEG_QUALITY,
+  );
+  if (!blob) return file;
+  const name = file.name.replace(/\.[^.]+$/, "") || "photo";
+  return new File([blob], `${name}-thumb.jpg`, { type: "image/jpeg" });
 }
 
 /** Motoko `Time.now()` nanoseconds -> JS Date. Returns null when invalid. */

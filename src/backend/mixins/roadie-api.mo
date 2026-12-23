@@ -41,6 +41,19 @@ mixin (
     RoadieLib.getPhoto(accessGrants, demoState, roadies, caller, id);
   };
 
+  /// Read a roadie's thumbnail bytes by id, for a caller allowed to see the
+  /// roadie. Same access rule as `getPhoto`. Returns null when the roadie has no
+  /// thumbnail or is not visible to the caller.
+  public query ({ caller }) func getThumbnail(id : Common.RoadieId) : async ?Common.PhotoRef {
+    RoadieLib.getThumbnail(accessGrants, demoState, roadies, caller, id);
+  };
+
+  /// Read up to 30 roadies' thumbnails in one call, pairing each requested id
+  /// with its thumbnail (null when absent or not visible to the caller).
+  public query ({ caller }) func getThumbnails(ids : [Common.RoadieId]) : async [(Common.RoadieId, ?Common.PhotoRef)] {
+    RoadieLib.getThumbnails(accessGrants, demoState, roadies, caller, ids);
+  };
+
   /// List the roster for one position.
   public query ({ caller }) func listRosterForPosition(positionId : Common.PositionId) : async [Roadie.Roadie] {
     RoadieLib.listRosterForPosition(accessGrants, demoState, roadies, storeInfo.value, checklists, positions, orientationCheckoffs, checkIns, schedule, weeklyCheckIns, caller, positionId);
@@ -128,9 +141,16 @@ mixin (
   };
 
   /// Set a roadie's cropped photo (Managing Partner only), keeping the
-  /// uncropped original in `photoOriginal`.
-  public shared ({ caller }) func setRoadiePhoto(id : Common.RoadieId, photo : Common.PhotoRef) : async () {
-    RoadieLib.setRoadiePhoto(accessGrants, demoState, roadies, changeLog, counters, caller, id, photo);
+  /// uncropped original in `photoOriginal` and saving a new thumbnail made from
+  /// the new crop.
+  public shared ({ caller }) func setRoadiePhoto(id : Common.RoadieId, photo : Common.PhotoRef, thumbnail : Common.PhotoRef) : async () {
+    RoadieLib.setRoadiePhoto(accessGrants, demoState, roadies, changeLog, counters, caller, id, photo, thumbnail);
+  };
+
+  /// Set a roadie's thumbnail (Managing Partner or Admin only), made from the
+  /// roadie's current cropped photo. Logged.
+  public shared ({ caller }) func setRoadieThumbnail(id : Common.RoadieId, thumbnail : Common.PhotoRef) : async () {
+    RoadieLib.setRoadieThumbnail(accessGrants, demoState, roadies, changeLog, counters, caller, id, thumbnail);
   };
 
   /// Re-sign a roadie's availability (Admin/Store Manager only).

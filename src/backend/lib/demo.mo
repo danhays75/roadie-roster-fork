@@ -733,7 +733,7 @@ module {
       let paperworkItems = switch (stage) {
         case (#hired) {
           let want = i % 4;
-          let maxChecked = if (applicable.size() == 0) { 0 } else { applicable.size() - 1 };
+          let maxChecked : Nat = if (applicable.size() == 0) { 0 } else { applicable.size() - 1 };
           let checkedCount = if (want > maxChecked) { maxChecked } else { want };
           takeItems(applicable, checkedCount);
         };
@@ -744,6 +744,7 @@ module {
         profile = demoProfile(person.fullName, person.preferredName, i);
         photo = null;
         photoOriginal = null;
+        thumbnail = null;
         demoPhotoUrl = ?(demoPhotoBase # person.file);
         mainPositionId = positionId;
         secondPositionId = null;
@@ -889,6 +890,7 @@ module {
       workPhone = null;
       workEmail = null;
       photo = null;
+      thumbnail = null;
       demoPhotoUrl = ?(demoPhotoBase # leader.file);
       trainerPositionIds = leader.stations;
       arrivalDate = null;
@@ -1007,6 +1009,7 @@ module {
       };
       photo = null;
       photoOriginal = null;
+      thumbnail = null;
       demoPhotoUrl = ?(demoPhotoBase # photoFile);
       signature = null;
       contactSet = {

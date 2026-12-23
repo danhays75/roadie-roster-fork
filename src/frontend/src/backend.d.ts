@@ -834,6 +834,7 @@ export interface Roadie {
     demoPhotoUrl?: string;
     crossTrainedPositionId?: PositionId;
     roadieNumber?: bigint;
+    thumbnail?: PhotoRef;
     isHourly: boolean;
     hireDate?: Timestamp;
     corporateEmployeeId?: string;
@@ -998,6 +999,7 @@ export interface SignupSubmission {
     status: SignupStatus;
     signature?: SignatureRef;
     demoPhotoUrl?: string;
+    thumbnail?: PhotoRef;
     isHourly: boolean;
     contactSet: ContactSet;
     submittedAt: Timestamp;
@@ -1018,6 +1020,7 @@ export interface SizeCurveEntry {
 export interface StaffProfile {
     title: string;
     demoPhotoUrl?: string;
+    thumbnail?: PhotoRef;
     arrivalDate?: DateOnly;
     workEmail?: Email;
     favoriteSnack?: string;
@@ -1708,6 +1711,12 @@ export interface backendInterface {
      */
     getGiftBags(filter: GiftBagFilter): Promise<GiftBagsData>;
     /**
+     * / Read a leader's thumbnail bytes by principal, for a caller allowed to see
+     * / the leader. Same access rule as `listLeaders`. Returns null when the leader
+     * / has no thumbnail or is not visible to the caller.
+     */
+    getLeaderThumbnail(principal: Principal): Promise<PhotoRef | null>;
+    /**
      * / Read the caller's own access view: their real grant (or null) plus a
      * / separate `demoRole` carrying the caller's own demo role while demo mode is
      * / on, or null when demo mode is off. Returns null grant until an Admin has
@@ -1817,6 +1826,12 @@ export interface backendInterface {
      */
     getSignupPhoto(id: SignupId): Promise<PhotoRef | null>;
     /**
+     * / Read a pending submission's thumbnail bytes by id (Admin/Store Manager
+     * / only). Same access rule as `getSignupPhoto`. Returns null when the
+     * / submission has no thumbnail.
+     */
+    getSignupThumbnail(id: SignupId): Promise<PhotoRef | null>;
+    /**
      * / Read the non-sensitive store details a demo viewer needs while demo mode
      * / is on: store name, opening date and positions. Refused when demo mode is
      * / off; every other store setting stays on the real role.
@@ -1831,6 +1846,17 @@ export interface backendInterface {
      * / and unregistered users.
      */
     getStoreLogo(): Promise<StoreLogos>;
+    /**
+     * / Read a roadie's thumbnail bytes by id, for a caller allowed to see the
+     * / roadie. Same access rule as `getPhoto`. Returns null when the roadie has no
+     * / thumbnail or is not visible to the caller.
+     */
+    getThumbnail(id: RoadieId): Promise<PhotoRef | null>;
+    /**
+     * / Read up to 30 roadies' thumbnails in one call, pairing each requested id
+     * / with its thumbnail (null when absent or not visible to the caller).
+     */
+    getThumbnails(ids: Array<RoadieId>): Promise<Array<[RoadieId, PhotoRef | null]>>;
     /**
      * / The Today page payload, shaped by the caller's role.
      */
@@ -2208,6 +2234,11 @@ export interface backendInterface {
      */
     setLeaderTalkAttendance(id: LeaderTalkId, name: string, attendees: Array<RoadieId>): Promise<void>;
     /**
+     * / Set a leader's thumbnail (same roles that may save a leader profile photo
+     * / today), made from the leader's current photo. Logged.
+     */
+    setLeaderThumbnail(principal: Principal, thumbnail: PhotoRef): Promise<void>;
+    /**
      * / Set the "Needs contact" mark on a roadie (any role that can approve
      * / sign-ups). `reason` is an optional short note of at most 200 characters.
      * / Logged.
@@ -2252,15 +2283,26 @@ export interface backendInterface {
     setRoadieHourly(id: RoadieId, isHourly: boolean): Promise<void>;
     /**
      * / Set a roadie's cropped photo (Managing Partner only), keeping the
-     * / uncropped original in `photoOriginal`.
+     * / uncropped original in `photoOriginal` and saving a new thumbnail made from
+     * / the new crop.
      */
-    setRoadiePhoto(id: RoadieId, photo: PhotoRef): Promise<void>;
+    setRoadiePhoto(id: RoadieId, photo: PhotoRef, thumbnail: PhotoRef): Promise<void>;
     /**
      * / Set or clear a roadie's P&P class (Admin, Managing Partner, Store Manager,
      * / Training Manager, Kitchen Manager or Service Manager). Managers may
      * / overbook a full class. Logged.
      */
     setRoadiePpClass(id: RoadieId, eventId: EventId | null): Promise<void>;
+    /**
+     * / Set a roadie's thumbnail (Managing Partner or Admin only), made from the
+     * / roadie's current cropped photo. Logged.
+     */
+    setRoadieThumbnail(id: RoadieId, thumbnail: PhotoRef): Promise<void>;
+    /**
+     * / Set a pending submission's thumbnail (Managing Partner or Admin only),
+     * / made from the submission's current cropped photo. Logged.
+     */
+    setSignupThumbnail(id: SignupId, thumbnail: PhotoRef): Promise<void>;
     /**
      * / Start a page visit within a session and return its id.
      */
@@ -2272,7 +2314,7 @@ export interface backendInterface {
     /**
      * / Submit a new sign-up from the kiosk (Kiosk, Store Manager or Admin only).
      */
-    submitSignup(profile: RoadieProfile, photo: PhotoRef | null, photoOriginal: PhotoRef | null, signature: SignatureRef | null, contactSet: ContactSet, ppClassEventId: EventId | null, isHourly: boolean): Promise<SignupId>;
+    submitSignup(profile: RoadieProfile, photo: PhotoRef | null, photoOriginal: PhotoRef | null, thumbnail: PhotoRef | null, signature: SignatureRef | null, contactSet: ContactSet, ppClassEventId: EventId | null, isHourly: boolean): Promise<SignupId>;
     /**
      * / Store the signed-in caller's staff profile on their pending request. The
      * / caller must already have a pending request (created by `requestAccess`).
@@ -2317,7 +2359,7 @@ export interface backendInterface {
      * / the sign-up is still pending; keeps the photo and the roadie's signature,
      * / and accepts an optional replacement photo.
      */
-    updatePendingSignup(id: SignupId, profile: RoadieProfile, contactSet: ContactSet, photo: PhotoRef | null): Promise<void>;
+    updatePendingSignup(id: SignupId, profile: RoadieProfile, contactSet: ContactSet, photo: PhotoRef | null, thumbnail: PhotoRef | null): Promise<void>;
     /**
      * / Update a position (Admin only).
      */

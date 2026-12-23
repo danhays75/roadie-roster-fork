@@ -53,6 +53,7 @@ import {
   useRejectSignup,
   useSchedule,
   useSignupDuplicates,
+  useSignupThumbnail,
   useStoreInfo,
   useUpdatePendingSignup,
 } from "@/hooks/useQueries";
@@ -70,7 +71,7 @@ import {
 } from "@/lib/ppClass";
 import { cn } from "@/lib/utils";
 import { useActor } from "@caffeineai/core-infrastructure";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
 import {
   AlertTriangle,
@@ -83,22 +84,20 @@ import {
 import { useEffect, useMemo, useRef, useState } from "react";
 
 /**
- * A pending kiosk sign-up's photo bytes, read on demand by sign-up id. The
- * sign-up record carries no demo photo URL, so the kiosk photo is fetched by id
- * and the card falls back to the applicant's initials when it is absent. React
- * Query caches the result under the sign-up id, and the bytes never change for
- * a given id, so a re-render reuses the cached read.
+ * A pending kiosk sign-up's full record, read by sign-up id. The list query
+ * redacts photo bytes, so the card reads the full record with `getSignup(id)`
+ * when the crop tool needs the sign-up's original photo. React Query caches the
+ * result under the sign-up id.
  */
-function useSignupPhoto(id: SignupId | undefined) {
+function useSignup(id: SignupId | undefined) {
   const { actor, isFetching } = useActor(createActor);
   return useQuery({
-    queryKey: ["signupPhoto", id?.toString()],
+    queryKey: ["signup", id?.toString()],
     queryFn: async () => {
       if (!actor || id === undefined) return null;
-      return actor.getSignupPhoto(id);
+      return actor.getSignup(id);
     },
     enabled: !!actor && !isFetching && id !== undefined,
-    staleTime: Number.POSITIVE_INFINITY,
   });
 }
 
@@ -112,9 +111,9 @@ function initialsOf(name: string): string {
 
 /**
  * A pending sign-up's photo, read by sign-up id and shown at the top of the
- * card. The stored kiosk photo wins; when none was captured, a demo sign-up's
- * demo-only photo URL is shown; otherwise the applicant's initials in navy on
- * cream. Demo URLs never touch real records.
+ * card. The stored 320×320 thumbnail wins; when none was captured, a demo
+ * sign-up's demo-only photo URL is shown; otherwise the applicant's initials in
+ * navy on cream. Demo URLs never touch real records.
  */
 function SignupPhoto({
   id,
@@ -130,8 +129,8 @@ function SignupPhoto({
   className?: string;
   ocid?: string;
 }) {
-  const { data: photo } = useSignupPhoto(id);
-  const storedSrc = useMemo(() => refToDataUrl(photo), [photo]);
+  const { data: thumbnail } = useSignupThumbnail(id);
+  const storedSrc = useMemo(() => refToDataUrl(thumbnail), [thumbnail]);
   const src = storedSrc ?? demoPhotoUrl ?? null;
 
   return (
@@ -390,6 +389,10 @@ function PendingSignupCard({
   const approve = useApproveSignup();
   const reject = useRejectSignup();
   const updateSignup = useUpdatePendingSignup();
+  const queryClient = useQueryClient();
+  // The list query redacts photo bytes, so the crop tool reads the full record
+  // to start from the sign-up's original photo.
+  const { data: fullSignup, refetch: loadSignup } = useSignup(signup.id);
 
   const [editing, setEditing] = useState(false);
   const [editError, setEditError] = useState<string | null>(null);
@@ -564,9 +567,11 @@ function PendingSignupCard({
 
   // Open the crop tool from the sign-up's original photo when one exists, so a
   // re-crop starts from the uncropped capture rather than the cropped result.
+  // The list query redacts photo bytes, so the full record is read here.
   const openPhoto = async () => {
     setPhotoError(false);
-    const original = signup.photoOriginal ?? signup.photo;
+    const record = fullSignup ?? (await loadSignup()).data ?? null;
+    const original = record?.photoOriginal ?? record?.photo;
     if (original) {
       const dataUrl = refToDataUrl(original);
       if (dataUrl) {
@@ -592,12 +597,18 @@ function PendingSignupCard({
     setPhotoSaving(true);
     setPhotoError(false);
     try {
+      // The update hook makes a fresh 320×320 thumbnail from the new crop and
+      // saves it with the photo.
       await updateSignup.mutateAsync({
         id: signup.id,
         profile: signup.profile,
         contactSet: signup.contactSet,
         photo,
       });
+      // The thumbnail read is cached, so refresh it (and the full record) so
+      // the card shows the new thumbnail right away.
+      void queryClient.invalidateQueries({ queryKey: ["signupThumbnail"] });
+      void queryClient.invalidateQueries({ queryKey: ["signup"] });
       setPhotoOpen(false);
     } catch {
       setPhotoError(true);

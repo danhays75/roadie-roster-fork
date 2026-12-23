@@ -19,10 +19,11 @@ import { useI18n } from "@/hooks/useI18n";
 import {
   useAccessGrants,
   useAdminCount,
+  useLeaderTilePhoto,
   useLeaders,
   useUpdateUserRole,
 } from "@/hooks/useQueries";
-import { refToDataUrl, staffDisplayName } from "@/lib/format";
+import { staffDisplayName } from "@/lib/format";
 import { ChevronRight } from "lucide-react";
 import { useMemo, useState } from "react";
 
@@ -227,12 +228,12 @@ function LeaderTile({
   // The title line shows the leader's current Role, never their stored title
   // text, so a stale or contradictory title can never contradict the badge.
   const title = t(roleLabelKey(leader.role));
-  // A stored photo always wins; a leader with no stored photo falls back to
-  // their demo-only photo URL, which never touches real records.
-  const photoUrl = useMemo(
-    () =>
-      refToDataUrl(leader.staffProfile?.photo) ?? leader.demoPhotoUrl ?? null,
-    [leader.staffProfile?.photo, leader.demoPhotoUrl],
+  // The tile loads the leader's stored thumbnail, falling back to the full
+  // profile photo and then the demo-only URL, so a real upload always wins.
+  const photoUrl = useLeaderTilePhoto(
+    leader.principal,
+    leader.staffProfile,
+    leader.demoPhotoUrl,
   );
 
   return (

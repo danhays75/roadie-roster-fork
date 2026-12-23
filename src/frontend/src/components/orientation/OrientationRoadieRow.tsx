@@ -7,10 +7,9 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { useOrientationCopy } from "@/components/orientation/copy";
 import { RoadieStageBadge } from "@/components/roadie/RoadieTile";
 import { Button } from "@/components/ui/button";
-import { refToDataUrl } from "@/lib/format";
+import { useRoadieTilePhoto } from "@/hooks/useQueries";
 import { cn } from "@/lib/utils";
 import { AlertTriangle, Check, Loader2, MoveRight, Undo2 } from "lucide-react";
-import { useMemo } from "react";
 
 /** The roadie's initials for the no-photo placeholder, at most two letters. */
 function initialsOf(name: string): string {
@@ -56,7 +55,12 @@ export function OrientationRoadieRow({
   onOpenUniform: (roadieId: RoadieId) => void;
 }) {
   const c = useOrientationCopy();
-  const photoUrl = useMemo(() => refToDataUrl(row.photo), [row.photo]);
+  // The row loads the roadie's thumbnail (batched lazily) instead of the full
+  // photo, falling back to the full photo and then the demo-only URL.
+  const { src: photoUrl, observeRef } = useRoadieTilePhoto(
+    row.roadieId,
+    row.demoPhotoUrl,
+  );
   const paperworkIncomplete =
     row.paperworkStatus === PaperworkStatus.incomplete;
 
@@ -73,6 +77,7 @@ export function OrientationRoadieRow({
           className="flex min-w-0 flex-1 items-center gap-3 rounded-md text-left transition-smooth hover:bg-muted/60 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
         >
           <span
+            ref={observeRef}
             data-ocid={`orientation.roadie.photo.${index + 1}`}
             className="relative block h-14 w-14 shrink-0 overflow-hidden rounded-full border-2 border-primary bg-[#F5F3EE]"
           >

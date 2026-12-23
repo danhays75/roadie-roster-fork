@@ -7,7 +7,11 @@ import {
 import { hatSizeLabel } from "@/components/kiosk/copy";
 import { Button } from "@/components/ui/button";
 import { useI18n } from "@/hooks/useI18n";
-import { useRoadiePhoto, useStoreInfo } from "@/hooks/useQueries";
+import {
+  useLeaderTilePhoto,
+  useRoadieTilePhoto,
+  useStoreInfo,
+} from "@/hooks/useQueries";
 import {
   backNameFontSize,
   crewPillFontSize,
@@ -18,13 +22,12 @@ import {
   formatDateOnly,
   formatDateOnlyMonthDay,
   formatTimestampDateOnly,
-  refToDataUrl,
   roadieDisplayName,
   roadieNumberTag,
 } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { RotateCcw } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import "./roadieCard.css";
 
 /** The roadie's initials for the no-photo placeholder, at most two letters. */
@@ -234,22 +237,22 @@ export function FlipCard({
   const { t } = useI18n();
   const [flipped, setFlipped] = useState(false);
   const { data: storeInfo } = useStoreInfo();
-  const { data: photo } = useRoadiePhoto(roadie?.id);
+  // The card front and back load the roadie's thumbnail instead of the full
+  // photo, so opening a card stays light; a roadie with no thumbnail falls back
+  // to the full photo, then the demo-only URL. The returned ref registers the
+  // card's photo frame with the shared thumbnail batcher.
+  const { src: roadiePhotoUrl, observeRef: roadiePhotoRef } =
+    useRoadieTilePhoto(roadie?.id, roadie?.demoPhotoUrl);
 
-  // A leader has no roadie id, so their photo comes from the staff profile
-  // instead of the roadie photo query. Both faces share the resolved data URL.
-  // A record with no stored photo falls back to its demo-only photo URL, so a
-  // real upload always wins and demo URLs never touch real records.
-  const leaderPhotoUrl = useMemo(
-    () => refToDataUrl(leader?.staffProfile?.photo),
-    [leader?.staffProfile?.photo],
+  // A leader has no roadie id, so their photo comes from their staff profile
+  // thumbnail (read by principal), falling back to the full profile photo and
+  // then the demo-only URL.
+  const leaderPhotoUrl = useLeaderTilePhoto(
+    leader?.principal,
+    leader?.staffProfile,
+    leader?.demoPhotoUrl,
   );
-  const photoUrl = useMemo(() => {
-    if (leader) {
-      return leaderPhotoUrl ?? leader.demoPhotoUrl ?? null;
-    }
-    return refToDataUrl(photo) ?? roadie?.demoPhotoUrl ?? null;
-  }, [leader, leaderPhotoUrl, photo, roadie?.demoPhotoUrl]);
+  const photoUrl = leader ? leaderPhotoUrl : roadiePhotoUrl;
 
   const isLeader = !!leader;
   const leaderProfile = leader?.staffProfile;
@@ -454,6 +457,7 @@ export function FlipCard({
                   <div className="cream" />
                   <div
                     className="ph"
+                    ref={roadiePhotoRef}
                     data-ocid="roadie.card.photo"
                     style={
                       photoUrl

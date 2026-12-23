@@ -1,4 +1,4 @@
-import type { OrientationSessionOption } from "@/backend";
+import type { OrientationSessionOption, UnassignedRoadieRow } from "@/backend";
 import { useOrientationCopy } from "@/components/orientation/copy";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,9 +10,10 @@ import {
 } from "@/components/ui/select";
 import {
   useMoveRoadieToSession,
+  useRoadieTilePhoto,
   useUnassignedPendingRoadies,
 } from "@/hooks/useQueries";
-import { formatTimestamp, refToDataUrl } from "@/lib/format";
+import { formatTimestamp } from "@/lib/format";
 import { Loader2, MoveRight, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -39,6 +40,121 @@ function nextSessionId(
   );
   if (upcoming) return upcoming.eventId.toString();
   return sessions[sessions.length - 1].eventId.toString();
+}
+
+/**
+ * One unassigned roadie row: the roadie's thumbnail, name and position plus an
+ * Assign control that targets the chosen session. The row loads the roadie's
+ * thumbnail (batched lazily) instead of the full photo.
+ */
+function UnassignedRoadieItem({
+  row,
+  index,
+  canManage,
+  sessions,
+  timeZone,
+  target,
+  onSelectTarget,
+  onAssign,
+  pending,
+}: {
+  row: UnassignedRoadieRow;
+  index: number;
+  canManage: boolean;
+  sessions: OrientationSessionOption[];
+  timeZone: string;
+  target: string;
+  onSelectTarget: (value: string) => void;
+  onAssign: () => void;
+  pending: boolean;
+}) {
+  const c = useOrientationCopy();
+  const { src: photoUrl, observeRef } = useRoadieTilePhoto(
+    row.roadieId,
+    row.demoPhotoUrl,
+  );
+
+  return (
+    <li
+      data-ocid={`orientation.unassigned.item.${index + 1}`}
+      className="rounded-lg border border-border bg-background p-3"
+    >
+      <div className="flex items-start gap-3">
+        <span
+          ref={observeRef}
+          data-ocid={`orientation.unassigned.photo.${index + 1}`}
+          className="relative block h-12 w-12 shrink-0 overflow-hidden rounded-full border-2 border-primary bg-[#F5F3EE]"
+        >
+          {photoUrl ? (
+            <img
+              src={photoUrl}
+              alt={row.name}
+              className="h-full w-full object-cover"
+            />
+          ) : (
+            <span
+              className="flex h-full w-full items-center justify-center font-display text-base font-bold uppercase tracking-wide text-[#14284B]"
+              aria-hidden="true"
+            >
+              {initialsOf(row.name)}
+            </span>
+          )}
+        </span>
+
+        <div className="min-w-0 flex-1">
+          <p className="truncate font-display text-sm font-semibold uppercase tracking-wide text-foreground">
+            {row.name}
+          </p>
+          <p className="mt-0.5 truncate text-xs text-muted-foreground">
+            {row.positionName || c.positionNone}
+            {row.crewName ? ` · ${row.crewName}` : ` · ${c.crewNone}`}
+          </p>
+        </div>
+      </div>
+
+      {canManage && (
+        <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center">
+          <Select value={target} onValueChange={onSelectTarget}>
+            <SelectTrigger
+              data-ocid={`orientation.unassigned.session_select.${index + 1}`}
+              className="touch-target w-full sm:max-w-xs"
+              aria-label={c.unassignedAssign}
+            >
+              <SelectValue placeholder={c.sessionPlaceholder} />
+            </SelectTrigger>
+            <SelectContent>
+              {sessions.map((session) => (
+                <SelectItem
+                  key={session.eventId.toString()}
+                  value={session.eventId.toString()}
+                >
+                  {session.name} · {formatTimestamp(session.start, timeZone)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <Button
+            type="button"
+            variant="outline"
+            className="touch-target shrink-0"
+            data-ocid={`orientation.unassigned.assign_button.${index + 1}`}
+            disabled={!target || pending}
+            onClick={onAssign}
+          >
+            {pending ? (
+              <Loader2
+                className="mr-2 h-4 w-4 animate-spin"
+                aria-hidden="true"
+              />
+            ) : (
+              <MoveRight className="mr-2 h-4 w-4" aria-hidden="true" />
+            )}
+            {pending ? c.unassignedAssigning : c.unassignedAssign}
+          </Button>
+        </div>
+      )}
+    </li>
+  );
 }
 
 /**
@@ -200,98 +316,23 @@ export function UnassignedSection({
           {roadies.map((row, index) => {
             const key = row.roadieId.toString();
             const target = targetFor(key);
-            const photoUrl = refToDataUrl(row.photo);
             const pending =
               moveOne.isPending && moveOne.variables?.roadieId === row.roadieId;
             return (
-              <li
+              <UnassignedRoadieItem
                 key={key}
-                data-ocid={`orientation.unassigned.item.${index + 1}`}
-                className="rounded-lg border border-border bg-background p-3"
-              >
-                <div className="flex items-start gap-3">
-                  <span
-                    data-ocid={`orientation.unassigned.photo.${index + 1}`}
-                    className="relative block h-12 w-12 shrink-0 overflow-hidden rounded-full border-2 border-primary bg-[#F5F3EE]"
-                  >
-                    {photoUrl ? (
-                      <img
-                        src={photoUrl}
-                        alt={row.name}
-                        className="h-full w-full object-cover"
-                      />
-                    ) : (
-                      <span
-                        className="flex h-full w-full items-center justify-center font-display text-base font-bold uppercase tracking-wide text-[#14284B]"
-                        aria-hidden="true"
-                      >
-                        {initialsOf(row.name)}
-                      </span>
-                    )}
-                  </span>
-
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-display text-sm font-semibold uppercase tracking-wide text-foreground">
-                      {row.name}
-                    </p>
-                    <p className="mt-0.5 truncate text-xs text-muted-foreground">
-                      {row.positionName || c.positionNone}
-                      {row.crewName ? ` · ${row.crewName}` : ` · ${c.crewNone}`}
-                    </p>
-                  </div>
-                </div>
-
-                {canManage && (
-                  <div className="mt-3 flex flex-col gap-2 border-t border-border pt-3 sm:flex-row sm:items-center">
-                    <Select
-                      value={target}
-                      onValueChange={(value) =>
-                        setTargets((current) => ({ ...current, [key]: value }))
-                      }
-                    >
-                      <SelectTrigger
-                        data-ocid={`orientation.unassigned.session_select.${index + 1}`}
-                        className="touch-target w-full sm:max-w-xs"
-                        aria-label={c.unassignedAssign}
-                      >
-                        <SelectValue placeholder={c.sessionPlaceholder} />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {sessions.map((session) => (
-                          <SelectItem
-                            key={session.eventId.toString()}
-                            value={session.eventId.toString()}
-                          >
-                            {session.name} ·{" "}
-                            {formatTimestamp(session.start, timeZone)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    <Button
-                      type="button"
-                      variant="outline"
-                      className="touch-target shrink-0"
-                      data-ocid={`orientation.unassigned.assign_button.${index + 1}`}
-                      disabled={!target || pending}
-                      onClick={() => onAssign(row.roadieId)}
-                    >
-                      {pending ? (
-                        <Loader2
-                          className="mr-2 h-4 w-4 animate-spin"
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <MoveRight
-                          className="mr-2 h-4 w-4"
-                          aria-hidden="true"
-                        />
-                      )}
-                      {pending ? c.unassignedAssigning : c.unassignedAssign}
-                    </Button>
-                  </div>
-                )}
-              </li>
+                row={row}
+                index={index}
+                canManage={canManage}
+                sessions={sessions}
+                timeZone={timeZone}
+                target={target}
+                onSelectTarget={(value) =>
+                  setTargets((current) => ({ ...current, [key]: value }))
+                }
+                onAssign={() => onAssign(row.roadieId)}
+                pending={pending}
+              />
             );
           })}
         </ul>

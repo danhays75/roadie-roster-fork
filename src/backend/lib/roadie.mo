@@ -49,12 +49,16 @@ module {
 
   /// Strip the contact set and the full photo bytes from a roadie card for
   /// callers that may not see them. The photo is fetched separately via
-  /// `getPhoto`. The derived `stage` is recomputed on every read from the
-  /// roadie's status, roster state, paperwork and training check-ins, so the
-  /// roster list, card and position roster can never disagree.
+  /// `getPhoto`. When `stripMedia` is set (the list queries) the original photo,
+  /// the thumbnail and both contact-set signatures are stripped too, so a list
+  /// reply stays small; the single-card read keeps them. The derived `stage` is
+  /// recomputed on every read from the roadie's status, roster state, paperwork
+  /// and training check-ins, so the roster list, card and position roster can
+  /// never disagree.
   func redact(
     roadie : Roadie.Roadie,
     canSee : Bool,
+    stripMedia : Bool,
     now : Common.Timestamp,
     checklists : { var value : Store.Checklists },
     positions : Map.Map<Common.PositionId, Store.Position>,
@@ -73,10 +77,36 @@ module {
     let paperworkStep = Phase23Lib.paperworkStepFor(checklists.value, positions, refreshed, stored, stage);
     let withStage = { refreshed with stage; paperworkStep; checkIns = checkInsFor(weeklyCheckIns, refreshed.id) };
     if (canSee) {
-      // Managers keep the contact set but never the full photo bytes.
-      { withStage with photo = null };
+      // Managers keep the contact set but never the full photo bytes. The list
+      // queries also drop the original photo, the thumbnail and both
+      // signatures; those are fetched separately via `getPhoto`,
+      // `getThumbnail` and `getContactSet`.
+      if (stripMedia) {
+        {
+          withStage with
+          photo = null;
+          photoOriginal = null;
+          thumbnail = null;
+          contactSet = switch (withStage.contactSet) {
+            case (?cs) { ?{ cs with availabilitySignature = null; managerSignature = null } };
+            case null { null };
+          };
+        };
+      } else {
+        { withStage with photo = null };
+      };
     } else {
-      { withStage with photo = null; contactSet = null };
+      if (stripMedia) {
+        {
+          withStage with
+          photo = null;
+          photoOriginal = null;
+          thumbnail = null;
+          contactSet = null;
+        };
+      } else {
+        { withStage with photo = null; contactSet = null };
+      };
     };
   };
 
@@ -123,7 +153,7 @@ module {
     let demo = Auth.demoActive(demoState);
     roadies.values()
       .filter(func(r) = r.isDemo == demo and visibleToRole(r, role, accessGrants, demoState, caller))
-      .map(func(r) = redact(r, canSee, now, checklists, positions, checkoffs, checkIns, schedule, demo, weeklyCheckIns))
+      .map(func(r) = redact(r, canSee, true, now, checklists, positions, checkoffs, checkIns, schedule, demo, weeklyCheckIns))
       .toArray();
   };
 
@@ -151,7 +181,7 @@ module {
         if (r.isDemo != demo or not visibleToRole(r, role, accessGrants, demoState, caller)) {
           Runtime.trap("Access denied: roadie is not visible to this role");
         };
-        ?redact(r, canSee, now, checklists, positions, checkoffs, checkIns, schedule, demo, weeklyCheckIns);
+        ?redact(r, canSee, false, now, checklists, positions, checkoffs, checkIns, schedule, demo, weeklyCheckIns);
       };
       case null { null };
     };
@@ -199,7 +229,7 @@ module {
     let demo = Auth.demoActive(demoState);
     roadies.values()
       .filter(func(r) = r.isDemo == demo and r.mainPositionId == positionId and visibleToRole(r, role, accessGrants, demoState, caller))
-      .map(func(r) = redact(r, canSee, now, checklists, positions, checkoffs, checkIns, schedule, demo, weeklyCheckIns))
+      .map(func(r) = redact(r, canSee, true, now, checklists, positions, checkoffs, checkIns, schedule, demo, weeklyCheckIns))
       .toArray();
   };
 
@@ -636,6 +666,7 @@ module {
     caller : Principal,
     id : Common.RoadieId,
     photo : Common.PhotoRef,
+    thumbnail : Common.PhotoRef,
   ) : () {
     Auth.requireRealManagingPartner(accessGrants, caller);
     let roadie = requireVisibleRoadie(roadies, demoState, id);
@@ -643,8 +674,78 @@ module {
       case (?o) { ?o };
       case null { roadie.photo };
     };
-    roadies.add(id, { roadie with photo = ?photo; photoOriginal = original });
+    roadies.add(id, { roadie with photo = ?photo; photoOriginal = original; thumbnail = ?thumbnail });
     logWrite(changeLog, counters, demoState, caller, "setRoadiePhoto", ?id, false, "Adjusted photo");
+  };
+
+  /// Read a roadie's thumbnail bytes by id, for a caller allowed to see the
+  /// roadie. Same access rule as `getPhoto`. Returns null when the roadie has no
+  /// thumbnail or is not visible to the caller.
+  public func getThumbnail(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    caller : Principal,
+    id : Common.RoadieId,
+  ) : ?Common.PhotoRef {
+    let role = Auth.requireReadable(accessGrants, demoState, caller);
+    switch (roadies.get(id)) {
+      case (?r) {
+        if (r.isDemo != Auth.demoActive(demoState) or not visibleToRole(r, role, accessGrants, demoState, caller)) {
+          return null;
+        };
+        r.thumbnail;
+      };
+      case null { null };
+    };
+  };
+
+  /// Read up to 30 roadies' thumbnails in one call, pairing each requested id
+  /// with its thumbnail (null when the roadie has no thumbnail or is not visible
+  /// to the caller). At most the first 30 ids are read.
+  public func getThumbnails(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    caller : Principal,
+    ids : [Common.RoadieId],
+  ) : [(Common.RoadieId, ?Common.PhotoRef)] {
+    let role = Auth.requireReadable(accessGrants, demoState, caller);
+    let demo = Auth.demoActive(demoState);
+    let capped = if (ids.size() > 30) { ids.sliceToArray(0, 30) } else { ids };
+    capped.map(func(id) {
+      let thumb = switch (roadies.get(id)) {
+        case (?r) {
+          if (r.isDemo != demo or not visibleToRole(r, role, accessGrants, demoState, caller)) {
+            null;
+          } else {
+            r.thumbnail;
+          };
+        };
+        case null { null };
+      };
+      (id, thumb);
+    });
+  };
+
+  /// Set a roadie's thumbnail (Managing Partner or Admin only), made from the
+  /// roadie's current cropped photo. Logged.
+  public func setRoadieThumbnail(
+    accessGrants : Map.Map<Principal, Access.AccessGrant>,
+    demoState : Common.DemoState,
+    roadies : Map.Map<Common.RoadieId, Roadie.Roadie>,
+    changeLog : Map.Map<Common.ChangeLogId, Roadie.ChangeLogEntry>,
+    counters : Counters,
+    caller : Principal,
+    id : Common.RoadieId,
+    thumbnail : Common.PhotoRef,
+  ) : () {
+    if (not Auth.isRealAdmin(accessGrants, caller)) {
+      Runtime.trap("Access denied: Managing Partner or Admin role required");
+    };
+    let roadie = requireVisibleRoadie(roadies, demoState, id);
+    roadies.add(id, { roadie with thumbnail = ?thumbnail });
+    logWrite(changeLog, counters, demoState, caller, "setRoadieThumbnail", ?id, false, "Made thumbnail");
   };
 
   /// Internal: merge only the fields the caller changed into the latest saved

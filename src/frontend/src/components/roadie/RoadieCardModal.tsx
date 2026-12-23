@@ -14,7 +14,7 @@ import {
   useCrews,
   useFinalSignOff,
   usePositions,
-  useRoadiePhoto,
+  useRoadieThumbnail,
 } from "@/hooks/useQueries";
 import { roadieDisplayName, staffDisplayName } from "@/lib/format";
 import { Link } from "@tanstack/react-router";
@@ -109,9 +109,9 @@ function useCardHistory(open: boolean, key: string | null, onBack: () => void) {
   return { close, closeForNavigation };
 }
 
-/** Preload a roadie's photo so a neighbour renders instantly on swipe. */
-function usePreloadRoadiePhoto(roadie: Roadie | undefined) {
-  useRoadiePhoto(roadie?.id);
+/** Preload a roadie's thumbnail so a neighbour renders instantly on swipe. */
+function usePreloadRoadieThumbnail(roadie: Roadie | undefined) {
+  useRoadieThumbnail(roadie?.id);
 }
 
 /**
@@ -213,8 +213,8 @@ export function RoadieCardModal({
   );
 
   // Preload the neighbours so a swipe or arrow key shows the next photo at once.
-  usePreloadRoadiePhoto(entries[index - 1]?.roadie);
-  usePreloadRoadiePhoto(entries[index + 1]?.roadie);
+  usePreloadRoadieThumbnail(entries[index - 1]?.roadie);
+  usePreloadRoadieThumbnail(entries[index + 1]?.roadie);
 
   const goPrev = useCallback(() => {
     if (index > 0) onIndexChange(index - 1);

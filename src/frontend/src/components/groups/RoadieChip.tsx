@@ -1,9 +1,9 @@
 import type { ShiftBoardRoadie } from "@/backend";
 import { useGroupsCopy } from "@/components/groups/copy";
-import { refToDataUrl, roadieStageTag, roadieStageTagText } from "@/lib/format";
+import { useRoadieTilePhoto } from "@/hooks/useQueries";
+import { roadieStageTag, roadieStageTagText } from "@/lib/format";
 import { cn } from "@/lib/utils";
 import { Check, GripVertical } from "lucide-react";
-import { useMemo } from "react";
 
 /** The roadie's initials for the no-photo placeholder, at most two letters. */
 function initialsOf(name: string): string {
@@ -40,11 +40,9 @@ export function RoadieChip({
   ocid: string;
 }) {
   const { t } = useGroupsCopy();
-  // A stored photo always wins; a record with no stored photo falls back to its
-  // demo-only photo URL, which never touches real records.
-  const photoUrl = useMemo(
-    () => refToDataUrl(roadie.photo) ?? roadie.demoPhotoUrl ?? null,
-    [roadie.photo, roadie.demoPhotoUrl],
+  const { src: photoUrl, observeRef } = useRoadieTilePhoto(
+    roadie.roadieId,
+    roadie.demoPhotoUrl,
   );
   const position = roadie.positionCode || t("roadie.field.none");
   const stageTag = roadieStageTag(roadie.stage, roadie.paperworkStep);
@@ -88,7 +86,10 @@ export function RoadieChip({
         onClick={() => onOpenCard(roadie)}
         className="flex min-w-0 flex-1 items-center gap-2 py-1.5 pr-1 text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary"
       >
-        <span className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted">
+        <span
+          ref={observeRef}
+          className="relative flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-full border border-border bg-muted"
+        >
           {photoUrl ? (
             <img
               src={photoUrl}

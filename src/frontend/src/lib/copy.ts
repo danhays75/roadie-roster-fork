@@ -1402,6 +1402,16 @@ export const en: CopyDictionary = {
   "roadie.answers.noChanges": "No changes to save.",
   "roadie.answers.availabilityTimes": "Availability times",
 
+  "admin.thumbnails.title": "Photo thumbnails",
+  "admin.thumbnails.body":
+    "Make a small square thumbnail for every roadie, sign-up and leader who is missing one. List tiles and cards load thumbnails instead of full photos.",
+  "admin.thumbnails.makeMissing": "Make missing thumbnails",
+  "admin.thumbnails.making": "Making thumbnails…",
+  "admin.thumbnails.done": "Made {count} thumbnails.",
+  "admin.thumbnails.none":
+    "Every roadie, sign-up and leader already has a thumbnail.",
+  "admin.thumbnails.error": "We couldn't make the thumbnails. Try again.",
+
   "footer.attribution": "Built with love using caffeine.ai",
 };
 
@@ -2822,6 +2832,17 @@ export const es: CopyDictionary = {
   "roadie.answers.field.notSet": "Sin definir",
   "roadie.answers.noChanges": "No hay cambios para guardar.",
   "roadie.answers.availabilityTimes": "Horario de disponibilidad",
+
+  "admin.thumbnails.title": "Miniaturas de fotos",
+  "admin.thumbnails.body":
+    "Crea una miniatura cuadrada pequeña para cada roadie, registro y líder que no tenga una. Las tarjetas cargan miniaturas en lugar de fotos completas.",
+  "admin.thumbnails.makeMissing": "Crear miniaturas faltantes",
+  "admin.thumbnails.making": "Creando miniaturas…",
+  "admin.thumbnails.done": "Se crearon {count} miniaturas.",
+  "admin.thumbnails.none":
+    "Todos los roadies, registros y líderes ya tienen una miniatura.",
+  "admin.thumbnails.error":
+    "No pudimos crear las miniaturas. Inténtalo de nuevo.",
 
   "footer.attribution": "Hecho con cariño usando caffeine.ai",
 };

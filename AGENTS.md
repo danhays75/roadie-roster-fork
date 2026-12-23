@@ -203,6 +203,11 @@
 - Roadie card back shows a gold crew line under the name and has no Crew row in the About Me table
 - Long roadie card back names shrink to fit one line each
 - Leader cards stay exactly as they are
+- Do not change or drop any data, ids, roadie numbers, photos, originals or signatures already saved; the migration only adds the new empty thumbnail fields
+- Keep every other field of the list records exactly as it is today
+- Keep full photos only where a large image is genuinely needed
+- Do not change the card design (roadieCard.css)
+- Do not change stored data shapes beyond what is needed for the thumbnail path
 
 ## Accepted Requirements
 
@@ -754,37 +759,47 @@
 - Back gains a gold uppercase crew line under the name and drops the Crew row from the About Me table
 - Long back first or last names shrink to fit one line each beside the headshot
 - Leader cards, all other screens, data, roles and position names stay unchanged
+- Light list queries return no photo bytes or signatures
+- 320 x 320 thumbnails with batched lazy loading on every list tile
+- Admin 'Make missing thumbnails' backfill for existing roadies
+- Kiosk original photo always re-encoded
+- Payload-size tests at 213 roadies
+- Compress and optimize photos so they load faster
+- Use lighter thumbnails everywhere a photo is shown small (cards, pop-ups, lists, leaders)
+- Add a thumbnail path for leader photos
+- Keep full photos only where a large image is genuinely needed
+- Provide a way to fill in missing thumbnails for existing records
 
 ## Verified Commands
 
 - **typecheck**: `pnpm typecheck`
 - **fix**: `pnpm fix`
-- **build**: `pnpm build`
+- **build**: `mops build`
 
 ## Learnings
 
-- KioskPhotoStep already destructures the camera hook's error, so a required-photo prop must use another name (requiredError) to avoid TS2300.
-- KioskReviewStep takes photo: File|null and previews it via FileReader, so uploaded and camera photos both show as Captured.
-- Crew owner eligibility lives in requireCrewOwnerEligible in src/backend/lib/roadie.mo and now allows admin, managingPartner, storeManager, trainingManager, kitchenManager and serviceManager; the Admin > Crews picker mirrors it in LEADER_ROLES in src/frontend/src/components/admin/CrewsPanel.tsx.
-- Crew and CrewSummary carry leaderPrincipal but no leader name, so Follow-up manager labels resolve the name through useLeaders plus a principal-to-staffDisplayName map; FlipCard takes crewLeaderName?: string instead of a crew object.
-- The kiosk approval card no longer pre-selects a crew; its Crew choice starts at No crew and changes only when the approver picks one.
-- The Today crew-leader section is titled My follow-ups and shows for every crew leader role, including Kitchen Manager and Service Manager.
-- Biome useExhaustiveDependencies flags a helper function called inside useMemo; inline the lookup in the memo and depend only on its captured values.
-- In moc 2.3.0 a try expression only compiles inside an async function; a plain Bool test func fails M0039 misplaced try.
-- mops test auto-discovers src/backend/test/*.test.mo; no registration file is needed.
-- Age gates read ContactSet.is18OrOlder/is21OrOlder through Age.meetsMinimumAgeAnswers in src/backend/lib/age.mo; the date-of-birth helpers stay only for migration 00000043_000000.mo, which derives both answers from the saved date of birth in store time and then erases date of birth, phone and emergency contact.
-- setNeedsContact in src/backend/lib/roadie.mo trims the reason then traps when it is longer than 200 characters; ManagerTab mirrors it with a tooLong check and the roadie.needsContact.reasonTooLong copy key.
-- The Needs contact tag renders as a red .tag.contact on the card front and a .b-contact line on the card back, and as an amber warning tag on RoadieTile and the Today My follow-ups rows.
-- lib/copy.ts en and es blocks must stay key-identical; the age-answer labels live at roadie.answers.field.is18OrOlder/is21OrOlder with roadie.answers.field.yes/no, and the edit-screen warnings at roadie.answers.ageWarning and roadie.answers.underage.
-- KioskContact now holds email plus is18OrOlder/is21OrOlder AgeAnswer; answering No to 18-or-older sets 21-or-older to No and hides it, and step-2 validation requires 18 and, when Yes, 21.
-- In moc 2.3.0 a try expression only compiles inside an async function, so a test helper using try must be async; SignupLib.submitSignup takes (profile, photo, photoOriginal, signature, contactSet, ppClassEventId, isHourly).
-- The People Matrix block headers grew to 14 pre-availability columns, so the peopleMatrix test's Wed AM/Tue PM offsets use 3 + 14 + 7.
-- FlipCard takes crewName?: string; the roadie card page, card pop-up, Roster tile and Change position dialog pass the crew's own name from CrewSummary.name, falling back to the Not assigned copy key.
-- Today myCrew.title/title.one take a {crew} param so the crew section reads '<crew name> · N roadies'.
-- Roster crew filter order is All, then No crew, then crews from useCrewSummaries in Admin > Crews order; keep the 'none' SelectItem above the crewOptions.map.
 - Generated src/backend.js is not in biome.json ignore; add **/backend.js so pnpm fix stops linting the bindgen artifact.
 - Card display helpers live in src/frontend/src/lib/cardDisplay.ts (singularPositionLabel, crewPillText, crewPillFontSize, backNameFontSize) so the ribbon singular rule and pill/name sizing stay unit-testable
 - singularPositionLabel drops a trailing s only when the last word is longer than 3 characters and does not end in 'ss', so Hostess and Buss keep their s
 - FlipCard takes crewName?: string; the roadie page, card pop-up and roster pass the crew's own name, and crewPillText falls back to CREW: NOT ASSIGNED
 - Frontend test files import via the @/ alias to pass tsc; plain node --experimental-strip-types cannot resolve @/, so run them with a path-resolving loader
 - This app gates every screen behind Internet Identity sign-in, so visual QA can only reach the sign-in screen and card-level rendering must be verified by source review
+- listRoadies, listRosterForPosition and listPendingSignups strip photo, photoOriginal, thumbnail and both contact-set signatures; getRoadie and getSignup keep the full record for the re-crop dialog, Manager tab signature and Approvals card.
+- Thumbnails are 320x320 JPEGs stored as an optional PhotoRef on Roadie and SignupSubmission; getThumbnails reads up to 30 ids per call and getThumbnail/getSignupThumbnail follow the getPhoto/getSignupPhoto access rules.
+- useRoadieTilePhoto(id, demoPhotoUrl) returns { src, observeRef }; attach observeRef to the tile photo frame so the shared module batcher loads visible thumbnails through getThumbnails in batches of 30.
+- A tile reads its thumbnail cache-only with useRoadieThumbnail(id, false) and falls back to useRoadiePhoto only once isFetched proves there is no thumbnail, so a tile never loads both.
+- useSetRoadiePhoto and useUpdatePendingSignup derive a fresh 320x320 thumbnail from the new cropped photo when no thumbnail argument is passed, so re-crop call sites need only {id, photo}.
+- makeThumbnail, THUMBNAIL_EDGE (320) and THUMBNAIL_JPEG_QUALITY (0.75) live in src/frontend/src/lib/format.ts; shrinkOriginalPhoto now always re-encodes the original as JPEG at quality 0.8 within 1440 px.
+- Adding a field to Roadie or SignupSubmission requires updating every record literal: demo.mo seed roadie and seedSignup, and signup.mo approveSignup.
+- Auth.isRealAdmin covers Admin or Managing Partner, so it is the exact MP-or-Admin write guard for setRoadieThumbnail and setSignupThumbnail.
+- The Admin Make missing thumbnails action lives in src/frontend/src/components/admin/ThumbnailBackfillPanel.tsx and reads presence via getThumbnails/getSignupThumbnail and bytes via getPhoto/getSignupPhoto, because the list queries strip photo bytes.
+- Biome flags a role=progressbar div without tabIndex; add tabIndex={0} as KpiTiles does.
+- refToDataUrl in src/frontend/src/lib/format.ts sniffs the real image type from the leading bytes (JPEG FF D8 FF, PNG, WebP, GIF) and normalizes number-array or numeric-key refs to Uint8Array; never hard-code image/png for photo data URLs, because every photo the app produces is JPEG.
+- useRoadieTilePhoto in src/frontend/src/hooks/useQueries.ts enables useRoadiePhoto whenever no thumbnail is cached, so a tile renders the full photo before the shared getThumbnails batcher populates the thumbnail cache.
+- Photo blobs are stored inline as PhotoRef = Uint8Array and rendered as base64 data URLs; MixinObjectStorage() is wired in src/backend/main.mo but object storage is not used for photo fields.
+- Store logos and the ready-for-orientation seal render because StoreLogo.tsx sniffs the real MIME type and the seal is a static file at src/frontend/public/assets/ready-for-orientation-seal.png.
+- Thumbnails are 256px JPEG q0.7 via THUMBNAIL_EDGE and THUMBNAIL_JPEG_QUALITY in src/frontend/src/lib/format.ts; useRoadieTilePhoto reads the thumbnail cache-only then falls back to the full photo
+- Leader thumbnails live on AccessGrant.staffProfile.thumbnail; getLeaderThumbnail mirrors listLeaders and setLeaderThumbnail allows self or real Admin, logged via ChangeLog
+- Adding a field to StaffProfile requires updating the seedLeader literal in src/backend/lib/demo.mo
+- The roadie card, card pop-up, Leaders page, leader cards and orientation rows load thumbnails; the full photo is used only by the photo crop tool
+- ThumbnailBackfillPanel runs roadie, sign-up and leader passes in one run and reports the combined created count

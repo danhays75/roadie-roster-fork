@@ -23,12 +23,13 @@ mixin (
     profile : Roadie.RoadieProfile,
     photo : ?Common.PhotoRef,
     photoOriginal : ?Common.PhotoRef,
+    thumbnail : ?Common.PhotoRef,
     signature : ?Common.SignatureRef,
     contactSet : Roadie.ContactSet,
     ppClassEventId : ?Common.EventId,
     isHourly : Bool,
   ) : async Common.SignupId {
-    SignupLib.submitSignup(accessGrants, demoState, signups, roadies, schedule, counters, storeInfo.value, caller, profile, photo, photoOriginal, signature, contactSet, ppClassEventId, isHourly);
+    SignupLib.submitSignup(accessGrants, demoState, signups, roadies, schedule, counters, storeInfo.value, caller, profile, photo, photoOriginal, thumbnail, signature, contactSet, ppClassEventId, isHourly);
   };
 
   /// List pending sign-up submissions (Admin/Store Manager only).
@@ -45,6 +46,19 @@ mixin (
   /// Returns null when the submission has no photo.
   public query ({ caller }) func getSignupPhoto(id : Common.SignupId) : async ?Common.PhotoRef {
     SignupLib.getSignupPhoto(accessGrants, demoState, signups, caller, id);
+  };
+
+  /// Read a pending submission's thumbnail bytes by id (Admin/Store Manager
+  /// only). Same access rule as `getSignupPhoto`. Returns null when the
+  /// submission has no thumbnail.
+  public query ({ caller }) func getSignupThumbnail(id : Common.SignupId) : async ?Common.PhotoRef {
+    SignupLib.getSignupThumbnail(accessGrants, demoState, signups, caller, id);
+  };
+
+  /// Set a pending submission's thumbnail (Managing Partner or Admin only),
+  /// made from the submission's current cropped photo. Logged.
+  public shared ({ caller }) func setSignupThumbnail(id : Common.SignupId, thumbnail : Common.PhotoRef) : async () {
+    SignupLib.setSignupThumbnail(accessGrants, demoState, signups, changeLog, counters, caller, id, thumbnail);
   };
 
   /// Find duplicate cards matching a submission (Admin/Store Manager only).
@@ -75,7 +89,8 @@ mixin (
     profile : Roadie.RoadieProfile,
     contactSet : Roadie.ContactSet,
     photo : ?Common.PhotoRef,
+    thumbnail : ?Common.PhotoRef,
   ) : async () {
-    SignupLib.updatePendingSignup(accessGrants, demoState, signups, changeLog, counters, caller, id, profile, contactSet, photo);
+    SignupLib.updatePendingSignup(accessGrants, demoState, signups, changeLog, counters, caller, id, profile, contactSet, photo, thumbnail);
   };
 };

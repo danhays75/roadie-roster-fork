@@ -799,6 +799,7 @@ export interface Roadie {
   'demoPhotoUrl' : [] | [string],
   'crossTrainedPositionId' : [] | [PositionId],
   'roadieNumber' : [] | [bigint],
+  'thumbnail' : [] | [PhotoRef],
   'isHourly' : boolean,
   'hireDate' : [] | [Timestamp],
   'corporateEmployeeId' : [] | [string],
@@ -979,6 +980,7 @@ export interface SignupSubmission {
   'status' : SignupStatus,
   'signature' : [] | [SignatureRef],
   'demoPhotoUrl' : [] | [string],
+  'thumbnail' : [] | [PhotoRef],
   'isHourly' : boolean,
   'contactSet' : ContactSet,
   'submittedAt' : Timestamp,
@@ -996,6 +998,7 @@ export interface SizeCurveEntry { 'size' : string, 'percent' : bigint }
 export interface StaffProfile {
   'title' : string,
   'demoPhotoUrl' : [] | [string],
+  'thumbnail' : [] | [PhotoRef],
   'arrivalDate' : [] | [DateOnly],
   'workEmail' : [] | [Email],
   'favoriteSnack' : [] | [string],
@@ -1573,6 +1576,12 @@ export interface _SERVICE {
    */
   'getGiftBags' : ActorMethod<[GiftBagFilter], GiftBagsData>,
   /**
+   * / Read a leader's thumbnail bytes by principal, for a caller allowed to see
+   * / the leader. Same access rule as `listLeaders`. Returns null when the leader
+   * / has no thumbnail or is not visible to the caller.
+   */
+  'getLeaderThumbnail' : ActorMethod<[Principal], [] | [PhotoRef]>,
+  /**
    * / Read the caller's own access view: their real grant (or null) plus a
    * / separate `demoRole` carrying the caller's own demo role while demo mode is
    * / on, or null when demo mode is off. Returns null grant until an Admin has
@@ -1697,6 +1706,12 @@ export interface _SERVICE {
    */
   'getSignupPhoto' : ActorMethod<[SignupId], [] | [PhotoRef]>,
   /**
+   * / Read a pending submission's thumbnail bytes by id (Admin/Store Manager
+   * / only). Same access rule as `getSignupPhoto`. Returns null when the
+   * / submission has no thumbnail.
+   */
+  'getSignupThumbnail' : ActorMethod<[SignupId], [] | [PhotoRef]>,
+  /**
    * / Read the non-sensitive store details a demo viewer needs while demo mode
    * / is on: store name, opening date and positions. Refused when demo mode is
    * / off; every other store setting stays on the real role.
@@ -1711,6 +1726,20 @@ export interface _SERVICE {
    * / and unregistered users.
    */
   'getStoreLogo' : ActorMethod<[], StoreLogos>,
+  /**
+   * / Read a roadie's thumbnail bytes by id, for a caller allowed to see the
+   * / roadie. Same access rule as `getPhoto`. Returns null when the roadie has no
+   * / thumbnail or is not visible to the caller.
+   */
+  'getThumbnail' : ActorMethod<[RoadieId], [] | [PhotoRef]>,
+  /**
+   * / Read up to 30 roadies' thumbnails in one call, pairing each requested id
+   * / with its thumbnail (null when absent or not visible to the caller).
+   */
+  'getThumbnails' : ActorMethod<
+    [Array<RoadieId>],
+    Array<[RoadieId, [] | [PhotoRef]]>
+  >,
   /**
    * / The Today page payload, shaped by the caller's role.
    */
@@ -2127,6 +2156,11 @@ export interface _SERVICE {
     undefined
   >,
   /**
+   * / Set a leader's thumbnail (same roles that may save a leader profile photo
+   * / today), made from the leader's current photo. Logged.
+   */
+  'setLeaderThumbnail' : ActorMethod<[Principal, PhotoRef], undefined>,
+  /**
    * / Set the "Needs contact" mark on a roadie (any role that can approve
    * / sign-ups). `reason` is an optional short note of at most 200 characters.
    * / Logged.
@@ -2180,15 +2214,26 @@ export interface _SERVICE {
   'setRoadieHourly' : ActorMethod<[RoadieId, boolean], undefined>,
   /**
    * / Set a roadie's cropped photo (Managing Partner only), keeping the
-   * / uncropped original in `photoOriginal`.
+   * / uncropped original in `photoOriginal` and saving a new thumbnail made from
+   * / the new crop.
    */
-  'setRoadiePhoto' : ActorMethod<[RoadieId, PhotoRef], undefined>,
+  'setRoadiePhoto' : ActorMethod<[RoadieId, PhotoRef, PhotoRef], undefined>,
   /**
    * / Set or clear a roadie's P&P class (Admin, Managing Partner, Store Manager,
    * / Training Manager, Kitchen Manager or Service Manager). Managers may
    * / overbook a full class. Logged.
    */
   'setRoadiePpClass' : ActorMethod<[RoadieId, [] | [EventId]], undefined>,
+  /**
+   * / Set a roadie's thumbnail (Managing Partner or Admin only), made from the
+   * / roadie's current cropped photo. Logged.
+   */
+  'setRoadieThumbnail' : ActorMethod<[RoadieId, PhotoRef], undefined>,
+  /**
+   * / Set a pending submission's thumbnail (Managing Partner or Admin only),
+   * / made from the submission's current cropped photo. Logged.
+   */
+  'setSignupThumbnail' : ActorMethod<[SignupId, PhotoRef], undefined>,
   /**
    * / Start a page visit within a session and return its id.
    */
@@ -2206,6 +2251,7 @@ export interface _SERVICE {
   'submitSignup' : ActorMethod<
     [
       RoadieProfile,
+      [] | [PhotoRef],
       [] | [PhotoRef],
       [] | [PhotoRef],
       [] | [SignatureRef],
@@ -2266,7 +2312,7 @@ export interface _SERVICE {
    * / and accepts an optional replacement photo.
    */
   'updatePendingSignup' : ActorMethod<
-    [SignupId, RoadieProfile, ContactSet, [] | [PhotoRef]],
+    [SignupId, RoadieProfile, ContactSet, [] | [PhotoRef], [] | [PhotoRef]],
     undefined
   >,
   /**

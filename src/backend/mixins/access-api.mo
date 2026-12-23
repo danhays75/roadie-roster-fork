@@ -87,6 +87,19 @@ mixin (
     AccessLib.listLeaders(accessGrants, demoState, caller);
   };
 
+  /// Read a leader's thumbnail bytes by principal, for a caller allowed to see
+  /// the leader. Same access rule as `listLeaders`. Returns null when the leader
+  /// has no thumbnail or is not visible to the caller.
+  public query ({ caller }) func getLeaderThumbnail(principal : Principal) : async ?Common.PhotoRef {
+    AccessLib.getLeaderThumbnail(accessGrants, demoState, caller, principal);
+  };
+
+  /// Set a leader's thumbnail (same roles that may save a leader profile photo
+  /// today), made from the leader's current photo. Logged.
+  public shared ({ caller }) func setLeaderThumbnail(principal : Principal, thumbnail : Common.PhotoRef) : async () {
+    AccessLib.setLeaderThumbnail(accessGrants, demoState, changeLog, counters, caller, principal, thumbnail);
+  };
+
   /// Approve a pending user (Admin only).
   public shared ({ caller }) func approveUser(request : Access.ApprovalRequest) : async () {
     AccessLib.approveUser(accessGrants, demoState, pendingUsers, caller, request);

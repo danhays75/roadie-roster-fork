@@ -1,16 +1,15 @@
 import type { RoadieId } from "@/backend";
-import { useRoadiePhoto } from "@/hooks/useQueries";
-import { refToDataUrl } from "@/lib/format";
+import { useRoadieTilePhoto } from "@/hooks/useQueries";
 import { cn } from "@/lib/utils";
 import { ImageIcon } from "lucide-react";
-import { useMemo } from "react";
 
 /**
- * A roadie's photo, read on demand by id. The photo bytes are fetched once per
- * roadie (React Query caches them under the id) and converted to a displayable
- * data URL once per roadie, memoized so a re-render does not re-read the bytes.
- * A roadie with no stored photo shows the placeholder icon, never a broken
- * image.
+ * A roadie's photo, loaded lazily and in batches by id. The thumbnail is
+ * fetched once per roadie (React Query caches it under the id) and shown as a
+ * data URL; a roadie with no thumbnail falls back to the full photo, and one
+ * with neither shows the placeholder icon, never a broken image. The returned
+ * ref is attached to the photo frame so the thumbnail loads only once the frame
+ * is on or near the screen.
  */
 export function RoadiePhoto({
   id,
@@ -34,12 +33,11 @@ export function RoadiePhoto({
   /** Shown instead of the default icon when the roadie has no photo. */
   fallback?: React.ReactNode;
 }) {
-  const { data: photo } = useRoadiePhoto(id);
-  const storedSrc = useMemo(() => refToDataUrl(photo), [photo]);
-  const src = storedSrc ?? demoPhotoUrl ?? null;
+  const { src, observeRef } = useRoadieTilePhoto(id, demoPhotoUrl);
 
   return (
     <span
+      ref={observeRef}
       data-ocid={ocid}
       className={cn(
         "flex items-center justify-center overflow-hidden rounded-full border-2 border-primary bg-muted",

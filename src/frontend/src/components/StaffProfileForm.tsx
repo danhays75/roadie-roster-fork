@@ -17,6 +17,7 @@ import {
   dateOnlyToDate,
   dateToDateOnly,
   fileToRef,
+  makeThumbnail,
   refToDataUrl,
   resizeImageFile,
 } from "@/lib/format";
@@ -82,6 +83,7 @@ interface Draft {
   departureDate: string;
   trainerPositionIds: string[];
   photo: Uint8Array | null;
+  thumbnail: Uint8Array | null;
   hometown: string;
   hobbies: string;
   favoriteTeam: string;
@@ -110,6 +112,7 @@ function toDraft(profile: StaffProfile | undefined): Draft {
       id.toString(),
     ),
     photo: profile?.photo ?? null,
+    thumbnail: profile?.thumbnail ?? null,
     hometown: profile?.hometown ?? "",
     hobbies: profile?.hobbies ?? "",
     favoriteTeam: profile?.favoriteTeam ?? "",
@@ -207,6 +210,7 @@ function toProfile(draft: Draft): StaffProfile {
         ? dateToDateOnly(new Date(`${draft.departureDate}T00:00:00Z`))
         : undefined,
     photo: draft.photo ?? undefined,
+    thumbnail: draft.thumbnail ?? undefined,
     hometown: optionalCapped(draft.hometown),
     hobbies: optionalCapped(draft.hobbies),
     favoriteTeam: optionalCapped(draft.favoriteTeam),
@@ -263,7 +267,11 @@ export function StaffProfileForm({
     try {
       const resized = await resizeImageFile(file);
       const ref = await fileToRef(resized);
+      // A leader photo is saved with a small thumbnail made from the resized
+      // image, so the Leaders grid and leader card load the light version.
+      const thumbnailRef = await fileToRef(await makeThumbnail(resized));
       set("photo", ref);
+      set("thumbnail", thumbnailRef);
     } finally {
       setPhotoBusy(false);
     }
@@ -384,7 +392,10 @@ export function StaffProfileForm({
                     variant="ghost"
                     className="touch-target text-destructive hover:text-destructive"
                     data-ocid={`${ocidPrefix}.photo.remove_button`}
-                    onClick={() => set("photo", null)}
+                    onClick={() => {
+                      set("photo", null);
+                      set("thumbnail", null);
+                    }}
                   >
                     <Trash2 className="mr-2 h-4 w-4" aria-hidden="true" />
                     {t("profile.photo.remove")}

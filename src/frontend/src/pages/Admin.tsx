@@ -8,6 +8,7 @@ import { PositionsPanel } from "@/components/admin/PositionsPanel";
 import { SchedulePanel } from "@/components/admin/SchedulePanel";
 import { StoreInfoPanel } from "@/components/admin/StoreInfoPanel";
 import { TemplatePanel } from "@/components/admin/TemplatePanel";
+import { ThumbnailBackfillPanel } from "@/components/admin/ThumbnailBackfillPanel";
 import { canViewActivityLog, useAccessState } from "@/hooks/useAccess";
 import { useDemo } from "@/hooks/useDemo";
 import { useI18n } from "@/hooks/useI18n";
@@ -124,7 +125,12 @@ export default function AdminPage() {
         ))}
       </div>
 
-      {activeTab === "store" && <StoreInfoPanel />}
+      {activeTab === "store" && (
+        <div className="space-y-6">
+          <StoreInfoPanel />
+          <ThumbnailBackfillPanel />
+        </div>
+      )}
       {activeTab === "positions" && <PositionsPanel />}
       {activeTab === "schedule" && <SchedulePanel />}
       {activeTab === "checklists" && <ChecklistsPanel />}

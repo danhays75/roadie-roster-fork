@@ -96,7 +96,12 @@ import {
   type UpcomingEventView,
   createActor,
 } from "@/backend";
-import { inputValueToDateOnly } from "@/lib/format";
+import {
+  fileToRef,
+  inputValueToDateOnly,
+  makeThumbnail,
+  refToDataUrl,
+} from "@/lib/format";
 import { useActor } from "@caffeineai/core-infrastructure";
 import type { Principal } from "@icp-sdk/core/principal";
 import {
@@ -105,6 +110,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query";
+import { useCallback, useEffect, useMemo, useRef } from "react";
 
 /* ---------------------------------------------------------------------------
    Access & approval
@@ -902,6 +908,7 @@ const ANSWER_EDIT_KEYS = [
   "pendingSignups",
   "contactSet",
   "roadiePhoto",
+  "roadieThumbnail",
   "changeLog",
   "dashboard",
 ] as const;
@@ -936,7 +943,9 @@ export function useEditRoadieAnswers() {
 
 /**
  * Edit a pending sign-up's answers (Managing Partner only). Keeps the roadie's
- * signature and accepts an optional replacement photo.
+ * signature and accepts an optional replacement photo. A replacement photo
+ * carries its own thumbnail; when the caller omits one it is generated from the
+ * photo, so the sign-up always keeps a matching thumbnail.
  */
 export function useUpdatePendingSignup() {
   const { actor } = useActor(createActor);
@@ -947,13 +956,21 @@ export function useUpdatePendingSignup() {
       profile: RoadieProfile;
       contactSet: ContactSet;
       photo: PhotoRef | null;
+      thumbnail?: PhotoRef | null;
     }) => {
       if (!actor) throw new Error("Backend is not ready");
+      const thumbnail =
+        args.thumbnail !== undefined
+          ? args.thumbnail
+          : args.photo
+            ? await makeThumbnailRef(args.photo)
+            : null;
       return actor.updatePendingSignup(
         args.id,
         args.profile,
         args.contactSet,
         args.photo,
+        thumbnail,
       );
     },
     onSuccess: () => {
@@ -964,15 +981,22 @@ export function useUpdatePendingSignup() {
 
 /**
  * Save a roadie's cropped square photo (Managing Partner only), keeping the
- * uncropped original in `photoOriginal`.
+ * uncropped original in `photoOriginal`. The save also stores a list thumbnail;
+ * when the caller omits one it is generated from the photo, so every tile has a
+ * small image to load.
  */
 export function useSetRoadiePhoto() {
   const { actor } = useActor(createActor);
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: async (args: { id: RoadieId; photo: PhotoRef }) => {
+    mutationFn: async (args: {
+      id: RoadieId;
+      photo: PhotoRef;
+      thumbnail?: PhotoRef;
+    }) => {
       if (!actor) throw new Error("Backend is not ready");
-      return actor.setRoadiePhoto(args.id, args.photo);
+      const thumbnail = args.thumbnail ?? (await makeThumbnailRef(args.photo));
+      return actor.setRoadiePhoto(args.id, args.photo, thumbnail);
     },
     onSuccess: () => {
       invalidateAnswerEdits(queryClient);
@@ -1217,9 +1241,11 @@ export function useRoadie(id: RoadieId | undefined) {
  * `listPendingSignups` no longer carry full photo bytes, so the roster list and
  * the roadie card fetch the photo by id instead. React Query caches the result
  * under the roadie id, and the bytes never change for a given id, so a
- * re-render or a revisit reuses the cached read rather than re-fetching.
+ * re-render or a revisit reuses the cached read rather than re-fetching. Pass
+ * `enabled: false` to read the cache without fetching, which a list tile uses
+ * to fall back to the full photo only once it knows no thumbnail exists.
  */
-export function useRoadiePhoto(id: RoadieId | undefined) {
+export function useRoadiePhoto(id: RoadieId | undefined, enabled = true) {
   const { actor, isFetching } = useActor(createActor);
   return useQuery({
     queryKey: ["roadiePhoto", id?.toString()],
@@ -1227,9 +1253,354 @@ export function useRoadiePhoto(id: RoadieId | undefined) {
       if (!actor || id === undefined) return null;
       return actor.getPhoto(id);
     },
+    enabled: enabled && !!actor && !isFetching && id !== undefined,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/* ---------------------------------------------------------------------------
+   Roadie thumbnails
+--------------------------------------------------------------------------- */
+
+/** The most ids one `getThumbnails` call may carry. */
+const THUMBNAIL_BATCH_SIZE = 30;
+/** How long the batcher waits to coalesce visible tiles into one call. */
+const THUMBNAIL_BATCH_DELAY_MS = 50;
+/** How far outside the viewport a tile starts loading its thumbnail. */
+const THUMBNAIL_ROOT_MARGIN = "200px";
+
+/** The actor read and cache the thumbnail batcher writes through. */
+interface ThumbnailBatcher {
+  fetch: (ids: RoadieId[]) => Promise<Array<[RoadieId, PhotoRef | null]>>;
+  queryClient: QueryClient;
+}
+
+let thumbnailBatcher: ThumbnailBatcher | null = null;
+const pendingThumbnailIds = new Map<string, RoadieId>();
+let thumbnailFlushTimer: ReturnType<typeof setTimeout> | null = null;
+
+/** The cache key one roadie's thumbnail is stored under. */
+function thumbnailKey(id: RoadieId | undefined) {
+  return ["roadieThumbnail", id?.toString()] as const;
+}
+
+/** Queue one roadie id for the next batched thumbnail load. */
+function requestThumbnail(id: RoadieId) {
+  const batcher = thumbnailBatcher;
+  if (!batcher) return;
+  const key = id.toString();
+  // A cached entry (a thumbnail or an explicit null) needs no reload.
+  if (batcher.queryClient.getQueryData(thumbnailKey(id)) !== undefined) return;
+  if (pendingThumbnailIds.has(key)) return;
+  pendingThumbnailIds.set(key, id);
+  if (thumbnailFlushTimer !== null) return;
+  thumbnailFlushTimer = setTimeout(
+    flushThumbnailBatch,
+    THUMBNAIL_BATCH_DELAY_MS,
+  );
+}
+
+/** Load one batch of queued thumbnails into the cache, then drain the queue. */
+function flushThumbnailBatch() {
+  thumbnailFlushTimer = null;
+  const batcher = thumbnailBatcher;
+  if (!batcher) return;
+  const batch: RoadieId[] = [];
+  for (const [key, id] of pendingThumbnailIds) {
+    if (batch.length >= THUMBNAIL_BATCH_SIZE) break;
+    pendingThumbnailIds.delete(key);
+    batch.push(id);
+  }
+  if (batch.length === 0) return;
+  void batcher
+    .fetch(batch)
+    .then((pairs) => {
+      for (const [id, ref] of pairs) {
+        batcher.queryClient.setQueryData(thumbnailKey(id), ref);
+      }
+    })
+    .catch(() => {
+      // A failed batch leaves the tiles on their full-photo fallback rather
+      // than a permanent placeholder.
+      for (const id of batch) {
+        batcher.queryClient.setQueryData(thumbnailKey(id), null);
+      }
+    })
+    .finally(() => {
+      if (pendingThumbnailIds.size > 0 && thumbnailFlushTimer === null) {
+        thumbnailFlushTimer = setTimeout(
+          flushThumbnailBatch,
+          THUMBNAIL_BATCH_DELAY_MS,
+        );
+      }
+    });
+}
+
+/**
+ * Observe an element and register its roadie id with the thumbnail batcher
+ * while it is on or near the screen. Returns a ref callback to attach to the
+ * element. Falls back to registering immediately when IntersectionObserver is
+ * unavailable, so a thumbnail still loads.
+ */
+function useThumbnailVisibility(
+  id: RoadieId | undefined,
+): (node: Element | null) => void {
+  const observerRef = useRef<IntersectionObserver | null>(null);
+
+  const attach = useCallback(
+    (node: Element | null) => {
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+      if (!node || id === undefined) return;
+      if (typeof IntersectionObserver === "undefined") {
+        requestThumbnail(id);
+        return;
+      }
+      const observer = new IntersectionObserver(
+        (entries) => {
+          for (const entry of entries) {
+            if (entry.isIntersecting) requestThumbnail(id);
+          }
+        },
+        { rootMargin: THUMBNAIL_ROOT_MARGIN },
+      );
+      observer.observe(node);
+      observerRef.current = observer;
+    },
+    [id],
+  );
+
+  useEffect(
+    () => () => {
+      observerRef.current?.disconnect();
+      observerRef.current = null;
+    },
+    [],
+  );
+
+  return attach;
+}
+
+/** Re-encode a stored photo ref into a list thumbnail ref. */
+async function makeThumbnailRef(photo: PhotoRef): Promise<PhotoRef> {
+  const buffer = photo.buffer.slice(
+    photo.byteOffset,
+    photo.byteOffset + photo.byteLength,
+  ) as ArrayBuffer;
+  const file = new File([buffer], "photo.jpg", { type: "image/jpeg" });
+  return fileToRef(await makeThumbnail(file));
+}
+
+/**
+ * A roadie's thumbnail bytes, read on demand. Cached under the roadie id the
+ * way `useRoadiePhoto` caches the full photo, so a re-render or a revisit
+ * reuses the cached read. List tiles load thumbnails in batches through the
+ * shared batcher; this single read is for a caller that needs exactly one.
+ * Pass `enabled: false` to read the cache without fetching.
+ */
+export function useRoadieThumbnail(id: RoadieId | undefined, enabled = true) {
+  const { actor, isFetching } = useActor(createActor);
+  return useQuery({
+    queryKey: thumbnailKey(id),
+    queryFn: async () => {
+      if (!actor || id === undefined) return null;
+      return actor.getThumbnail(id);
+    },
+    enabled: enabled && !!actor && !isFetching && id !== undefined,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/**
+ * Load a set of roadie thumbnails in one or more batched calls, at most 30 ids
+ * per call, and return them keyed by roadie id. Cached under the sorted id set
+ * the way `useRoadiePhoto` caches a single photo. List tiles load lazily
+ * through the shared batcher instead; this is for a caller that already knows
+ * the ids it needs.
+ */
+export function useRoadieThumbnails(ids: RoadieId[]) {
+  const { actor, isFetching } = useActor(createActor);
+  const key = ids
+    .map((id) => id.toString())
+    .sort()
+    .join(",");
+  return useQuery({
+    queryKey: ["roadieThumbnails", key],
+    queryFn: async (): Promise<Map<string, PhotoRef | null>> => {
+      const map = new Map<string, PhotoRef | null>();
+      if (!actor) return map;
+      for (let i = 0; i < ids.length; i += THUMBNAIL_BATCH_SIZE) {
+        const chunk = ids.slice(i, i + THUMBNAIL_BATCH_SIZE);
+        const pairs = await actor.getThumbnails(chunk);
+        for (const [id, ref] of pairs) map.set(id.toString(), ref);
+      }
+      return map;
+    },
+    enabled: !!actor && !isFetching && ids.length > 0,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/**
+ * A pending sign-up's thumbnail bytes, read on demand and cached under the
+ * sign-up id the way `useRoadiePhoto` caches a roadie photo.
+ */
+export function useSignupThumbnail(id: SignupId | undefined) {
+  const { actor, isFetching } = useActor(createActor);
+  return useQuery({
+    queryKey: ["signupThumbnail", id?.toString()],
+    queryFn: async () => {
+      if (!actor || id === undefined) return null;
+      return actor.getSignupThumbnail(id);
+    },
     enabled: !!actor && !isFetching && id !== undefined,
     staleTime: Number.POSITIVE_INFINITY,
   });
+}
+
+/**
+ * Save a roadie's thumbnail (Managing Partner or Admin only), made from the
+ * roadie's cropped photo. Invalidates the same reads as a photo save so every
+ * tile picks up the new thumbnail.
+ */
+export function useSetRoadieThumbnail() {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { id: RoadieId; thumbnail: PhotoRef }) => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.setRoadieThumbnail(args.id, args.thumbnail);
+    },
+    onSuccess: () => {
+      invalidateAnswerEdits(queryClient);
+    },
+  });
+}
+
+/**
+ * Save a pending sign-up's thumbnail (Managing Partner or Admin only), made
+ * from the sign-up's cropped photo.
+ */
+export function useSetSignupThumbnail() {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: { id: SignupId; thumbnail: PhotoRef }) => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.setSignupThumbnail(args.id, args.thumbnail);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["signupThumbnail"] });
+      void queryClient.invalidateQueries({ queryKey: ["pendingSignups"] });
+    },
+  });
+}
+
+/**
+ * A leader's thumbnail bytes, read on demand by principal and cached the way a
+ * roadie thumbnail is. The Leaders grid and the leader card read this so a
+ * leader with no thumbnail falls back to the full profile photo. Readable by
+ * the same roles as `listLeaders`; pass `enabled: false` to read the cache
+ * without fetching.
+ */
+export function useLeaderThumbnail(
+  principal: Principal | undefined,
+  enabled = true,
+) {
+  const { actor, isFetching } = useActor(createActor);
+  return useQuery({
+    queryKey: ["leaderThumbnail", principal?.toText()],
+    queryFn: async () => {
+      if (!actor || principal === undefined) return null;
+      return actor.getLeaderThumbnail(principal);
+    },
+    enabled: enabled && !!actor && !isFetching && principal !== undefined,
+    staleTime: Number.POSITIVE_INFINITY,
+  });
+}
+
+/**
+ * A leader's photo for a small surface, resolved in order: the stored
+ * thumbnail (read by principal), then the full profile photo, then the
+ * demo-only URL. Returns null when the leader has none, so the caller shows the
+ * placeholder icon. A real upload always wins over a demo URL.
+ */
+export function useLeaderTilePhoto(
+  principal: Principal | undefined,
+  staffProfile: StaffProfile | undefined,
+  demoPhotoUrl?: string,
+): string | null {
+  const { data: thumbnail } = useLeaderThumbnail(principal);
+  return useMemo(() => {
+    const thumb = refToDataUrl(thumbnail);
+    if (thumb) return thumb;
+    const full = refToDataUrl(staffProfile?.photo);
+    if (full) return full;
+    return demoPhotoUrl ?? null;
+  }, [thumbnail, staffProfile?.photo, demoPhotoUrl]);
+}
+
+/**
+ * Save a leader's thumbnail (the same roles that may save a leader profile
+ * photo: the leader themselves or a real Admin), made from the leader's current
+ * photo. Invalidates the leader thumbnail reads, the leaders list and the
+ * change log so every surface picks up the new thumbnail.
+ */
+export function useSetLeaderThumbnail() {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: async (args: {
+      principal: Principal;
+      thumbnail: PhotoRef;
+    }) => {
+      if (!actor) throw new Error("Backend is not ready");
+      return actor.setLeaderThumbnail(args.principal, args.thumbnail);
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["leaderThumbnail"] });
+      void queryClient.invalidateQueries({ queryKey: ["leaders"] });
+      void queryClient.invalidateQueries({ queryKey: ["changeLog"] });
+    },
+  });
+}
+
+/**
+ * A roadie's photo for a list tile, loaded lazily and in batches. The returned
+ * `observeRef` is attached to the tile's photo element; once that element is on
+ * or near the screen the roadie id joins a shared batcher, and one
+ * `getThumbnails` call per batch (at most 30 ids) loads every visible tile's
+ * thumbnail. The thumbnail is the fast path: it is read cache-only, and while
+ * no thumbnail is available the tile requests the roadie's full photo so a
+ * roadie with a stored photo always renders it, even before the batcher has
+ * populated the cache. `demoPhotoUrl` is used only when neither exists.
+ */
+export function useRoadieTilePhoto(
+  id: RoadieId | undefined,
+  demoPhotoUrl?: string,
+): { src: string | null; observeRef: (node: Element | null) => void } {
+  const { actor } = useActor(createActor);
+  const queryClient = useQueryClient();
+  useEffect(() => {
+    if (!actor) return;
+    thumbnailBatcher = {
+      fetch: (ids) => actor.getThumbnails(ids),
+      queryClient,
+    };
+  }, [actor, queryClient]);
+
+  const observeRef = useThumbnailVisibility(id);
+  const { data: thumbnail } = useRoadieThumbnail(id, false);
+  const needsFullPhoto = !thumbnail;
+  const { data: fullPhoto } = useRoadiePhoto(id, needsFullPhoto);
+
+  const src = useMemo(() => {
+    if (thumbnail) return refToDataUrl(thumbnail);
+    if (fullPhoto) return refToDataUrl(fullPhoto);
+    return null;
+  }, [thumbnail, fullPhoto]);
+
+  return { src: src ?? demoPhotoUrl ?? null, observeRef };
 }
 
 /**

@@ -15,13 +15,12 @@ import {
   useChecklists,
   useLeaderTalks,
   usePositions,
-  useRoadiePhoto,
+  useRoadieTilePhoto,
   useSchedule,
   useStoreInfo,
 } from "@/hooks/useQueries";
 import {
   formatDateOnlyMonthDay,
-  refToDataUrl,
   roadieDisplayName,
   roadieNumberLabel,
   roadieStageTag,
@@ -318,14 +317,11 @@ export function RoadieTile({
   photoOcid?: string;
   className?: string;
 }) {
-  const { data: photo } = useRoadiePhoto(roadie.id);
-  const { t } = useI18n();
-  // A stored photo always wins; a record with no stored photo falls back to its
-  // demo-only photo URL, which never touches real records.
-  const photoUrl = useMemo(
-    () => refToDataUrl(photo) ?? roadie.demoPhotoUrl ?? null,
-    [photo, roadie.demoPhotoUrl],
+  const { src: photoUrl, observeRef } = useRoadieTilePhoto(
+    roadie.id,
+    roadie.demoPhotoUrl,
   );
+  const { t } = useI18n();
   const name = roadieDisplayName(roadie.profile);
   const numberLabel = roadieNumberLabel(roadie.roadieNumber, roadie.isHourly);
   const isArchived = roadie.status === RoadieStatus.archived;
@@ -343,6 +339,7 @@ export function RoadieTile({
       >
         <span
           data-ocid={photoOcid}
+          ref={observeRef}
           className="relative block aspect-[4/5] w-full overflow-visible rounded-t-lg bg-[#F5F3EE]"
         >
           <span className="absolute inset-0 block overflow-hidden rounded-t-lg">

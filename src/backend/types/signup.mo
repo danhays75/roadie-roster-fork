@@ -16,6 +16,11 @@ module {
     /// re-cropped later. Null for records that never had a crop; their original
     /// is simply the current photo.
     photoOriginal : ?Common.PhotoRef;
+    /// A small square JPEG thumbnail (320 x 320 px, quality 0.75) made from the
+    /// cropped photo at the kiosk, so the approvals list can show a photo
+    /// without loading the full bytes. Null until a thumbnail is made. Never
+    /// returned by the list query.
+    thumbnail : ?Common.PhotoRef;
     /// Demo-only photo URL, set on seeded demo sign-ups so the approval card can
     /// show an applicant photo when there is no stored kiosk photo. Null for
     /// real sign-ups.
